@@ -11,9 +11,23 @@
  * current team selection when possible" is on (0x762612..0x76267b).
  * See docs/research/2026-10-15-holiday-next-match-inventory.md.
  *
+ * Come back on a set date (RULE_HOLIDAY_RETURN_DATE, issue 211): with the rule option on, the "Go on holiday ?" box gets
+ * a row "Come back on" with a date and the buttons No date, -7, -1, +1 and +7 days. The box is built by 0x6b2d80 and
+ * takes its input in 0x6b3440 (the row's buttons are widgets of the runtime, answered in the wrap of the input, which
+ * asks the box to build again, as the original's own rows do with -0xb). Yes starts the holiday as usual and keeps the
+ * date. At each human turn of that holiday, on the date or at the evening turn before it, the holiday ends as a click
+ * on Return from holiday ends it (holiday_end). A click on the holiday ends it at once as in the original, and the
+ * date goes with it. Like the mark below, the date is runtime state: after a load the holiday goes on as in the
+ * original.
+ *
+ * In a network game (hosting or joined) the row is not drawn and the date does nothing: a manager who left is on
+ * holiday as Away, and that holiday must stay until he comes back.
+ *
  * The mark is runtime state, not in the saved game: after a load the holiday goes on as in the original.
  * Days on holiday pass as on any holiday. The end changes nothing but the flag, as a click would. */
 #include "win.h"
+#include "rules.h"
+#include "holiday_rules.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -27,6 +41,7 @@ extern const uint32_t rt_site_holiday_item;
 #define STAFF_COUNT 0xae2364u       /* humans are the last 16 staff ids */
 #define PLAYER_MANAGER 0xb74c26u    /* per player slot, 0x300 bytes apart */
 #define PLAYER_SLOT 0xb77c7au
+#define SLICE 0xae2c88u             /* s8 slice of the day, 2 is the evening (0x5cdc39) */
 #define GAME_DAY 0xae2c90u          /* s16 day of the year from 0, s16 year */
 #define FIXTURES 0xae2a58u          /* the fixture store; +0x1130 s16 year, +0x112c next year block */
 #define TACTICS 0xde1d08u
@@ -44,6 +59,19 @@ extern const uint32_t rt_site_holiday_item;
 #define MESSAGE_BOX 0x5e8290u       /* cdecl (title, text, 0) */
 #define SIDE_BAR_DISPLAY 0xb74c4cu  /* per player slot: the display; widget ids at + 0xba966 + w * 0x18c */
 
+#define DISPLAYS 0xb74c4cu          /* the Display of a player slot, 0x300 bytes apart */
+#define WIDGETS 0xba95eu            /* Display + this: widget 0; 0x18c bytes each; +8 the id, +0x48 the data */
+#define WIDGET_SIZE 0x18cu
+#define SCREENS 0xb74450u           /* the screen stack S */
+#define AREA_CREATE 0x55fba0u       /* thiscall on a Display, 11 args */
+#define CELL_BUTTON 0x8040a0u       /* thiscall on S, 11 args */
+#define CELL_LABEL 0x804100u        /* thiscall on S, 9 args */
+#define COLOUR 0x5e4800u            /* cdecl (0, green, 0, 0): an RGB565 colour */
+#define TEXT_YELLOW 0xaebdecu       /* u16 colours of the Game Settings box */
+#define TEXT_LIGHT 0xae3154u
+#define RETURN_ID 0x7d3du           /* the buttons of the date row. The original uses no such id. The runtime's other screens use
+                                     * 0x7d3a to 0x7d3c (options_screen.c) and 0x7d3d (database.c): none is on this box */
+#define REBUILD 0xfffffff5u         /* -0xb: build the box again */
 #define HOLIDAY_ID 0x3ef            /* Go on Holiday */
 #define NEXT_MATCH_ID 0x4b7         /* the new item; the original uses no such id */
 #define SEARCH_DAYS 60
@@ -52,6 +80,8 @@ static uint32_t item_args[18];
 static uint32_t item_display;
 static int pending;                 /* the confirm of the new item is open */
 static int marked[16];              /* the holiday of this human ends before the next match */
+static int return_pick[16];         /* the date chosen on the open box (0: none) */
+static int return_day[16];          /* the serial day on which the holiday of this human ends (0: none), RULE_HOLIDAY_RETURN_DATE */
 
 static uint32_t call_this(uint32_t fn, uint32_t self, int n, const uint32_t *args)
 {
@@ -163,13 +193,19 @@ void o_005fd2f0(void);
 /* The side bar input, cdecl (s16 widget). */
 RT_WRAP(007615d0, side_bar_input)
 {
-    if (rd32(g_mem, RESULT_PENDING) == 8 && rd32(g_mem, RESULT_BUTTON) == 1) pending = 0;   /* No */
+    if (rd32(g_mem, RESULT_PENDING) == 8 && rd32(g_mem, RESULT_BUTTON) == 1) {   /* No */
+        pending = 0;
+        int hs = human_slot(0);
+        if (hs >= 0) return_pick[hs] = 0;
+    }
     int16_t w = (int16_t)rt_arg(0);
     if (w >= 0 && w < 1200) {
         uint32_t display = rd32(g_mem, SIDE_BAR_DISPLAY + (uint32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u);
         int id = (int16_t)rd16(g_mem, display + 0xba966u + (uint32_t)w * 0x18cu);
-        if (id == HOLIDAY_ID) pending = 0;
+        if (id == HOLIDAY_ID) { pending = 0; int hs = human_slot(0); if (hs >= 0) return_pick[hs] = 0; }
         if (id == NEXT_MATCH_ID) {
+            int hs = human_slot(0);
+            if (hs >= 0) return_pick[hs] = 0;
             uint32_t manager = current_manager();
             uint32_t club = manager ? club_of(manager) : 0;
             if (!club || next_fixture(club) < 0) {
@@ -194,28 +230,131 @@ RT_WRAP(005fd2f0, holiday_set)
     int slot = human_slot(rt_arg(1));
     o_005fd2f0();
     if (slot < 0) return;
+    if (value && return_pick[slot]) {
+        if (rule_on(RULE_HOLIDAY_RETURN_DATE)) {
+            return_day[slot] = return_pick[slot];
+            fprintf(stderr, "recomp: holiday with a return date for human %d (day %d)\n", slot, return_day[slot]);
+        }
+        return_pick[slot] = 0;
+    }
     if (value && pending) {
         marked[slot] = 1;
         pending = 0;
         fprintf(stderr, "recomp: holiday until next match for human %d\n", slot);
     } else if (!value) marked[slot] = 0;
+    if (!value) return_day[slot] = 0;
 }
 
-void holiday_next_turn(void)
+
+/* ---- The date row of "Go on holiday ?" ---- */
+
+static uint32_t ui_scratch;
+
+static uint32_t ui_text(const char *s)
 {
-    uint32_t manager = current_manager();
+    if (!ui_scratch) ui_scratch = rt_alloc_zero(0x240);
+    win_put_str(ui_scratch, s, 0x200);
+    return ui_scratch;
+}
+
+static uint32_t ui_call(uint32_t self, uint32_t fn, int n, const uint32_t *args)
+{
+    Cpu saved = cpu;
+    cpu.ecx = self;
+    uint32_t r = rt_callback(fn, n, args);
+    cpu = saved;
+    return r;
+}
+
+/* The date of a serial day (days from 1.1.2000) as "d.m.yy", as the game shows it. */
+static void date_text(int ser, char *out, size_t room)
+{
+    static const int month[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    int year = 2000;
+    while (ser >= days_in(year)) ser -= days_in(year++);
+    int m = 0;
+    for (; m < 11; m++) {
+        int len = month[m] + (m == 1 && days_in(year) == 366);
+        if (ser < len) break;
+        ser -= len;
+    }
+    snprintf(out, room, "%d.%d.%02d", ser + 1, m + 1, year % 100);
+}
+
+static const int steps[5] = {0, -7, -1, 1, 7};
+static const char *const step_text[5] = {"No date", "-7", "-1", "+1", "+7"};
+
+void o_006b2d80(void);
+
+/* The build of "Go on holiday ?": the original's build, then the date row under the settings. */
+RT_WRAP(006b2d80, holiday_box_build)
+{
+    o_006b2d80();
+    if (!rule_on(RULE_HOLIDAY_RETURN_DATE) || net_session_hosting() || net_session_joined()) return;
+    int slot = human_slot(0);
+    if (slot < 0) return;
+    Cpu saved = cpu;
+    uint32_t display = rd32(g_mem, DISPLAYS + (uint32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u);
+    static const uint8_t weights[7] = {26, 18, 11, 9, 9, 9, 9};
+    if (!ui_scratch) ui_scratch = rt_alloc_zero(0x240);
+    memcpy(g_mem + ui_scratch + 0x200, weights, sizeof weights);
+    uint32_t a[11] = {150, 482, 700, 506, 7, ui_scratch + 0x200, 1, 0, 1, 0, 0xffffffffu};
+    int area = (int16_t)ui_call(display, AREA_CREATE, 11, a);
+    uint32_t cg[4] = {0, 0xc0, 0, 0};
+    uint32_t green = rt_callback(COLOUR, 4, cg) & 0xffff;
+    uint32_t light = rd16(g_mem, TEXT_LIGHT), yellow = rd16(g_mem, TEXT_YELLOW);
+    char date[24];
+    if (return_pick[slot]) date_text(return_pick[slot], date, sizeof date);
+    else snprintf(date, sizeof date, "None");
+    uint32_t l1[9] = {(uint32_t)area, 0, 0, 1, 0, 1, 3, light, ui_text("Come back on")};
+    ui_call(SCREENS, CELL_LABEL, 9, l1);
+    uint32_t l2[9] = {(uint32_t)area, 1, 0, 0x221, yellow, 0xc, 2, yellow, ui_text(date)};
+    ui_call(SCREENS, CELL_LABEL, 9, l2);
+    for (int i = 0; i < 5; i++) {
+        uint32_t b[11] = {(uint32_t)area, (uint32_t)(i + 2), 0, 1, 0, 0xc, 2, green, ui_text(step_text[i]), RETURN_ID,
+                          (uint32_t)i};
+        ui_call(SCREENS, CELL_BUTTON, 11, b);
+    }
+    cpu = saved;
+}
+
+void o_006b3440(void);
+
+/* The input of "Go on holiday ?", cdecl (s16 widget): a button of the date row changes the date and builds the box
+ * again. */
+RT_WRAP(006b3440, holiday_box_input)
+{
+    int16_t w = (int16_t)rt_arg(0);
+    if (w >= 0 && w < 1200 && rule_on(RULE_HOLIDAY_RETURN_DATE) && !net_session_hosting() && !net_session_joined()) {
+        uint32_t display = rd32(g_mem, DISPLAYS + (uint32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u);
+        uint32_t at = display + WIDGETS + (uint32_t)w * WIDGET_SIZE;
+        int slot = human_slot(0);
+        if (slot >= 0 && (int16_t)rd16(g_mem, at + 8) == (int16_t)RETURN_ID) {
+            int today = serial((int16_t)rd16(g_mem, GAME_DAY), (int16_t)rd16(g_mem, GAME_DAY + 2));
+            uint32_t k = rd32(g_mem, at + 0x48) % 5u;
+            if (k == 0) return_pick[slot] = 0;
+            else {
+                int day = (return_pick[slot] ? return_pick[slot] : today) + steps[k];
+                int first = today + 1 + ((int8_t)g_mem[SLICE] == 2);   /* from the evening, the holiday must cover a day */
+                return_pick[slot] = day < first ? first : day;
+            }
+            rt_ret_cdecl(REBUILD);
+            return;
+        }
+    }
+    o_006b3440();
+}
+
+/* The end of a holiday as Return from holiday ends it: the setter with 0, then the saved team selection back when
+ * the setting "Use current team selection when possible" is on (0x762612..0x76267b). */
+void holiday_end(uint32_t manager)
+{
     int slot = human_slot(manager);
-    if (slot < 0 || !marked[slot]) return;
+    if (slot < 0) return;
     uint32_t rec = record(slot);
-    if (!rd32(g_mem, rec + ON_HOLIDAY)) { marked[slot] = 0; return; }
-    uint32_t club = club_of(manager);
-    int next = club ? next_fixture(club) : -1;
-    int today = serial((int16_t)rd16(g_mem, GAME_DAY), (int16_t)rd16(g_mem, GAME_DAY + 2));
-    if (next < 0 || next > today + 1) return;
     uint32_t humans = rd32(g_mem, HUMANS);
     uint32_t off[2] = {0, manager};
-    call_this(SET_HOLIDAY, humans, 2, off);                 /* clears marked[slot] */
-    fprintf(stderr, "recomp: holiday ends before the next match (human %d, today %d, match %d)\n", slot, today, next);
+    call_this(SET_HOLIDAY, humans, 2, off);                 /* clears marked[slot] and return_day[slot] */
     uint32_t team = rd32(g_mem, manager + 0x39);
     if (!team || !g_mem[rec + SETTINGS + 3]) return;
     uint32_t a1[1] = {manager};
@@ -231,4 +370,31 @@ void holiday_next_turn(void)
         uint32_t set[4] = {team, s, player, 0};
         call_this(SELECTION_SET, tactics, 4, set);
     }
+}
+
+void holiday_next_turn(void)
+{
+    uint32_t manager = current_manager();
+    int slot = human_slot(manager);
+    if (slot < 0) return;
+    uint32_t rec = record(slot);
+    if (!rd32(g_mem, rec + ON_HOLIDAY)) { marked[slot] = 0; return_day[slot] = 0; return; }
+    int today = serial((int16_t)rd16(g_mem, GAME_DAY), (int16_t)rd16(g_mem, GAME_DAY + 2));
+    /* A set return date: back on that day. The evening turn of the day before already counts, so that nothing of
+     * the day is played by the assistant (the date moves after the evening turn, 0x5cdc39). */
+    if (return_day[slot] && rule_on(RULE_HOLIDAY_RETURN_DATE) && !net_session_hosting() && !net_session_joined()) {   /* an Away manager stays on holiday */
+        int evening = (int8_t)g_mem[SLICE] == 2;
+        if (today >= return_day[slot] || (evening && today + 1 >= return_day[slot])) {
+            fprintf(stderr, "recomp: holiday ends on the return date (human %d, today %d, date %d)\n", slot,
+                    today, return_day[slot]);
+            holiday_end(manager);
+            return;
+        }
+    }
+    if (!marked[slot]) return;
+    uint32_t club = club_of(manager);
+    int next = club ? next_fixture(club) : -1;
+    if (next < 0 || next > today + 1) return;
+    holiday_end(manager);
+    fprintf(stderr, "recomp: holiday ends before the next match (human %d, today %d, match %d)\n", slot, today, next);
 }

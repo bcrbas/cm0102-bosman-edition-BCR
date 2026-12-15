@@ -41,7 +41,7 @@ typedef struct {
     int first;
 } RuleRow;
 
-#define RULE_HEADINGS 6
+#define RULE_HEADINGS 7
 extern const RuleRow rule_rows[];
 extern const int rule_row_count;
 extern const char *const rule_headings[RULE_HEADINGS];

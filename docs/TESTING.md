@@ -135,6 +135,8 @@ The code and the measurements of each step are in `src/recomp_rt/win/turbo.c`.
 
 `RECOMP_FA_REVIEW_LOG=1` prints one line for each FA review of a national team manager after a competition (`MANAGER_MANAGER::review_national_team_performance` 0x6a5610): the competition, the expectation, the grade, the table places and the FA confidence before and after. It does not change the game. Script: `tests/seasons/fa_review_run.py` checks the South American, African and Asian lines (issue 282); `--keep-faults` plays with `RECOMP_ORIGINAL_FAULTS=keep:fa_verdicts` and must fail.
 
+`RECOMP_RULES_SET=key=on,key=2` puts rule options on in a loaded or new game (a test aid, rules.c; keys as in settings.txt). `RECOMP_HOLIDAY_LOG=1` logs each move to the reserves and each national pick that meets a manager on holiday (holiday_rules.c). Script: `tests/seasons/holiday_rules_run.py` (the four holiday rule options, each on and off; `national` plays a new game and takes about 20 minutes).
+
 `RECOMP_STATE_DUMP=<folder>` writes TSV files of the game state at the data load, the first human turn and each season start and end. `tests/audit/state_audit.py` reads them.
 
 `RECOMP_TEST_CHAIN_FAIL=<chain file>` (for example `new_acn_qual`) stops that chain cup's group draw after its first group, as a draw that finds no club does. The game removes the fixtures of the half-made cup again (`season_orphan_fixtures.c`).

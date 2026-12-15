@@ -141,6 +141,8 @@ CALLBACKS = {
     0x7757D0: ("6aff68f0de950064", "international duty"),
     0x7FF010: ("0fbf812a38000081", "screen node slot"),
     0x8040A0: ("8b4424048b54242c", "cell button create"),
+    0x804100: ("8b4424048b542424", "cell label create (9 args, thiscall on the screen stack)"),
+    0x5E4800: ("a10cbeae0085c074", "colour (0, green, 0, 0), cdecl: an RGB565 colour"),
     0x41C250: ("5657b95044b700e8", "club background picture"),
     0x53B640: ("66a1f0bdae0081ec", "club colours"),
     0x542100: ("8b44241081ec0002", "club name"),
