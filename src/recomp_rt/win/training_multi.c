@@ -8,10 +8,10 @@
  *
  * This file adds the selection. A click on a name with shift selects the range from the last chosen name to this
  * one, a click with cmd (Mac) or ctrl (Windows and Linux) adds or removes the name, and the Select all button
- * (an area of its own beside the View button) selects every name of the list. A selected row has yellow text.
+ * (an area of its own between the View and Coaches buttons) selects every name of the list. A selected row has yellow text.
  * A drag that starts on a selected name and ends on a schedule tab moves every selected player: the runtime
  * makes the original's own call for each of the others, then lets the original move the dragged player. The
- * result is the same as moving each player by itself, so there is no option (the test is
+ * result is the same as moving the players one at a time, so there is no option (the test is
  * tests/smoke/training_multi_run.py). A click without a key, and a drag of a name that is not selected, are the
  * original's.
  *
@@ -47,10 +47,11 @@
 #define SESSION_SIZE 0x7cu       /* one schedule of the session */
 #define SESSION_TYPE 0x10fu      /* in a schedule: its type, 7 is an unused slot */
 #define MAX_SELECTED 128
-#define FILTER_BUTTON_W 125      /* the width of the Coaches and Filter buttons of the screen */
 
 void o_008b5a10(void);
 void o_008b83f0(void);
+void o_008b5930(void);
+void o_008b97a0(void);
 
 static uint32_t selected[MAX_SELECTED];
 static int selected_count;
@@ -191,9 +192,10 @@ static void colour_row(uint32_t d, int name)
     }
 }
 
-/* The Select all button: an area of its own between the View and Coaches buttons, classic 365 to 490. It sits left of
- * the Filter button by the same distance in every display mode (Filter has its place in the widget list). */
-static void make_button(uint32_t d, int filter)
+/* The Select all button: an area of its own between the View and Coaches buttons. The area create (display.c) scales
+ * classic numbers to the screen, so the numbers are classic ones in every display mode: x 375 to 500, y 125 to 145
+ * (View ends at 360, Coaches starts at 530, as in the picture of the screen). */
+static void make_button(uint32_t d)
 {
     if (!label_all) {
         label_all = win_static_alloc(16);
@@ -201,37 +203,18 @@ static void make_button(uint32_t d, int filter)
         win_put_str(label_all, "Select all", 16);
         win_put_str(label_none, "Select none", 16);
     }
-    uint32_t f = widget_at(d, filter);
-    int x2 = (int32_t)rd32(g_mem, f + 0x10) - 5 - FILTER_BUTTON_W - 5 - 20, y1 = (int32_t)rd32(g_mem, f + 0x14),
-        y2 = (int32_t)rd32(g_mem, f + 0x1c);
-    int x1 = x2 - FILTER_BUTTON_W;
     uint32_t list[256];
     int n = list_players(d, list, NULL, 256), all = n > 0;
     for (int i = 0; i < n; i++)
         if (find_selected(list[i]) < 0) all = 0;
-    uint32_t a[11] = {(uint32_t)x1, (uint32_t)y1, (uint32_t)x2, (uint32_t)y2, 1, 0, 1, 0, 1, 0, (uint32_t)-1};
+    uint32_t a[11] = {375, 125, 500, 145, 1, 0, 1, 0, 1, 0, (uint32_t)-1};
     uint32_t area = (uint32_t)(int32_t)(int16_t)call_this(AREA_CREATE, d, 11, a);
     uint32_t b[11] = {area, 0, 0, 0x30, rd16(g_mem, BUTTON_COLOUR), 0xc, 1, rd16(g_mem, BUTTON_TEXT),
                       all ? label_none : label_all, SELECT_ID, 0};
     call_this(CELL_BUTTON, SCREENS, 11, b);
 }
 
-/* The Filter button is the top level widget at the right of the buttons row: the last widget with no owner area and
- * a rectangle that is 125 wide (655 to 780 in classic). */
-static int find_filter(uint32_t d)
-{
-    int found = -1, count = widget_count(d);
-    for (int i = 0; i < count; i++) {
-        uint32_t w = widget_at(d, i);
-        if ((int16_t)rd16(g_mem, w + 0x7a) != -1 || !(rd32(g_mem, w + 0xc) & 2)) continue;
-        int x1 = (int32_t)rd32(g_mem, w + 0x10), x2 = (int32_t)rd32(g_mem, w + 0x18);
-        int y1 = (int32_t)rd32(g_mem, w + 0x14), y2 = (int32_t)rd32(g_mem, w + 0x1c);
-        if (x2 - x1 == FILTER_BUTTON_W && y2 - y1 == 20 && y1 < 200) found = i;
-    }
-    return found;
-}
-
-/* Building the screen draws one number from the game's random generator (the pool pointer 0xde1f60, its offset
+/* Building the screen draws two numbers from the game's random generator (the pool pointer 0xde1f60, its offset
  * 0xde1f5c and the seed 0xad6c30 of utils_random 0x90cfc0; fork.c keeps the same three words). A click that only
  * changes the selection builds the screen again, and must not move the game's random numbers: moving the
  * players one by one and in one drag then play the same game. The build after such a click gives the numbers back. */
@@ -271,10 +254,8 @@ RT_WRAP(008b5a10, training_draw)
     }
     for (int k = 0; k < n; k++)
         if (find_selected(list[k]) >= 0) colour_row(d, widget[k]);
-    int filter = find_filter(d);
-    if (filter >= 0) make_button(d, filter);
-    if (getenv("RECOMP_TRAIN_LOG"))
-        fprintf(stderr, "recomp: training: %d names, %d selected, filter widget %d\n", n, selected_count, filter);
+    make_button(d);
+    if (getenv("RECOMP_TRAIN_LOG")) fprintf(stderr, "recomp: training: %d names, %d selected\n", n, selected_count);
 }
 
 /* The input, cdecl (s16 widget; -1 for none). */
@@ -318,8 +299,9 @@ RT_WRAP(008b83f0, training_input)
     if (selected_count > 1 && find_selected(staff) >= 0 && target >= 0 && target < widget_count(d)) {
         uint32_t t = widget_at(d, target), s = session();
         int32_t tid = (int32_t)rd32(g_mem, t + 8);
+        if (tid == 0) tid = (int16_t)rd16(g_mem, 0xdd6bdeu);    /* as 0x8b8ef8: an id of 0 takes the screen's last id */
         uint8_t group = rd8(g_mem, t + 0x48);
-        if (tid != NAME_ID && tid != 0 && group != 0 && s) {  /* the original's own tests (0x8b8f7a to 0x8b8fa3) */
+        if (tid == TAB_ID && group != 0 && s) {                /* the original's own tests (0x8b8f13, 0x8b8f7a to 0x8b8fa3) */
             int g = group == 0xff ? (int8_t)rd8(g_mem, s + SESSION_SCHEDULE) : group;
             if (rd8(g_mem, s + (uint32_t)g * SESSION_SIZE + SESSION_TYPE) != 7) {
                 uint32_t others[MAX_SELECTED];
@@ -344,4 +326,21 @@ RT_WRAP(008b83f0, training_input)
         }
     }
     o_008b83f0();
+}
+
+/* A new visit of the screen starts with no selection, also when the new edit session has the old one's address. */
+RT_WRAP(008b5930, training_open)
+{
+    selected_count = 0;
+    anchor = 0;
+    last_session = 0;
+    o_008b5930();
+}
+
+RT_WRAP(008b97a0, training_close)
+{
+    selected_count = 0;
+    anchor = 0;
+    last_session = 0;
+    o_008b97a0();
 }

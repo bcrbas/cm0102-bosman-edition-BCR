@@ -15,10 +15,13 @@ the save.
     one by one    a drag of each of the four names onto the Fitness tab
     cmd           cmd-click (script modifier gui) on the four names, then one drag of one of them
     shift         a click on the first name and a shift-click on the last, then one drag
-    select all    the Select all button on a tab of four players: Skill and Gk are empty, so the run first
-                  moves the four by one drag each to Skill, then selects all and moves them to Fitness
-                  (the one-by-one run does the same two moves with single drags)
+    select and clear   cmd-clicks that select the four names and clear them again, then single drags
+    select all, none   the Select all button twice (all names, then none), then single drags
+    4 rebuilds         the General tab clicked four times first, then single drags
     one by one again   the first run again, to show that two equal runs match
+
+A control run then moves nobody and must differ from "one by one": a test that moves nothing would pass the
+comparison above. The log of the multi runs must also say "moved N selected players" (RECOMP_TRAIN_LOG).
 
 transfer.dat may differ in the multi runs (heap addresses, see main).
 """
@@ -82,6 +85,18 @@ def select_noise():
     return OPEN + out + s + [f"{t} click 705 573"]
 
 
+def select_buttons():
+    """The Select all button (classic 375 to 500, 125 to 145) pressed twice: all names, then none."""
+    t = 3000
+    out = [f"{t} click 437 135", f"{t + 2500} click 437 135"]
+    s, t = steps_single(ROWS[0], FITNESS, t + 5000)
+    return OPEN + out + s + [f"{t} click 705 573"]
+
+
+def nobody_moved():
+    return OPEN + ["3000 click 705 573"]
+
+
 def with_keys(mod_clicks, drag_row):
     t = 3000
     out = []
@@ -112,6 +127,7 @@ def main(argv):
             ("cmd", {"_steps": base + cmd + tail}),
             ("shift", {"_steps": base + shift + tail}),
             ("select and clear, then one by one", {"_steps": base + select_noise() + tail}),
+            ("select all, none, then one by one", {"_steps": base + select_buttons() + tail}),
             ("cmd again", {"_steps": base + cmd + tail}),
             ("one by one, 4 rebuilds", {"_steps": base + one_by_one(4) + tail}),
             ("one by one again", {"_steps": base + one_by_one() + tail})]
@@ -119,9 +135,18 @@ def main(argv):
     # transfer.dat holds addresses of the game's heap (LAYOUT_PARTS, Q152). One drag builds the screen once and
     # four drags build it four times, so the heap blocks of the screen sit elsewhere. Every other part, the
     # training data and the random numbers included, must be equal.
-    allowed = {"cmd": ["transfer.dat"], "shift": ["transfer.dat"], "cmd again": ["transfer.dat"]}
+    allowed = {"cmd": ["transfer.dat"], "shift": ["transfer.dat"], "cmd again": ["transfer.dat"],
+               "select all, none, then one by one": ["transfer.dat"]}
     failed = smoke_run.compare_runs(program, game, "classic", runs, base, days, os.path.join(folder, "start.sav"),
                                     allowed=allowed)
+    # Control: moving nobody must give a different save, or the comparison above proves nothing.
+    print("--- control: nobody moved must differ from one by one")
+    control = [runs[0], ("nobody moved", {"_steps": base + nobody_moved() + tail})]
+    differs = smoke_run.compare_runs(program, game, "classic", control, base, days,
+                                     os.path.join(folder, "start.sav"))
+    if not differs:
+        print("FAIL: the save with nobody moved equals the save with four players moved")
+        failed = True
     print("training_multi_run: " + ("FAIL" if failed else "all checks passed"))
     return 1 if failed else 0
 

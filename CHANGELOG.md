@@ -4,7 +4,7 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 
 ## 0.8.7 (pre-release)
 
-- On the club training screen you can select several players and move them to a schedule in one drag. Click a name with shift to select a range, with cmd (Mac) or ctrl (Windows and Linux) to add or remove one name, or press Select all. Drag one selected name onto a schedule tab and every selected player moves, with the same result as moving each player by himself (issue 210).
+- On the club training screen you can select several players and move them to a schedule in one drag. Click a name with shift to select a range, with cmd (Mac) or ctrl (Windows and Linux) to add or remove one name, or press Select all. Drag one selected name onto a schedule tab and every selected player moves, with the same result as moving the players one at a time (issue 210).
 
 ## 0.8.6 (pre-release)
 

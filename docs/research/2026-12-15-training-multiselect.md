@@ -13,7 +13,7 @@ Date: 2026-12-15. Source: `clean-3968/cm0102.exe`, read with capstone. Code: `sr
 
 ## What the runtime adds
 
-- Shift click: the range from the last chosen name. Cmd or ctrl click: add or remove a name. Select all: a button of its own left of the Filter button, the id 0x5a.
+- Shift click: the range from the last chosen name. Cmd or ctrl click: add or remove a name. Select all: a button of its own between the View and Coaches buttons (classic 375 to 500, 125 to 145, the area create scales it), the id 0x5a.
 - A drag that starts on a selected name and ends on a tab calls 0x8b0dc0 for every other selected player and takes the random numbers of the builds that the single drags would have made (2 for each), then the original moves the dragged player.
 - A click that only changes the selection builds the screen again and gives back the random pool words (0xde1f60, 0xde1f5c, 0xad6c30). Without it a selection would change the game.
 - Result: the save after the multi drag equals the save after single drags, except `transfer.dat` (heap addresses, the build count differs; Q152 LAYOUT_PARTS).
