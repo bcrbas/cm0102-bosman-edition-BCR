@@ -17,3 +17,9 @@ Date: 2026-12-15. Source: `clean-3968/cm0102.exe`, read with capstone. Code: `sr
 - A drag that starts on a selected name and ends on a tab calls 0x8b0dc0 for every other selected player and takes the random numbers of the builds that the single drags would have made (2 for each), then the original moves the dragged player.
 - A click that only changes the selection builds the screen again and gives back the random pool words (0xde1f60, 0xde1f5c, 0xad6c30). Without it a selection would change the game.
 - Result: the save after the multi drag equals the save after single drags, except `transfer.dat` (heap addresses, the build count differs; Q152 LAYOUT_PARTS).
+
+## Same game as one by one (checked byte for byte, transfer.dat included)
+
+- A selection click must not build the screen again. A build moves the game's heap blocks, and `transfer.dat` holds pointers to them. The runtime paints the rows yellow in place (the colours of the build are kept) and returns 0, so the screen loop only redraws (0x7fd4fe).
+- A drag of a selection moves one player at each call of the input (0x8b0dc0, the call of 0x8b8fb5), and each call returns -0xb, so every move has its own build of the screen, as a drag of each player has.
+- The test (tests/smoke/training_multi_run.py) allows no difference in any part.

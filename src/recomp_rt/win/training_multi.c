@@ -10,8 +10,8 @@
  * one, a click with cmd (Mac) or ctrl (Windows and Linux) adds or removes the name, and the Select all button
  * (an area of its own between the View and Coaches buttons) selects every name of the list. A selected row has yellow text.
  * A drag that starts on a selected name and ends on a schedule tab moves every selected player: the runtime
- * makes the original's own call for each of the others, then lets the original move the dragged player. The
- * result is the same as moving the players one at a time, so there is no option (the test is
+ * makes the original's own call (0x8b0dc0) for one player at each call of the input, each with the original's
+ * return code that builds the screen again, as a drag of each player does. The result is the same as moving the players one at a time, so there is no option (the test is
  * tests/smoke/training_multi_run.py). A click without a key, and a drag of a name that is not selected, are the
  * original's.
  *
@@ -179,8 +179,11 @@ static void select_all(uint32_t d)
 }
 
 /* The row of a name: the cell before it (the schedule, or a status icon with the schedule before that) and the
- * seven after it (position to value). The text colour is the u16 at +0x78 of a widget. */
-static void colour_row(uint32_t d, int name)
+ * seven after it (position to value). The text colour is the u16 at +0x78 of a widget. The colours of the build
+ * are kept (orig), so that a click can paint a row yellow and back without building the screen again. */
+static uint16_t orig[MAX_WIDGETS];
+
+static void paint_row(uint32_t d, int name, int yellow)
 {
     int count = widget_count(d);
     int first = name - 1;
@@ -188,8 +191,32 @@ static void colour_row(uint32_t d, int name)
     for (int i = first < 0 ? 0 : first; i <= name + 7 && i < count; i++) {
         uint32_t w = widget_at(d, i);
         if ((int32_t)rd32(g_mem, w + 8) != 0 && i != name) continue;     /* an icon button keeps its look */
-        wr16(g_mem, w + 0x78, SELECTED);
+        wr16(g_mem, w + 0x78, yellow ? SELECTED : orig[i]);
     }
+}
+
+static uint32_t find_button(uint32_t d)
+{
+    for (int i = 0, n = widget_count(d); i < n; i++)
+        if ((int32_t)rd32(g_mem, widget_at(d, i) + 8) == SELECT_ID) return widget_at(d, i);
+    return 0;
+}
+
+/* The state of the screen after a click on a name or on the Select all button: the colours of the rows and the text
+ * of the button change in place. The click does not build the screen again: a build moves the game's heap blocks
+ * and its random numbers, and moving the players one by one never builds the screen for a selection. */
+static void show_selection(uint32_t d)
+{
+    uint32_t list[256];
+    int widget[256];
+    int n = list_players(d, list, widget, 256), all = n > 0;
+    for (int k = 0; k < n; k++) {
+        int on = find_selected(list[k]) >= 0;
+        if (!on) all = 0;
+        paint_row(d, widget[k], on);
+    }
+    uint32_t b = find_button(d);
+    if (b) win_put_str(b + 0x80, all ? "Select none" : "Select all", 16);
 }
 
 /* The Select all button: an area of its own between the View and Coaches buttons. The area create (display.c) scales
@@ -214,16 +241,18 @@ static void make_button(uint32_t d)
     call_this(CELL_BUTTON, SCREENS, 11, b);
 }
 
-/* Building the screen draws two numbers from the game's random generator (the pool pointer 0xde1f60, its offset
- * 0xde1f5c and the seed 0xad6c30 of utils_random 0x90cfc0; fork.c keeps the same three words). A click that only
- * changes the selection builds the screen again, and must not move the game's random numbers: moving the
- * players one by one and in one drag then play the same game. The build after such a click gives the numbers back. */
-#define RND_PTR 0xde1f60u
-#define RND_OFFSET 0xde1f5cu
-#define RND_SEED 0xad6c30u
-#define RANDOM 0x90cfc0u         /* utils_random, cdecl (range); one build makes two calls (pool pointer +8) */
-#define DRAW_RANDOMS 2
-static int redraw_only;
+/* The players of a drag that wait for their move, in the order of the selection. */
+static uint32_t pending[MAX_SELECTED];
+static int pending_n, pending_pos;
+static uint8_t pending_group;
+static uint32_t pending_session;
+
+static void next_pending(void)
+{
+    uint32_t args[2] = {pending[pending_pos++], pending_group};
+    call_this(SET_GROUP, pending_session, 2, args);
+    if (pending_pos >= pending_n) pending_n = pending_pos = 0;
+}
 
 RT_WRAP(008b5a10, training_draw)
 {
@@ -231,15 +260,7 @@ RT_WRAP(008b5a10, training_draw)
         o_008b5a10();
         return;
     }
-    uint32_t keep[3] = {rd32(g_mem, RND_PTR), rd32(g_mem, RND_OFFSET), rd32(g_mem, RND_SEED)};
-    int same = redraw_only;
-    redraw_only = 0;
     o_008b5a10();
-    if (same && !rt_unwinding) {
-        wr32(g_mem, RND_PTR, keep[0]);
-        wr32(g_mem, RND_OFFSET, keep[1]);
-        wr32(g_mem, RND_SEED, keep[2]);
-    }
     if (rt_unwinding) return;
     sync_session();
     uint32_t d = display();
@@ -252,9 +273,9 @@ RT_WRAP(008b5a10, training_draw)
             if (list[k] == selected[i]) in = 1;
         if (!in) select_remove(selected[i]);
     }
-    for (int k = 0; k < n; k++)
-        if (find_selected(list[k]) >= 0) colour_row(d, widget[k]);
+    for (int i = 0, c = widget_count(d); i < c; i++) orig[i] = rd16(g_mem, widget_at(d, i) + 0x78);
     make_button(d);
+    show_selection(d);
     if (getenv("RECOMP_TRAIN_LOG")) fprintf(stderr, "recomp: training: %d names, %d selected\n", n, selected_count);
 }
 
@@ -262,6 +283,14 @@ RT_WRAP(008b5a10, training_draw)
 RT_WRAP(008b83f0, training_input)
 {
     int16_t a = (int16_t)rt_arg(0);
+    if (pending_n > 0 && !off()) {
+        if (session() == pending_session) {
+            next_pending();
+            rt_ret_cdecl(REBUILD);
+            return;
+        }
+        pending_n = pending_pos = 0;
+    }
     if (a < 0 || off()) {
         o_008b83f0();
         return;
@@ -275,8 +304,8 @@ RT_WRAP(008b83f0, training_input)
     int32_t id = (int32_t)rd32(g_mem, w + 8);
     if (id == SELECT_ID) {
         select_all(d);
-        redraw_only = 1;
-        rt_ret_cdecl(REBUILD);
+        show_selection(d);
+        rt_ret_cdecl(0);
         return;
     }
     if (id != NAME_ID || !is_name(w)) {
@@ -289,8 +318,8 @@ RT_WRAP(008b83f0, training_input)
         if (win_modifier_shift() || win_modifier_toggle()) {
             click_name(d, staff);
             if (getenv("RECOMP_TRAIN_LOG")) fprintf(stderr, "recomp: training: %d selected\n", selected_count);
-            redraw_only = 1;
-            rt_ret_cdecl(REBUILD);
+            show_selection(d);
+            rt_ret_cdecl(0);
             return;
         }
         o_008b83f0();
@@ -304,24 +333,19 @@ RT_WRAP(008b83f0, training_input)
         if (tid == TAB_ID && group != 0 && s) {                /* the original's own tests (0x8b8f13, 0x8b8f7a to 0x8b8fa3) */
             int g = group == 0xff ? (int8_t)rd8(g_mem, s + SESSION_SCHEDULE) : group;
             if (rd8(g_mem, s + (uint32_t)g * SESSION_SIZE + SESSION_TYPE) != 7) {
-                uint32_t others[MAX_SELECTED];
-                int n = 0;
-                for (int i = 0; i < selected_count; i++)
-                    if (selected[i] != staff) others[n++] = selected[i];
-                for (int i = 0; i < n; i++) {
-                    uint32_t args[2] = {others[i], group};
-                    call_this(SET_GROUP, s, 2, args);
-                    /* Each drag of one player builds the screen, and the build takes two random numbers (above).
-                     * The random numbers of the others are taken here, so that the game goes on as after n drags. */
-                    for (int k = 0; k < DRAW_RANDOMS; k++) {
-                        uint32_t range[1] = {2};
-                        Cpu saved = cpu;
-                        rt_callback(RANDOM, 1, range);
-                        cpu = saved;
-                    }
-                }
+                /* The first player moves now, as the original does it (0x8b8fb5), and the screen builds again. The
+                 * others move one for each next call of the input, so that every move has its own build of the
+                 * screen: the heap and the random numbers then go as after the same number of single drags. */
+                pending_n = 0;
+                for (int i = 0; i < selected_count; i++) pending[pending_n++] = selected[i];
+                pending_pos = 0;
+                pending_group = group;
+                pending_session = s;
                 if (getenv("RECOMP_TRAIN_LOG"))
-                    fprintf(stderr, "recomp: training: moved %d selected players to schedule %d\n", n + 1, g);
+                    fprintf(stderr, "recomp: training: moved %d selected players to schedule %d\n", pending_n, g);
+                next_pending();
+                rt_ret_cdecl(REBUILD);
+                return;
             }
         }
     }
@@ -334,6 +358,7 @@ RT_WRAP(008b5930, training_open)
     selected_count = 0;
     anchor = 0;
     last_session = 0;
+    pending_n = pending_pos = 0;
     o_008b5930();
 }
 
@@ -342,5 +367,6 @@ RT_WRAP(008b97a0, training_close)
     selected_count = 0;
     anchor = 0;
     last_session = 0;
+    pending_n = pending_pos = 0;
     o_008b97a0();
 }

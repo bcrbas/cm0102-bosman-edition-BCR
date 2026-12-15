@@ -23,7 +23,6 @@ the save.
 A control run then moves nobody and must differ from "one by one": a test that moves nothing would pass the
 comparison above. The log of the multi runs must also say "moved N selected players" (RECOMP_TRAIN_LOG).
 
-transfer.dat may differ in the multi runs (heap addresses, see main).
 """
 import os
 import sys
@@ -132,11 +131,8 @@ def main(argv):
             ("one by one, 4 rebuilds", {"_steps": base + one_by_one(4) + tail}),
             ("one by one again", {"_steps": base + one_by_one() + tail})]
     print("--- four players to the Fitness tab, one by one and in one drag, classic")
-    # transfer.dat holds addresses of the game's heap (LAYOUT_PARTS, Q152). One drag builds the screen once and
-    # four drags build it four times, so the heap blocks of the screen sit elsewhere. Every other part, the
-    # training data and the random numbers included, must be equal.
-    allowed = {"cmd": ["transfer.dat"], "shift": ["transfer.dat"], "cmd again": ["transfer.dat"],
-               "select all, none, then one by one": ["transfer.dat"]}
+    # Every part must be equal, transfer.dat included: one drag makes the same moves and the same builds of the screen.
+    allowed = {}
     failed = smoke_run.compare_runs(program, game, "classic", runs, base, days, os.path.join(folder, "start.sav"),
                                     allowed=allowed)
     # Control: moving nobody must give a different save, or the comparison above proves nothing.
