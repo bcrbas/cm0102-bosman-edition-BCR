@@ -459,7 +459,8 @@ def main(argv):
         specs, host_env = [], {"RECOMP_LOBBY_URL": lobby_url}
     elif relay:
         specs = [(f"join{n}", joiner_steps(address, n, by_row=True),
-                  {"RECOMP_LOBBY_URL": lobby_url, "RECOMP_TEST_NO_LAN_ROWS": "1"}, True, True)
+                  {"RECOMP_LOBBY_URL": lobby_url, "RECOMP_TEST_NO_LAN_ROWS": "1",
+                   "RECOMP_TEST_LOBBY_ONLY": GAME_NAME}, True, True)   # the public lobby may list real games first
                  for n in range(1, joiners + 1)]
         host_env = {"RECOMP_LOBBY_URL": lobby_url}
     elif lobby:
