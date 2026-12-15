@@ -63,6 +63,9 @@ game password field and the list of human managers online), so the box is built 
 must be the same as the save of options. The runs give the box the same save folder path end
 (OPTIONS_USER_SUB). The box takes its game memory from the zone (F373, options_screen.c); with the test switch
 RECOMP_BOX_ZONE=0 in the environment options-tabs differs in club history.tmp and staff history.tmp.
+options-rule-tab clicks the tabs Rules and Game: the Rules tab draws characters that no other tab draws, and
+in the zone time the fonts keep them in a glyph cache of their own (F527, font_cache.c); with the test switch
+RECOMP_ZONE_GLYPHS=0 it differs in fifa_rankings.dat, staff history.tmp and transfer.dat.
 
 Match check (--match): the same as the same-save check, but each run loads the saved test game
 prematch.sav (tests/fixtures/fixtures.py) and plays the friendly at Basel on Friday 20.7.01 to the end.
@@ -1040,11 +1043,13 @@ def options_runs(load, holiday):
         OPTIONS_CLOSE + holiday
     network = load + OPTIONS_OPEN + ["1000 click 680 155", "2500 click 584 155", "4000 click 680 155"] + \
         OPTIONS_CLOSE + holiday
+    rule_tab = load + OPTIONS_OPEN + ["1000 click 485 155", "4500 click 584 155"] + OPTIONS_CLOSE + holiday
 
     def run(name, steps):
         return (name, {"faster_days": "on", "_steps": steps, "_user_sub": OPTIONS_USER_SUB})
     return ([run("options", switch), run("options-again", switch), run("options-tabs", tabs),
-             run("options-rules", rules), run("options-backups", backups), run("options-network", network)],)
+             run("options-rules", rules), run("options-backups", backups), run("options-network", network),
+             run("options-rule-tab", rule_tab)],)
 
 
 # The season part of a save (0.6.0 slice 11, src/recomp_rt/win/season.c). A save of a new game with

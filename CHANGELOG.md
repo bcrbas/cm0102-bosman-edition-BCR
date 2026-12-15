@@ -2,6 +2,10 @@
 
 CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes bugs. A minor release (0.2.0) adds features. A major release (1.0.0 and later) can break saved games or settings. Releases below 1.0.0 are test releases.
 
+## 0.8.7 (pre-release)
+
+- Opening the Rules tab of the Options box could change later days of the game, because the fonts kept the characters that the tab drew. While the box is open, the fonts now keep their characters apart from those of the game (F527).
+
 ## 0.8.6 (pre-release)
 
 This release adds two rule options against the goals that fall away in long games, and fixes an error box in the Champions League group draw.
