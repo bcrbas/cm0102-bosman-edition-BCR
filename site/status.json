@@ -4505,6 +4505,16 @@
    "status": "fixed",
    "summary": "The Champions League group draw in a game that runs through the 2000s could show an error box when five clubs of one pot had a partner from the same country.",
    "version": "0.8.5"
+  },
+  {
+   "fixed_in": "0.8.7",
+   "found": "2026-12-15",
+   "id": "F527",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "Opening the Rules tab of the Options box could change later days of the game.",
+   "version": "0.8.6"
   }
  ],
  "fixed_per_release": [
@@ -4587,6 +4597,10 @@
   {
    "fixed": 1,
    "release": "0.8.6"
+  },
+  {
+   "fixed": 1,
+   "release": "0.8.7"
   },
   {
    "fixed": 5,
@@ -5038,11 +5052,11 @@
   }
  ],
  "totals": {
-  "fixed": 366,
-  "found": 376,
+  "fixed": 367,
+  "found": 377,
   "open": 10,
   "test_tool": 54,
   "turbo_only": 0
  },
- "updated": "2026-12-11"
+ "updated": "2026-12-15"
 }

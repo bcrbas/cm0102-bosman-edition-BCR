@@ -6,6 +6,7 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 
 - Bosman Edition Options shows what each option does. Move the mouse over a row, and a line under the rows describes it. Each line of `settings.txt` has the same text in its comment (an old comment gets the new text at start, and your own comments stay), and the site lists every option with its default and the same text. A test fails when the three differ. The line changes nothing in a game.
 - The Rules tab shows 10 lines at once, one fewer than before, to make room for that line.
+- Opening the Rules tab of the Options box could change later days of the game, because the fonts kept the characters that the tab drew. While the box is open, the fonts now keep their characters apart from those of the game (F527).
 
 ## 0.8.6 (pre-release)
 
