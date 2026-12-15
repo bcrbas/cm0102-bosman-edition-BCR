@@ -2,6 +2,10 @@
 
 CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes bugs. A minor release (0.2.0) adds features. A major release (1.0.0 and later) can break saved games or settings. Releases below 1.0.0 are test releases.
 
+## 0.8.7 (pre-release)
+
+- On the club training screen you can select several players and move them to a schedule in one drag. Click a name with shift to select a range, with cmd (Mac) or ctrl (Windows and Linux) to add or remove one name, or press Select all. Drag one selected name onto a schedule tab and every selected player moves, with the same result as moving each player by himself (issue 210).
+
 ## 0.8.6 (pre-release)
 
 This release adds two rule options against the goals that fall away in long games, and fixes an error box in the Champions League group draw.

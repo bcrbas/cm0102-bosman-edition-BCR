@@ -88,6 +88,27 @@ uint32_t win_press_count(void) { return press_count; }
 static uint64_t press_at;
 static int press_x, press_y;       /* where the press went down */
 
+/* The modifier keys that a click has now (issue 210: shift and cmd or ctrl on the training screen). A script holds
+ * them with the step "mod shift", "mod gui", "mod ctrl", "mod shift+gui" or "mod none"; else the keyboard. */
+static int script_mod_set;
+static Uint16 script_mod;
+static void script_modifiers(const char *text)
+{
+    script_mod = 0;
+    if (strstr(text, "shift")) script_mod |= KMOD_SHIFT;
+    if (strstr(text, "gui")) script_mod |= KMOD_GUI;
+    if (strstr(text, "ctrl")) script_mod |= KMOD_CTRL;
+    script_mod_set = !strstr(text, "none");
+}
+
+int win_modifier_shift(void) { return ((script_mod_set ? script_mod : SDL_GetModState()) & KMOD_SHIFT) != 0; }
+
+/* cmd on the Mac, ctrl on Windows and Linux; ctrl also works on the Mac, where the game gets no right click */
+int win_modifier_toggle(void)
+{
+    return ((script_mod_set ? script_mod : SDL_GetModState()) & (KMOD_GUI | KMOD_CTRL)) != 0;
+}
+
 static void post_mouse(uint32_t msg, int x, int y)
 {
     mouse_x = x;
@@ -736,7 +757,7 @@ static void load_script(void)
         st.at = at;
         st.part = part;
         if (!strcmp(st.action, "dump") || !strcmp(st.action, "type") || !strcmp(st.action, "press") ||
-            !strcmp(st.action, "shot") || !strcmp(st.action, "wait"))
+            !strcmp(st.action, "shot") || !strcmp(st.action, "wait") || !strcmp(st.action, "mod"))
             sscanf(rest, " %*s %511s %d", st.text, &st.a);
         else sscanf(rest, " %*s %d %d", &st.a, &st.b);
         if (!strcmp(st.action, "wait")) {
@@ -1135,6 +1156,7 @@ static void run_script(void)
             }
         }
         else if (!strcmp(s->action, "press")) press_key(s->text);
+        else if (!strcmp(s->action, "mod")) script_modifiers(s->text);
         else if (!strcmp(s->action, "resize")) {
             SDL_SetWindowSize(window, s->a, s->b);
             update_scaling();

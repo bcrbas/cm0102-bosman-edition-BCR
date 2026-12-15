@@ -21,6 +21,7 @@ days (default 14) after the first news screen (RECOMP_SAVE_AFTER_DAYS) and stops
     faster   faster_days = on: faster days changes no game decision
     silent   sound = off: sound changes no game decision
     off      every switch option off: no option changes a game decision
+    training-off  RECOMP_TRAINING_MULTI=0: the multi-select of the training screen (issue 210) changes no game decision
     sleep-off  RECOMP_IDLE_SLEEP=0: the idle sleep (#58) changes no game decision
     version-mark-off  RECOMP_VERSION_MARK=off: the Bosman version on the start screen (issue 252) changes no game
                decision
@@ -301,6 +302,7 @@ SAME_SAVE_RUNS = [
     ("updates-off", {"faster_days": "off", "check_updates": "off", "_update": "quiet"}),
     # Idle CPU (#58) has no option: a test-only variable turns the sleep of an idle pass off.
     ("sleep-off", {"faster_days": "off", "_env": {"RECOMP_IDLE_SLEEP": "0"}}),
+    ("training-off", {"faster_days": "off", "_env": {"RECOMP_TRAINING_MULTI": "0"}}),
     # The Bosman version under "Version 3.9.68" (issue 252, version_mark.c) has no option: it only draws on the
     # start screen's picture, and with its test switch off the save is that of normal.
     ("version-mark-off", {"faster_days": "off", "_env": {"RECOMP_VERSION_MARK": "off"}}),
@@ -510,6 +512,7 @@ MATCH_RUNS = [
     ("staff-attributes-on", {"staff_attributes": "on"}),
     ("staff-attributes-off", {"staff_attributes": "off"}),
     ("sleep-off", {"_env": {"RECOMP_IDLE_SLEEP": "0"}}),
+    ("training-off", {"_env": {"RECOMP_TRAINING_MULTI": "0"}}),
     ("version-mark-off", {"_env": {"RECOMP_VERSION_MARK": "off"}}),
     ("history-keep-all", {"_env": {"RECOMP_HISTORY_SEASONS": "0"}}),
     ("season-code-off", {"_env": {"RECOMP_SEASON_CODE": "off"}}),
