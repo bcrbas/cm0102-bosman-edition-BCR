@@ -4509,6 +4509,16 @@
   {
    "fixed_in": "0.8.7",
    "found": "2026-12-15",
+   "id": "F526",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "With the option No unprotected contracts on, the game no longer announces the new transfer regulations and the player screen no longer says a contract was signed before them.",
+   "version": "0.8.2"
+  },
+  {
+   "fixed_in": "0.8.7",
+   "found": "2026-12-15",
    "id": "F527",
    "issues": [],
    "kind": "game",
@@ -4599,7 +4609,7 @@
    "release": "0.8.6"
   },
   {
-   "fixed": 1,
+   "fixed": 2,
    "release": "0.8.7"
   },
   {
@@ -5052,8 +5062,8 @@
   }
  ],
  "totals": {
-  "fixed": 367,
-  "found": 377,
+  "fixed": 368,
+  "found": 378,
   "open": 10,
   "test_tool": 54,
   "turbo_only": 0
