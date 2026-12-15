@@ -671,17 +671,17 @@
         {"name": "code", "offset": 83, "size": 4, "type": "text", "count": 1},
         {"name": "nationality", "offset": 87, "size": 26, "type": "text", "count": 1},
         {"name": "continent", "offset": 113, "size": 4, "type": "link", "count": 1, "target": "continent"},
-        {"name": "sub_region", "offset": 117, "size": 1, "type": "u8", "count": 1, "note": "0 to 24, an area finer than region; the game only compares two values (0x5c4cb0, 0x83f3a0)"},
-        {"name": "region", "offset": 118, "size": 1, "type": "u8", "count": 1, "note": "1 to 14, the region names of 0x616f20 (14 UK & Ireland)"},
-        {"name": "language_1", "offset": 119, "size": 1, "type": "u8", "count": 1, "note": "a language number (0x7c6830)"},
-        {"name": "language_2", "offset": 120, "size": 1, "type": "u8", "count": 1},
-        {"name": "language_3", "offset": 121, "size": 1, "type": "u8", "count": 1},
+        {"name": "sub_region", "offset": 117, "size": 1, "type": "s8", "count": 1, "note": "an area number, 1 to 24 in the data (0 for old nations): 6 Caribbean, 7 Central America (the CONCACAF entrants of 0x916250), 24 Spain; friendlies, tours and scouts compare it (0x5c4cb0, 0x83f3a0)"},
+        {"name": "region", "offset": 118, "size": 1, "type": "s8", "count": 1, "note": "0 to 14, the region names of 0x616f20 (14 UK & Ireland)"},
+        {"name": "language_1", "offset": 119, "size": 1, "type": "s8", "count": 1, "note": "a language number (0x7c6830)"},
+        {"name": "language_2", "offset": 120, "size": 1, "type": "s8", "count": 1},
+        {"name": "language_3", "offset": 121, "size": 1, "type": "s8", "count": 1},
         {"name": "city", "offset": 122, "size": 4, "type": "link", "count": 1, "target": "city"},
-        {"name": "state_of_development", "offset": 126, "size": 1, "type": "u8", "count": 1, "note": "1 developed, 2 developing, 3 poor (player value 0x4d0c60)"},
-        {"name": "eu_membership", "offset": 127, "size": 1, "type": "u8", "count": 1, "note": "2: its people are EU nationals for the non-EU rules and work permits (0x53d740), 1: they are not"},
+        {"name": "state_of_development", "offset": 126, "size": 1, "type": "s8", "count": 1, "note": "1 developed, 2 developing, 3 poor, 0 not set (player value 0x4d0c60)"},
+        {"name": "eu_membership", "offset": 127, "size": 1, "type": "s8", "count": 1, "note": "2: EU or EEA for the game, its people are EU nationals for the non-EU rules and work permits (0x53d740); 1: not; 0: not set. Andorra, San Marino and the Faroe Islands hold 2 in the data. 0x53d740 also counts Switzerland as EU by its id, whatever this byte holds"},
         {"name": "stadium", "offset": 128, "size": 4, "type": "link", "count": 1, "target": "stadium"},
-        {"name": "game_importance", "offset": 132, "size": 1, "type": "u8", "count": 1, "note": "1 top to 4 minor; tours go only to nations below 3 (0x5c4680)"},
-        {"name": "league_standard", "offset": 133, "size": 1, "type": "u8", "count": 1, "note": "1 to 20 (player value 0x4d0c60)"},
+        {"name": "game_importance", "offset": 132, "size": 1, "type": "s8", "count": 1, "note": "1 for the top nations to 4 for minor ones in the data, 0 not set; the code only sends tours to nations below 3 (0x5c4680)"},
+        {"name": "league_standard", "offset": 133, "size": 1, "type": "s8", "count": 1, "note": "1 to 20, 0 not set (player value 0x4d0c60)"},
         {"name": "number_of_clubs", "offset": 134, "size": 2, "type": "s16", "count": 1, "note": "the clubs of the nation in the database"},
         {"name": "number_of_staff", "offset": 136, "size": 4, "type": "s32", "count": 1, "note": "the staff of the nation in the database"},
         {"name": "unknown_08c", "offset": 140, "size": 2, "type": "u8", "count": 2},
@@ -690,11 +690,11 @@
         {"name": "fifa_ranking_points", "offset": 168, "size": 8, "type": "f64", "count": 1, "note": "the points at the start (0x5d5f20 copies them into fifa_points_past at the first update)"},
         {"name": "fifa_points_past", "offset": 176, "size": 40, "type": "f64", "count": 5, "note": "the five past years, oldest first (0x5d5f20); 0 in the data"},
         {"name": "fifa_points_this_year", "offset": 216, "size": 8, "type": "f64", "count": 1, "note": "0 in the data"},
-        {"name": "uefa_coefficients", "offset": 224, "size": 48, "type": "f64", "count": 6, "note": "six seasons, oldest first; the UEFA Coefficients screen shows the sum of the first five (0x49c740), the last is the season in play (0x903b50)"},
+        {"name": "uefa_coefficients", "offset": 224, "size": 48, "type": "f64", "count": 6, "note": "six seasons, oldest first, the last the season just played: the ranking and the UEFA Coefficients screen use the sum of the first five (0x903b50, 0x49c740), and at the end of a season 0x903b50 moves them down one and writes the new season last"},
         {"name": "rivals", "offset": 272, "size": 12, "type": "link", "count": 3, "target": "nation"},
         {"name": "league_flags", "offset": 284, "size": 1, "type": "u8", "count": 1},
-        {"name": "unknown_11d", "offset": 285, "size": 4, "type": "u8", "count": 4},
-        {"name": "fifa_matches_this_year", "offset": 289, "size": 1, "type": "u8", "count": 1, "note": "0 in the data (0x5d5f20)"}
+        {"name": "unknown_11d_4", "offset": 285, "size": 4, "type": "u8", "count": 4},
+        {"name": "fifa_matches_this_year", "offset": 289, "size": 1, "type": "s8", "count": 1, "note": "0 in the data (0x5d5f20)"}
       ]
     },
     "stadium_names_1": {
@@ -720,7 +720,7 @@
         {"name": "id", "offset": 0, "size": 4, "type": "s32", "count": 1},
         {"name": "first_name", "offset": 4, "size": 4, "type": "link", "count": 1, "target": "first_name"},
         {"name": "second_name", "offset": 8, "size": 4, "type": "link", "count": 1, "target": "second_name"},
-        {"name": "date_of_birth", "offset": 12, "size": 8, "type": "date", "count": 1, "note": "the game retires an official at 46 (0x79cee0)"},
+        {"name": "date_of_birth", "offset": 12, "size": 8, "type": "date", "count": 1, "note": "the game retires officials from 41, all at 46 (0x79cee0)"},
         {"name": "unknown_14", "offset": 20, "size": 2, "type": "u8", "count": 2},
         {"name": "nation", "offset": 22, "size": 4, "type": "link", "count": 1, "target": "nation"},
         {"name": "city", "offset": 26, "size": 4, "type": "link", "count": 1, "target": "city"},
@@ -750,7 +750,7 @@
     },
     "staff_comp_history_names_1": {
       "size": 58,
-      "note": "the record staff_comp_history with names for some of its unknown bytes (named_records). the first three places of an award in a year. The game only loads and saves the table and moves the staff ids when it removes staff (0x524d70): no screen shows it. Some rows of the data hold an award id that points to nothing",
+      "note": "the record staff_comp_history with names for some of its unknown bytes (named_records). the first three places of an award in a year. The game only loads and saves the table and moves the staff ids when it removes staff (0x524d70): no screen shows it. 281 rows of the 3.9.68 data hold large negative values in award, not ids",
       "fields": [
         {"name": "id", "offset": 0, "size": 4, "type": "s32", "count": 1},
         {"name": "award", "offset": 4, "size": 4, "type": "link", "count": 1, "target": "staff_comp", "note": "the award (staff comp) of the row"},
@@ -775,7 +775,7 @@
       "fields": [
         {"name": "id", "offset": 0, "size": 4, "type": "s32", "count": 1},
         {"name": "comp", "offset": 4, "size": 4, "type": "link", "count": 1, "target": "club_comp"},
-        {"name": "year", "offset": 8, "size": 2, "type": "s16", "count": 1, "note": "the year the season ends: 2002 is 2001/02 on the competition's History screen"},
+        {"name": "year", "offset": 8, "size": 2, "type": "s16", "count": 1, "note": "the year on the competition's History screen: for a club competition the year the season ends (2002 is 2001/02), for a nation competition the year of the tournament"},
         {"name": "clubs", "offset": 10, "size": 16, "type": "link", "count": 4, "target": "club"}
       ]
     },
@@ -794,7 +794,7 @@
       ]
     }
   },
-  "named_records_note": "names for unknown bytes, added within schema version 1: for a record, the named records of the same size, the last one the most complete. Each holds the fields of the record, with unknown fields split into named fields and the bytes still unknown. An app may read the rows of a table with the last named record of its record. A later release adds a named record at the end of a list",
+  "named_records_note": "names for unknown bytes, added within schema version 1: for a record, the named records of the same size, the last one the most complete. Each holds the fields of the record, with unknown fields split into named fields and the bytes still unknown. An app that knows named_records reads the rows of a table with the last named record of its record. A later release adds a named record at the end of a list, which keeps every named field of the one before",
   "named_records": {
     "nation": ["nation_names_1"],
     "stadium": ["stadium_names_1"],

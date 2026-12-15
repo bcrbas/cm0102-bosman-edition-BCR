@@ -367,22 +367,26 @@ static const named_field_t staff_comp_history_names[] = {
 };
 
 static const named_field_t comp_history_names[] = {
-    NFN("year", 0x08, 2, S16, 1, "the year the season ends: 2002 is 2001/02 on the competition's History "
-        "screen"),
+    NFN("year", 0x08, 2, S16, 1, "the year on the competition's History screen: for a club competition "
+        "the year the season ends (2002 is 2001/02), for a nation competition the year of the tournament"),
 };
 
 static const named_field_t nation_names[] = {
-    NFN("sub_region", 0x075, 1, U8, 1, "0 to 24, an area finer than region; the game only compares two values "
+    NFN("sub_region", 0x075, 1, S8, 1, "an area number, 1 to 24 in the data (0 for old nations): 6 Caribbean, 7 "
+        "Central America (the CONCACAF entrants of 0x916250), 24 Spain; friendlies, tours and scouts compare it "
         "(0x5c4cb0, 0x83f3a0)"),
-    NFN("region", 0x076, 1, U8, 1, "1 to 14, the region names of 0x616f20 (14 UK & Ireland)"),
-    NFN("language_1", 0x077, 1, U8, 1, "a language number (0x7c6830)"),
-    NF("language_2", 0x078, 1, U8, 1),
-    NF("language_3", 0x079, 1, U8, 1),
-    NFN("state_of_development", 0x07e, 1, U8, 1, "1 developed, 2 developing, 3 poor (player value 0x4d0c60)"),
-    NFN("eu_membership", 0x07f, 1, U8, 1, "2: its people are EU nationals for the non-EU rules and work "
-        "permits (0x53d740), 1: they are not"),
-    NFN("game_importance", 0x084, 1, U8, 1, "1 top to 4 minor; tours go only to nations below 3 (0x5c4680)"),
-    NFN("league_standard", 0x085, 1, U8, 1, "1 to 20 (player value 0x4d0c60)"),
+    NFN("region", 0x076, 1, S8, 1, "0 to 14, the region names of 0x616f20 (14 UK & Ireland)"),
+    NFN("language_1", 0x077, 1, S8, 1, "a language number (0x7c6830)"),
+    NF("language_2", 0x078, 1, S8, 1),
+    NF("language_3", 0x079, 1, S8, 1),
+    NFN("state_of_development", 0x07e, 1, S8, 1, "1 developed, 2 developing, 3 poor, 0 not set (player value "
+        "0x4d0c60)"),
+    NFN("eu_membership", 0x07f, 1, S8, 1, "2: EU or EEA for the game, its people are EU nationals for the non-EU "
+        "rules and work permits (0x53d740); 1: not; 0: not set. Andorra, San Marino and the Faroe Islands hold 2 "
+        "in the data. 0x53d740 also counts Switzerland as EU by its id, whatever this byte holds"),
+    NFN("game_importance", 0x084, 1, S8, 1, "1 for the top nations to 4 for minor ones in the data, 0 not set; "
+        "the code only sends tours to nations below 3 (0x5c4680)"),
+    NFN("league_standard", 0x085, 1, S8, 1, "1 to 20, 0 not set (player value 0x4d0c60)"),
     NFN("number_of_clubs", 0x086, 2, S16, 1, "the clubs of the nation in the database"),
     NFN("number_of_staff", 0x088, 4, S32, 1, "the staff of the nation in the database"),
     NFN("reputation", 0x08e, 2, S16, 1, "0 to 10000"),
@@ -390,9 +394,10 @@ static const named_field_t nation_names[] = {
         "fifa_points_past at the first update)"),
     NFN("fifa_points_past", 0x0b0, 40, F64, 5, "the five past years, oldest first (0x5d5f20); 0 in the data"),
     NFN("fifa_points_this_year", 0x0d8, 8, F64, 1, "0 in the data"),
-    NFN("uefa_coefficients", 0x0e0, 48, F64, 6, "six seasons, oldest first; the UEFA Coefficients screen shows "
-        "the sum of the first five (0x49c740), the last is the season in play (0x903b50)"),
-    NFN("fifa_matches_this_year", 0x121, 1, U8, 1, "0 in the data (0x5d5f20)"),
+    NFN("uefa_coefficients", 0x0e0, 48, F64, 6, "six seasons, oldest first, the last the season just played: "
+        "the ranking and the UEFA Coefficients screen use the sum of the first five (0x903b50, 0x49c740), and at "
+        "the end of a season 0x903b50 moves them down one and writes the new season last"),
+    NFN("fifa_matches_this_year", 0x121, 1, S8, 1, "0 in the data (0x5d5f20)"),
 };
 
 static const named_field_t stadium_names[] = {
@@ -413,7 +418,7 @@ static const named_field_t city_names[] = {
 };
 
 static const named_field_t official_names[] = {
-    NFN("date_of_birth", 0x0c, 8, DATE, 1, "the game retires an official at 46 (0x79cee0)"),
+    NFN("date_of_birth", 0x0c, 8, DATE, 1, "the game retires officials from 41, all at 46 (0x79cee0)"),
     NFN("current_ability", 0x1e, 2, S16, 1, "1 to 200 (0x6e9470, 0x79caa0)"),
     NFN("potential_ability", 0x20, 2, S16, 1, "1 to 200 (0x79caa0)"),
     NFN("reputation", 0x22, 2, S16, 1, "1 to 200; leagues pick officials by it (0x79d480)"),
@@ -440,7 +445,7 @@ static const struct {
           "league numbers, as the player's History screen shows them (0x7bfd50)"),
     NAMED("staff_comp_history", staff_comp_history_names, "the first three places of an award in a year. "
           "The game only loads and saves the table and moves the staff ids when it removes staff (0x524d70): "
-          "no screen shows it. Some rows of the data hold an award id that points to nothing"),
+          "no screen shows it. 281 rows of the 3.9.68 data hold large negative values in award, not ids"),
     NAMED("comp_history", comp_history_names, NULL),
     NAMED("city", city_names, NULL),
 };
@@ -505,7 +510,14 @@ static s32 named_fields(s32 k, db_schema_field_t *out, char (*names)[16], s32 *r
                 at += x->size;
                 used++;
             } else {
+                /* The bytes left keep the unknown_<offset> name only when no field of the record has that name
+                   with another size: unknown_11d of 4 bytes, where the record has unknown_11d of 5, is
+                   unknown_11d_4. */
                 snprintf(names[m], 16, *record_size > 0xff ? "unknown_%03x" : "unknown_%02x", at);
+                if (at == f[i].offset && next - at != f[i].size) {
+                    snprintf(names[m], 16, *record_size > 0xff ? "unknown_%03x_%d" : "unknown_%02x_%d", at,
+                             next - at);
+                }
                 out[m].name = names[m];
                 out[m].offset = at;
                 out[m].size = next - at;
@@ -691,8 +703,9 @@ static void write_schema(void)
 
     put("  \"named_records_note\": \"names for unknown bytes, added within schema version 1: for a record, the "
         "named records of the same size, the last one the most complete. Each holds the fields of the record, with "
-        "unknown fields split into named fields and the bytes still unknown. An app may read the rows of a table "
-        "with the last named record of its record. A later release adds a named record at the end of a list\",\n");
+        "unknown fields split into named fields and the bytes still unknown. An app that knows named_records reads the "
+        "rows of a table with the last named record of its record. A later release adds a named record at the end of "
+        "a list, which keeps every named field of the one before\",\n");
     put("  \"named_records\": {\n");
     for (s32 k = 0; k < COUNT(named_records); k++) {
         put("    \"%s\": [\"%s\"]%s\n", named_records[k].record, named_records[k].named,
@@ -949,6 +962,7 @@ static s32 check_layouts(void)
             if (g[i].offset != end || (g[i].type != DB_TYPE_TEXT && g[i].size != tsize * g[i].count) || !target_ok) {
                 printf("FAIL  %s: field %d (%s)\n", named_records[k].named, i, g[i].name);
                 bad++;
+                end = size;               /* one failure line */
                 break;
             }
             for (s32 j = 0; j < i; j++) {

@@ -12,10 +12,17 @@ Code: `named_records` in `tools/schema/make_schema.c`, the check in `tests/schem
   `unknown_*` field split into the named fields inside it and the bytes still unknown. Every other field stays as it
   is. The new top-level key `named_records` lists the named records of each record, and `named_records_note` says how
   an app reads them. A later release that names more bytes adds `<record>_names_2` at the end of the list.
-- `version_check.py` checks each named record: the size of its record, its fields cover it once in order, each field
-  of the record that is not `unknown_*` is in it unchanged, and each other field lies inside an `unknown_*` field.
-  Once a game release ships `named_records`, the release adds its schema file to `tests/schema/released/` as
-  `schema-v1-<release>.json`, and the check then keeps the promises of every released file of version 1.
+- `version_check.py` checks each named record: the size of its record, its fields cover it once in order with unique
+  names, each size is the type's size times the count, a link names a table, each field of the record that is not
+  `unknown_*` is in it unchanged, and each other field lies inside an `unknown_*` field. A later named record of a
+  list must keep every named field of the one before, unchanged.
+- The check now keeps the promises of every released file of a version. `tests/schema/released/schema-v1-0.8.4.json`
+  is the file of 0.8.4 to 0.8.7 (the same bytes), which grew version 1 after 0.8.3. The release that ships
+  `named_records` adds its file as `schema-v1-<release>.json`.
+- Bytes left unknown keep the name `unknown_<offset>` unless the record has a field of that name with another size:
+  then the name ends in the size (`unknown_11d_4` in nation_names_1, where nation has `unknown_11d` of 5 bytes).
+- The ctest `schema_named` (`tests/schema/named_check.py`) reads the 3.9.68 data through the named records and
+  compares the values with the screen checks below, so a wrong offset or type of those fields fails.
 - The hand port's structs (`include/database.h`) keep their member names, so the records keep their field names.
 - Each name was checked against a game screen where the game shows the value (see "Screen checks"). The proof
   script reads the data through the named records of the new `schema.json`.
@@ -38,10 +45,10 @@ start.
 
 | Offset | Field | Type | Evidence |
 |---|---|---|---|
-| 0x04 | award | link staff_comp | 2,328 of 2,609 rows hold an id of staff_comp.dat, with the award's own years. The other 281 hold ids that point to nothing. |
-| 0x08 | year | s16 | Data: the year of the award (1956 to 2001). |
-| 0x0a, 0x1a, 0x2a | winner_first_name, runner_up_first_name, third_first_name | link first_name | Data: the first name of the person; 1,996 of the 2,039 places with a staff id name the same first and second name as that staff row. |
-| 0x0e, 0x1e, 0x2e | winner_second_name, ... | link second_name | As above. A person who is not in the database has -1 here and a first name only. |
+| 0x04 | award | link staff_comp | 2,328 of 2,609 rows hold an id of staff_comp.dat, with the award's own years. The other 281 hold large negative values (for example -314915), not ids. |
+| 0x08 | year | s16 | Data: the year of the award (1920 to 2002, and 0 in some rows). |
+| 0x0a, 0x1a, 0x2a | winner_first_name, runner_up_first_name, third_first_name | link first_name | Data: the first name of the person; 2,038 of the 2,039 places with a staff id hold the name ids of that staff row. |
+| 0x0e, 0x1e, 0x2e | winner_second_name, ... | link second_name | As above. Of the 1,442 places with no staff id, 568 hold both names, 787 a first name only and 87 a second name only. |
 | 0x12, 0x22, 0x32 | winner, runner_up, third | link staff | 0x524d70 maps them through the new staff rows; -1 for no staff row. |
 | 0x16, 0x26, 0x36 | winner_points, runner_up_points, third_points | s32 | Data: the votes or goals. European Footballer of the Year 1956: Matthews 47, Di Stéfano 44, Kopa 33, the real votes; a top scorer award holds the goals. 0 when the award has none. |
 
@@ -49,27 +56,30 @@ start.
 
 | Offset | Field | Type | Evidence |
 |---|---|---|---|
-| 0x08 | year | s16 | The year the season ends: 2002 is 2001/02 on the competition's History screen. The date shift research (2026-10-17-season-date-shifts.md) measured it. |
+| 0x08 | year | s16 | The year on the competition's History screen. For a club competition the year the season ends: 2002 is 2001/02. For a nation competition (nation_comp_history.dat) the year of the tournament, from 1896. The date shift research (2026-10-17-season-date-shifts.md) measured it. |
 
 ## nation (290 bytes)
 
 | Offset | Field | Type | Evidence |
 |---|---|---|---|
-| 0x075 | sub_region | u8 | 0 to 24. Compared for equality only: friendlies 0x5c4cb0, tour nations 0x5c4680, shortlist 0x83f3a0, staff updates 0x5ce2d0. |
-| 0x076 | region | u8 | 1 to 14: the names of 0x616f20 (14 "UK & Ireland"); the work permit check tests 14. |
-| 0x077 to 0x079 | language_1 to language_3 | u8 | 0x7c6830, 0x7c6930 and the search filter screen 0x8133a0. |
-| 0x07e | state_of_development | u8 | Player value 0x4d0c60 and asking price 0x4d1600 scale by it (1 to 3); the wage bill 0x598370 divides by it. |
-| 0x07f | eu_membership | u8 | 0x53d740 (the EU national test) gives EU for 2 on the first or second nation. The non-EU rules, work permits (0x8c7560) and the violet names of the squad screen use it. The data holds 2 for the EU and EEA nations, 1 for the others. |
-| 0x084 | game_importance | u8 | Tours go only to nations below 3 (0x5c4680, 0x471a90). |
-| 0x085 | league_standard | u8 | Player value 0x4d0c60, staff job score 0x69d1b0. |
+| 0x075 | sub_region | s8 | An area number, 1 to 24 (0 for old nations). Friendlies 0x5c4cb0, tour nations 0x5c4680, shortlist 0x83f3a0 and staff updates 0x5ce2d0 compare two values. 0x916250 (the CONCACAF entrants) takes the nations of 6 (Caribbean) and 7 (Central America). The area names come from the SI editor shipped with the game and match the data. |
+| 0x076 | region | s8 | 0 to 14: the names of 0x616f20 (14 "UK & Ireland"); the work permit check tests 14. |
+| 0x077 to 0x079 | language_1 to language_3 | s8 | 0x7c6830, 0x7c6930 and the search filter screen 0x8133a0. |
+| 0x07e | state_of_development | s8 | Player value 0x4d0c60 and asking price 0x4d1600 scale by it (1 to 3); the wage bill 0x598370 divides by it. 0 in old nations. |
+| 0x07f | eu_membership | s8 | 0x53d740 (the EU national test) gives EU for 2 on the first or second nation, and for Switzerland by its id whatever this byte holds. The non-EU rules, work permits (0x8c7560) and the violet names of the squad screen use it. The data holds 2 for the EU and EEA nations and for Andorra, San Marino and the Faroe Islands, 1 for the others, 0 (not set) in 13 rows. |
+| 0x084 | game_importance | s8 | Tours go only to nations below 3 (0x5c4680, 0x471a90). The name is the label of the SI editor; the order, 1 for the top nations to 4 for minor ones, comes from the data. |
+| 0x085 | league_standard | s8 | Player value 0x4d0c60, staff job score 0x69d1b0. |
 | 0x086 | number_of_clubs | s16 | Equals the clubs of the nation in club.dat in every row; the tour list leaves out nations with none. |
 | 0x088 | number_of_staff | s32 | Equals the staff of the nation in staff.dat in every row. |
 | 0x08e | reputation | s16 | 0 to 10,000; the official set-up 0x79caa0 and the FIFA points update 0x5d5f20 read it. |
 | 0x0a8 | fifa_ranking_points | f64 | 0x5d5f20 copies it into the past years at the first update. |
 | 0x0b0 | fifa_points_past | f64 x 5 | 0x5d5f20: weighted 0.2 to 1.0, moved down one slot each year. 0 in the data. |
 | 0x0d8 | fifa_points_this_year | f64 | 0x5d5f20. 0 in the data. |
-| 0x0e0 | uefa_coefficients | f64 x 6 | 0x903b50 moves them down one season and adds the season in play at 0x108; the UEFA Coefficients screen (0x49c740) shows the sum of the first five. |
-| 0x121 | fifa_matches_this_year | u8 | 0x5d5f20 tops up the year's points when it is below 12. 0 in the data. |
+| 0x0e0 | uefa_coefficients | f64 x 6 | Oldest first, the last the season just played. At the end of a season 0x903b50 moves them down one and writes the new season last; the ranking and the UEFA Coefficients screen (0x49c740) use the sum of the first five. Spain's sixth value is 16.61 at the 2001/02 start. |
+| 0x121 | fifa_matches_this_year | s8 | 0x5d5f20 tops up the year's points when it is below 12. 0 in the data. |
+
+The game reads the bytes 0x075 to 0x085 and 0x121 as signed (movsx), so the schema types them s8. The highest value
+in the data is 64.
 
 Left unknown: 0x037 and 0x052 (0xff in every row, no reader), 0x08c (0 in every row, no reader), 0x11d (4 bytes of
 0xff, no reader).
@@ -103,7 +113,7 @@ its name within version 1; the note of `stadium_names_1` says so.
 
 | Offset | Field | Type | Evidence |
 |---|---|---|---|
-| 0x0c | date_of_birth | date | 0x79cee0 retires an official at 46; 0x79c5c0 gives a new official a 1960s date. |
+| 0x0c | date_of_birth | date | 0x79cee0 retires officials from 41 (1 in 3 a year) and all at 46; 0x79c5c0 gives a new official a 1960s date. |
 | 0x1e | current_ability | s16 | MATCH_OFFICIAL::init 0x6e9470; range 1 to 200 in 0x79caa0. |
 | 0x20 | potential_ability | s16 | Range 1 to 200 in 0x79caa0, raised to current_ability. |
 | 0x22 | reputation | s16 | The leagues pick officials by refereeing x 50 plus it (0x79d480, 0x79d4e0). |

@@ -91,9 +91,11 @@ def contained(old, new, path, problems):
 
 def named(schema):
     """named_records (make_schema.c, slice G1): each named record is a record of the size of its record, its fields
-    cover it once in order, every field of the record whose name does not start with unknown_ is in it unchanged
-    (a note may be added), and every other field is a field of the record or lies inside an unknown_ field of it.
-    So an app that reads a table with the named record reads the same bytes, with more names."""
+    cover it once in order with unique names, each field's size is its type's size times its count and a link names a
+    table, every field of the record whose name does not start with unknown_ is in it unchanged (a note may be added),
+    and every other field lies inside an unknown_ field of it. A later named record of a list keeps every field of
+    the one before that is not unknown_, unchanged. So an app that reads a table with the last named record reads
+    the same bytes with more names, and a name once shipped keeps its bytes."""
     problems, records = [], schema.get("records", {})
     nr = schema.get("named_records", {})
     if not isinstance(nr, dict):
@@ -108,6 +110,7 @@ def named(schema):
         r = records[base]
         known = {f["name"]: f for f in r["fields"] if not f["name"].startswith("unknown_")}
         unknown = [(f["offset"], f["offset"] + f["size"]) for f in r["fields"] if f["name"].startswith("unknown_")]
+        before = {}
         for name in names:
             n = records.get(name)
             if n is None:
@@ -121,7 +124,15 @@ def named(schema):
                     problems.append(f"record {name}: field {f['name']} at {f['offset']}, expected {end}")
                     break
                 end += f["size"]
+                if f["name"] in seen:
+                    problems.append(f"record {name}: two fields named {f['name']}")
                 seen.add(f["name"])
+                size = schema.get("types", {}).get(f.get("type"), {}).get("size")
+                if size is None or (f["type"] != "text" and f["size"] != size * f.get("count", 0)):
+                    problems.append(f"record {name}: field {f['name']} has size {f['size']} for {f.get('count')} "
+                                    f"of type {f.get('type')}")
+                if f.get("type") == "link" and f.get("target") not in schema.get("tables", {}):
+                    problems.append(f"record {name}: link {f['name']} names no table ({f.get('target')})")
                 if f["name"] in known:
                     a = {k: v for k, v in known[f["name"]].items() if k != "note"}
                     b = {k: v for k, v in f.items() if k != "note"}
@@ -134,6 +145,11 @@ def named(schema):
             for k in known:
                 if k not in seen:
                     problems.append(f"record {name} lacks the field {k} of {base}")
+            now = {f["name"]: {k: v for k, v in f.items() if k != "note"} for f in n.get("fields", [])}
+            for k, f in before.items():
+                if now.get(k) != f:
+                    problems.append(f"record {name} changes or drops the field {k} of the named record before it")
+            before = {k: v for k, v in now.items() if not k.startswith("unknown_")}
     return problems
 
 
