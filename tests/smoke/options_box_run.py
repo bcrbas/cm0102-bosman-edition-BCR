@@ -25,7 +25,9 @@ Checks:
     - tactics: the box opens from the side bar on the tactics screen.
     - help-<mode>: the description line (option_help.c) names Match columns (under the mouse after the click that
       opens the box), Display mode, Attribute colours, no option over the
-      title, the first rule option of the Rules tab, no option over its heading, and Star players, in that order.
+      title, the first rule option of the Rules tab, no option over its heading, the ninth rule option on the last line
+      shown, none over the scroll bar, the third rule option on the second line after one click on the arrow down (two lines),
+      none over the tabs, and Star players, in that order.
     - readonly: settings.txt keeps attribute_colours = bosman, the option keeps its old value in memory, and the
       box shows the note "Not saved" (picture readonly.bmp).
     - start: settings.txt has display = classic and sharp_picture = on after the first start, the first start
@@ -120,12 +122,18 @@ HELP_STEPS = fixtures.LOAD_STEPS[:fixtures.LOAD_STEPS.index("wait setup") + 1] +
     "9500 move 250 240",                        # its second line, the first rule option
     "10500 dump {d}/help-rules.bmp",
     "11000 move 250 212",                       # its first line, a heading: no line
-    "12000 click 375 155",                      # the Squads tab
-    "13500 move 250 192",                       # Star players
-    "14500 dump {d}/help-squads.bmp",
-    "15000 quit",
+    "11500 move 250 464",                       # its last line shown, the ninth rule option
+    "12000 move 718 300",                       # the scroll bar: no line
+    "12500 click 718 468",                      # the arrow down of the scroll bar: the list moves by two lines
+    "13000 move 250 240",                       # its second line, now the third rule option
+    "13800 dump {d}/help-scrolled.bmp",
+    "14000 click 375 155",                      # the Squads tab
+    "15500 move 250 192",                       # Star players
+    "16500 dump {d}/help-squads.bmp",
+    "17000 quit",
 ]
-HELP_SEQUENCE = ["match_columns", "display", "attribute_colours", "off", "no_unprotected_contracts", "off", "star_players"]
+HELP_SEQUENCE = ["match_columns", "display", "attribute_colours", "off", "no_unprotected_contracts", "off",
+                 "no_budget_nation_bias", "off", "no_foreign_limits", "off", "star_players"]
 SECOND_STEPS = ["1000 click 400 300", "wait setup", "1500 dump {d}/second.bmp", "2000 quit"]
 
 VALUE = re.compile(r'recomp: profile value "([^"]*)" colour (0x[0-9a-f]+)')

@@ -171,7 +171,12 @@ int main(void)
     t = get();
     CHECK(options_enum(OPT_DISPLAY) == DISPLAY_CLASSIC);
     CHECK(options_bool(OPT_FASTER_DAYS) == 1 && options_bool(OPT_MATCH_COLUMNS) == 1);
-    CHECK(!strncmp(t, old, strlen(old)));
+    {   /* the old comment of display gets the text of this version (refresh_comments) */
+        char want[1300];
+        snprintf(want, sizeof want, "# CM 01/02: Bosman Edition settings.\n# %s\ndisplay = classic\n",
+                 options_comment(OPT_DISPLAY));
+        CHECK(!strncmp(t, want, strlen(want)));
+    }
     CHECK(count(t, "\ndisplay = classic\n") == 1 && count(t, "\ndisplay = ") == 1);
     for (int id = 0; id < OPT_COUNT; id++) {
         if (id == OPT_DISPLAY) continue;
@@ -632,6 +637,22 @@ int main(void)
     options_load(path);
     CHECK(options_bool(OPT_SOUND) == 0 && options_enum(OPT_DISPLAY) == DISPLAY_CLASSIC);
     CHECK(strstr(get(), "# mine\nsound = off\ndisplay = classic\n") == get() && host_stat(bak2, &st) != 0);
+
+    /* 9e. An old comment of an option ("# <name> = ...", the text of an older version) gets the text of this version
+     * at load. A comment of the player and the line ends stay. */
+    put("# mine\r\n# sound = off mutes the game.\r\nsound = off\r\n# my own note\r\ndisplay = classic\r\n");
+    options_load(path);
+    {
+        char want[1300];
+        snprintf(want, sizeof want, "# mine\r\n# %s\r\nsound = off\r\n# my own note\r\ndisplay = classic\r\n",
+                 options_comment(OPT_SOUND));
+        CHECK(strstr(get(), want) == get());
+        CHECK(options_bool(OPT_SOUND) == 0 && options_enum(OPT_DISPLAY) == DISPLAY_CLASSIC);
+        char *before = strdup(get());
+        options_load(path);                                   /* a second load changes nothing */
+        CHECK(!strcmp(before, get()));
+        free(before);
+    }
 
     host_unlink(path);
     rmdir(dir);

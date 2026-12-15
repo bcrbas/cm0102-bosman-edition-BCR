@@ -28,6 +28,7 @@
 
 extern int win_screen_dirty;
 int options_screen_help_at(int x, int y, uint16_t *ink, uint16_t *back);
+int options_screen_on_top(void);
 
 static struct {
     int id;                             /* the option shown, -1 for none */
@@ -73,7 +74,8 @@ typedef struct { int x1, y1, x2, y2, top, lines, starts[OPTION_HELP_LINES], leng
 
 static int place(Place *p)
 {
-    if (shown.id < 0) return 0;
+    /* The box can close, or give way to a confirm, between the input poll and this frame: then no line. */
+    if (shown.id < 0 || !options_screen_on_top()) return 0;
     p->x1 = (int)rt_net_screen_x(OPTION_HELP_X1, 0);
     p->x2 = (int)rt_net_screen_x(OPTION_HELP_X2, 1);
     p->y1 = (int)rt_net_screen_y(OPTION_HELP_Y1, 0);

@@ -152,8 +152,11 @@ static const char *comment_of(int id)
     if (!comments[id][0]) {
         const char *more = id == OPT_RULE_LONG_GAME_REPAIR ? " This line does nothing: the Repair button of the Rules tab "
                                                              "turns it on in a running game."
-                           : defs[id].tab == 5 ? " A rule option of a new game. Each game keeps the value it started with."
-                                               : "";
+                           : defs[id].tab == 5        ? " A rule option of a new game. Each game keeps the value it started with."
+                           : id == OPT_ATTRIBUTE_COLOURS ? " An old on means bosman."
+                           : id == OPT_HIDDEN_ATTRIBUTES ? " With attribute_groups = off the profile keeps the original's layout. "
+                                                           "An old on means page."
+                                                         : "";
         snprintf(comments[id], TEXT_MAX, "%s = %s (%s). %s%s", defs[id].name, shown_values(id), defs[id].label,
                  defs[id].desc, more);
     }
@@ -290,6 +293,8 @@ static void read_line(const char *path, char *line)
     }
 }
 
+static void refresh_comments(const char *path);
+
 void options_load(const char *path)
 {
     reset();
@@ -328,6 +333,7 @@ void options_load(const char *path)
             read_line(path, line);
         }
         fclose(f);
+        refresh_comments(path);
     }
 
     /* The test switch RECOMP_SEASON_CODE=off (Q342, season.c) writes no season line: the file stays as a
@@ -461,6 +467,83 @@ static int replace_file(const char *tmp_path, const char *path)
     }
     host_unlink(bak_path);
     return 1;
+}
+
+/* An option line whose comment line above it is an older text of its own comment ("# <name> = ..."): that comment
+ * gets the text of this version, so the file keeps saying what each option does. Every other line, comment and line
+ * end stays. Comments that the player wrote stay too: only a comment that starts with "# <name> = " is replaced. The
+ * file is written only when a comment changed, through a temporary file as options_set does. */
+static void refresh_comments(const char *path)
+{
+    size_t size = 0;
+    int missing = 0;
+    char *text = read_whole(path, &size, &missing);
+    if (!text) return;
+    if (strlen(text) != size) { free(text); return; }       /* not plain text: leave it */
+    size_t room = size * 2 + 65536, o = 0;
+    char *out = malloc(room);
+    if (!out) { free(text); return; }
+    int changed = 0;
+    const char *prev = NULL;                                 /* the line before, and its length without its end */
+    size_t prev_len = 0, prev_out = 0;
+    for (const char *line = text; *line;) {
+        const char *nl = strchr(line, '\n');
+        size_t full = nl ? (size_t)(nl - line + 1) : strlen(line), len = full;
+        if (len && line[len - 1] == '\n') len--;
+        if (len && line[len - 1] == '\r') len--;
+        size_t at = o;
+        memcpy(out + o, line, full);
+        o += full;
+        /* The key of an option line. */
+        const char *p = line;
+        while (p < line + len && (*p == ' ' || *p == '\t')) p++;
+        char key[64];
+        size_t n = 0;
+        while (p < line + len && (isalnum((unsigned char)*p) || *p == '_')) {
+            if (n < sizeof key - 1) key[n++] = (char)tolower((unsigned char)*p);
+            p++;
+        }
+        key[n] = 0;
+        while (p < line + len && (*p == ' ' || *p == '\t')) p++;
+        if (n && p < line + len && *p == '=' && prev) {
+            for (int id = 0; id < OPT_COUNT; id++) {
+                if (strcmp(key, defs[id].name)) continue;
+                char head[80], want[TEXT_MAX + 4];
+                snprintf(head, sizeof head, "# %s = ", defs[id].name);
+                snprintf(want, sizeof want, "# %s", comment_of(id));
+                if (prev_len >= strlen(head) && !strncmp(prev, head, strlen(head)) &&
+                    (prev_len != strlen(want) || strncmp(prev, want, prev_len))) {
+                    /* Put the new comment in place of the old one, before this line. */
+                    size_t w = strlen(want), tail = o - (prev_out + prev_len);
+                    if (prev_out + w + tail + 1 > room) break;
+                    memmove(out + prev_out + w, out + prev_out + prev_len, tail);
+                    memcpy(out + prev_out, want, w);
+                    o = prev_out + w + tail;
+                    at = o - full;
+                    changed = 1;
+                }
+                break;
+            }
+        }
+        prev = line;
+        prev_len = len;
+        prev_out = at;
+        line += full;
+        if (o + TEXT_MAX * 2 > room) break;                  /* cannot happen: room is twice the file and more */
+    }
+    if (changed && o + TEXT_MAX * 2 <= room) {
+        char tmp_path[TEXT_MAX + 8];
+        snprintf(tmp_path, sizeof tmp_path, "%s.tmp", path);
+        FILE *f = host_fopen(tmp_path, "wb");
+        int ok = f && fwrite(out, 1, o, f) == o;
+        if (f && fclose(f)) ok = 0;
+        if (!ok || !replace_file(tmp_path, path)) {
+            host_unlink(tmp_path);
+            fprintf(stderr, "cm0102_recomp: cannot write %s, so its comments keep their old text\n", path);
+        }
+    }
+    free(out);
+    free(text);
 }
 
 /* Writes the option to the settings file. 1 when the file is written or already has the value. */

@@ -62,7 +62,7 @@ Save backups off and on, and options-network clicks the tabs Network, Game and N
 game password field and the list of human managers online), so the box is built as often. options-help-off is
 options with the description line off (RECOMP_OPTION_HELP=off, option_help.c), and options-rule-rows and
 options-rule-rows-help-off move the mouse over lines of the Rules tab with the line on and off. Each save
-must be the same as the save of options. The runs give the box the same save folder path end
+must be the same as the save of options, but options-rule-rows-help-off is compared with options-rule-rows. The runs give the box the same save folder path end
 (OPTIONS_USER_SUB). The box takes its game memory from the zone (F373, options_screen.c); with the test switch
 RECOMP_BOX_ZONE=0 in the environment options-tabs differs in club history.tmp and staff history.tmp.
 
@@ -1050,10 +1050,14 @@ def options_runs(load, holiday):
     def run(name, steps, env=None):
         return (name, {"faster_days": "on", "_steps": steps, "_user_sub": OPTIONS_USER_SUB, **({"_env": env} if env else {})})
     help_off = {"RECOMP_OPTION_HELP": "off"}
+
+    def dict_run(r, against):
+        # The Rules tab builds other widgets than the Game tab, so these runs compare with each other: the line on and off.
+        return (r[0], dict(r[1], _against=against))
     return ([run("options", switch), run("options-again", switch), run("options-tabs", tabs),
              run("options-rules", rules), run("options-backups", backups), run("options-network", network),
-             run("options-help-off", switch, help_off), run("options-rule-rows", rule_rows),
-             run("options-rule-rows-help-off", rule_rows, help_off)],)
+             run("options-help-off", switch, help_off), dict_run(run("options-rule-rows", rule_rows), ""),
+             dict_run(run("options-rule-rows-help-off", rule_rows, help_off), "options-rule-rows")],)
 
 
 # The season part of a save (0.6.0 slice 11, src/recomp_rt/win/season.c). A save of a new game with

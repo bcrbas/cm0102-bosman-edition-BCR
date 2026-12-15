@@ -89,6 +89,7 @@
  * numbers, so the box needs no leave function. */
 #include "win.h"
 #include "options.h"
+#include "option_help_layout.h"
 #include "dbfolders.h"
 #include "net_core.h"
 #include "net_errors.h"
@@ -158,6 +159,7 @@ extern const uint32_t rt_site_options_item, rt_site_main_poll;
 #define RULE_LINES 10               /* the rows that the Rules list shows (11 before the description line) */
 #define RULE_TOP 198                /* the Rules list: its first line, and 28 pixels a line (classic numbers) */
 #define RULE_LINE_H 28
+#define RULE_BAR_X 694              /* the scroll bar of the list is right of this, as the strip of tab_scroll */
 #define TEXT_SIZE 0x200u
 
 #define PASSWORD_ID 0x7d60u         /* the game password field */
@@ -176,7 +178,7 @@ extern const uint32_t rt_site_options_item, rt_site_main_poll;
 #define FIELD_COLOUR 0xaebe04u      /* the field colour of 0x822f5f */
 #define PASSWORD_MAX 40
 #define MANAGERS 15
-#define LIST_BOTTOM 486             /* the Kick list ends above the description line (option_help_layout.h) */
+#define LIST_BOTTOM 505             /* the Kick list ends above Close (509) */
 
 typedef enum { ROW_SWITCH, ROW_DISPLAY, ROW_PATH, ROW_COLOURS, ROW_CHOICE, ROW_THREE } RowKind;
 
@@ -281,6 +283,7 @@ static int spot_count;
 static int rule_lines;              /* the lines of the Rules list of the last build, 0 when it showed none */
 static int rule_line_option[RULE_LINES_MAX];
 static uint16_t help_ink, help_back;
+static int help_blocked;             /* the Kick list reaches the place of the description line */
 
 
 static uint32_t call_this(uint32_t fn, uint32_t self, int n, const uint32_t *args)
@@ -596,7 +599,7 @@ static void network_rows(int y, uint32_t green, uint32_t light)
     snprintf((char *)g_mem + password_field, PASSWORD_MAX + 1, "%s", options_string(OPT_GAME_PASSWORD));
     int a = area(ROW_X1, y, row_x2, y + 32, 4, weights_two, 1, 0);
     plain(a, 0, options_label(OPT_GAME_PASSWORD), 3, light);
-    spot(y, y + 32, OPT_GAME_PASSWORD);
+    spot(y, y + 34, OPT_GAME_PASSWORD);
     uint32_t w[18] = {0x18, (uint32_t)column_x(weights_two, 4, 1) + 2, (uint32_t)y + 2,
                       (uint32_t)column_x(weights_two, 4, 3) - 4, (uint32_t)y + 30, 0, 0, 0x22, colour16(FIELD_COLOUR),
                       0, 0x8c, 2, colour16(BUTTON_TEXT), password_field, PASSWORD_MAX, PASSWORD_ID, 0, 0xffffffffu};
@@ -628,6 +631,7 @@ static void network_rows(int y, uint32_t green, uint32_t light)
         uint32_t b[11] = {(uint32_t)r, 3, 0, 1, 0, 0xc, 1, green, text("Kick"), KICK_ID, (uint32_t)m[i].slot};
         call_this(CELL_BUTTON, SCREENS, 11, b);
     }
+    if (y > OPTION_HELP_Y1) help_blocked = 1;       /* many human managers: the list keeps its room, no line */
 }
 
 /* Saves the game password field when it changed. */
@@ -915,7 +919,7 @@ static void options_build(void)
 
     int y = 176;
     scroll_area = -1;
-    spot_count = rule_lines = 0;
+    spot_count = rule_lines = help_blocked = 0;
     for (int i = 0; i < RULE_LINES_MAX; i++) rule_line_option[i] = -1;
     help_ink = (uint16_t)light;
     help_back = (uint16_t)box_colour;
@@ -927,7 +931,7 @@ static void options_build(void)
             if (rows[i].tab != tab || seen++ < first) continue;
             if (y > 176 + (ROWS - 1) * 35) break;
             build_row(&rows[i], i, y, y + 32, green, light);
-            spot(y, y + (rows[i].kind == ROW_PATH ? 69 : 32), rows[i].id);
+            spot(y, y + (rows[i].kind == ROW_PATH ? 69 : 34), rows[i].id);   /* to the next row: no gap */
             y += rows[i].kind == ROW_PATH ? 70 : 35;        /* the path has a line under its row */
         }
     }
@@ -1183,15 +1187,21 @@ int options_screen_zone_time(void)
 
 /* The option whose row is under (x, y), in classic numbers, while the box is the top screen, with the colours of its
  * text and of the box. -1 for none (option_help.c). */
-int options_screen_help_at(int x, int y, uint16_t *ink, uint16_t *back)
+int options_screen_on_top(void)
 {
     uint32_t node = box_build_addr ? rd32(g_mem, TOP_NODE) : 0;
-    if (!node || rd32(g_mem, node) != box_build_addr || x < ROW_X1) return -1;
+    return node && rd32(g_mem, node) == box_build_addr;
+}
+
+int options_screen_help_at(int x, int y, uint16_t *ink, uint16_t *back)
+{
+    if (!options_screen_on_top() || help_blocked || x < ROW_X1) return -1;
     *ink = help_ink;
     *back = help_back;
     for (int i = 0; i < spot_count; i++)
         if (y >= spots[i].y1 && y <= spots[i].y2 && x <= spots[i].x2) return spots[i].id;
     if (!rule_lines || x > row_x2 || y < RULE_TOP || y >= RULE_TOP + RULE_LINES * RULE_LINE_H) return -1;
+    if (rd32(g_mem, area_at(scroll_area) + AREA_HAS_BAR) && x > RULE_BAR_X) return -1;   /* the scroll bar */
     int first = first_row_now(), line = (first > 0 ? first : 0) + (y - RULE_TOP) / RULE_LINE_H;
     return line < rule_lines && line < RULE_LINES_MAX ? rule_line_option[line] : -1;
 }
