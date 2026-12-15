@@ -37,6 +37,7 @@
 #include "rules.h"
 #include "season.h"
 #include "season_dates.h"
+#include "season_formats.h"
 #include "season_date_rules.h"
 #include "state_dump.h"
 #include "season_comps.h"
@@ -726,6 +727,7 @@ void o_00524d50(void);
  * loads through 0x524d10 (the stream source) and is not touched. Nonzero when the data is loaded. */
 RT_WRAP(00524d50, database_load_files)
 {
+    if (season_code_on()) season_formats_data_load(win_data_set_dir(), season_start_year());   /* Bosman Editor G3 */
     season_records_before_load(win_data_set_dir(), season_start_year());   /* slice 15b: the merged files */
     name_rows_load_files(1);               /* 0.8.0 slice 32: the name rows of real new players */
     o_00524d50();

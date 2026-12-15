@@ -12,6 +12,7 @@
 #ifndef RECOMP_SEASON_RULES_H
 #define RECOMP_SEASON_RULES_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /* The limits of a row. tools/seasons/make_rules.py has the same, so a bad table stops the build. */
@@ -91,6 +92,28 @@ int season_rules_moved(const char *file);
  * season begins with Y, else a row of Y - 1 (any of its rows) whose real season does, else as below; for any other
  * file, the row of season Y or the last before it (Q248). NULL when none. */
 const SeasonRule *season_rules_row_of(const char *file, int year);
+
+/* The format file (Bosman Editor slice G3, Q672 and Q673; contract docs/format-file.md). A file formats.tsv in a
+ * database folder holds rows in the shape of the rules table: line 1 "#bosman-formats<TAB>1<TAB><row count>", line 2
+ * the columns of the rules table, then the rows, with the limits of a rules table row. For each competition that the
+ * file names (a file of its comp_file list, or the new_ file of a new competition), the rows of the rules table from
+ * the game's start year on make way for the rows of the file, which come after the table's rows in the order of the
+ * file. A row of the file before the start year counts from the start year when it is the latest of its competition
+ * at or before that year; an earlier one is left out. The rows of the table before the start year stay.
+ * The file is refused, and the table stays as it was, when: the text is damaged (as for the rules table), an id is in
+ * two rows, a row has comp_file "na" or names a competition that the table lacks, or a row of the table from the start
+ * year on holds a competition of the file and one that the file does not name. */
+#define SEASON_FORMATS_MAGIC "#bosman-formats"
+#define SEASON_FORMATS_FILE "formats.tsv"
+/* Applies the text of a format file (len bytes) from the start year `year`, in place of any earlier one. Returns the
+ * rows that count (0 for a file of no rows), or -1 when the file is refused: then why holds the line and the reason
+ * ("line 5: a bad count") and the table is unchanged. A row pointer that a reader got before stays valid until the
+ * next apply or clear. */
+int season_rules_formats_apply(const char *text, size_t len, int year, char *why, size_t room);
+/* Back to the rules table alone. Nothing changes when no format file counts. */
+void season_rules_formats_clear(void);
+int season_rules_formats_on(void);       /* 1 while a format file counts */
+int season_rules_formats_year(void);     /* its start year, 0 when none */
 
 /* The competition classes of the original (comp_classes.c of the build, tools/seasons/make_comp_classes.py). */
 typedef enum { SEASON_KIND_COMP, SEASON_KIND_LEAGUE, SEASON_KIND_CUP } SeasonCompKind;

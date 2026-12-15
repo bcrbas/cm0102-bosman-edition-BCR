@@ -318,6 +318,10 @@ _Avoid_: rules screen, settings
 The researched season rules of every league and competition, one row per season, each fact with its source.
 _Avoid_: fact sheet
 
+**Format file**:
+The file `formats.tsv` in a database folder, in the shape of the rules table. Its rows replace the rules table rows of their competitions from the start year of a new game on (Q673). Bosman Editor writes it; a save keeps it. Contract: `docs/format-file.md`.
+_Avoid_: formats table, custom rules
+
 **Rules report**:
 A test file that lists the competitions a game holds at the start of each season (file, year, club count, rounds, substitutes), for a comparison with the rules table.
 

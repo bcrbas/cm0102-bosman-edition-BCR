@@ -24,6 +24,203 @@ static void write_file(const char *path, const char *text)
     fclose(f);
 }
 
+
+/* The line of the table whose id is id, without its end, in a block that the caller frees. */
+static char *line_of(const char *path, const char *id)
+{
+    static char buf[65536];
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    size_t n = strlen(id);
+    char *got = NULL;
+    while (fgets(buf, sizeof buf, f))
+        if (!strncmp(buf, id, n) && buf[n] == '\t') {
+            buf[strcspn(buf, "\r\n")] = 0;
+            got = strdup(buf);
+            break;
+        }
+    fclose(f);
+    return got;
+}
+
+/* The line with field col (from 0) set to value, appended to out with its end. */
+static void put_row(char *out, size_t room, const char *line, int col, const char *value, int col2, const char *value2,
+                    int col3, const char *value3)
+{
+    size_t len = strlen(out);
+    int c = 0;
+    for (const char *p = line; ; p++) {
+        const char *e = strchr(p, '\t');
+        size_t fl = e ? (size_t)(e - p) : strlen(p);
+        const char *v = c == col ? value : c == col2 ? value2 : c == col3 ? value3 : NULL;
+        len += (size_t)snprintf(out + len, room - len, "%s%.*s", c ? "\t" : "", (int)(v ? strlen(v) : fl), v ? v : p);
+        c++;
+        if (!e) break;
+        p = e;
+    }
+    snprintf(out + len, room - len, "\n");
+}
+
+/* A format file: the header with the row count and the columns line of the table, then the rows. */
+static void format_text(char *out, size_t room, const char *columns, int rows, const char *body)
+{
+    snprintf(out, room, "#bosman-formats\t1\t%d\n%s%s", rows, columns, body);
+}
+
+/* The format file checks (Bosman Editor G3, season_rules.h). The table of path is loaded. */
+static void format_checks(const char *path, int n)
+{
+    static char columns[8192], body[65536], text[70000], why[256];
+    FILE *f = fopen(path, "rb");
+    if (!f || !fgets(columns, sizeof columns, f) || !fgets(columns, sizeof columns, f)) { failures++; return; }
+    fclose(f);
+    char *eng03 = line_of(path, "eng-48"), *eng05 = line_of(path, "eng-68");
+    CHECK(eng03 && eng05, "rows eng-48 and eng-68");
+    if (!eng03 || !eng05) return;
+    const int ID = 0, SEASON = 1, NATION = 2, FILE_ = 3, CLUBS = 7, BENCH = 11;
+    int base_eng = 0;
+    for (int y = 2003; y <= SEASON_RULE_LAST; y++) base_eng += season_rules_find(y, "eng_prm", 0) != NULL;
+
+    /* A row of 2003 with 22 clubs, from 2003: the table's rows of eng_prm from 2003 make way for it. */
+    body[0] = 0;
+    put_row(body, sizeof body, eng03, ID, "f-1", CLUBS, "22", -1, NULL);
+    format_text(text, sizeof text, columns, 1, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why) == 1 && !why[0], "apply: %s", why);
+    const SeasonRule *r = season_rules_find(2003, "eng_prm", 0);
+    CHECK(r && !strcmp(r->id, "f-1") && r->clubs == 22 && r->season == 2003, "2003 eng_prm is %s", r ? r->id : "none");
+    CHECK(!season_rules_find(2003, "eng_prm", 1) && !season_rules_find(2004, "eng_prm", 0), "no table row of eng_prm");
+    CHECK(season_rules_last_season(2010, "eng_prm") == 2003 && season_rules_last_season(2301, "eng_prm") == 2003,
+          "after the file row: 2003");
+    r = season_rules_row_of("eng_prm", 2012);
+    CHECK(r && r->clubs == 22, "row of 2012: %s", r ? r->id : "none");
+    r = season_rules_find(2002, "eng_prm", 0);
+    CHECK(r && !strcmp(r->id, "eng-38"), "2002 stays the table's");
+    r = season_rules_find(2005, "sco_prm", 0);
+    CHECK(r && !strcmp(r->id, "sco-34"), "another competition stays");
+    CHECK(season_rules_count() == n - base_eng + 1, "count %d, want %d", season_rules_count(), n - base_eng + 1);
+    CHECK(season_rules_formats_on() && season_rules_formats_year() == 2003, "on, 2003");
+    int wrong = 0;
+    for (int y = 2000; y <= 2030; y++)
+        for (int k = 0; k < 3; k++) {
+            const char *files[] = {"eng_prm", "sco_prm", "new_bra_nordeste", "wc_oceania_league"};
+            for (int i = 0; i < 4; i++) wrong += season_rules_find(y, files[i], k) != season_rules_find_scan(y, files[i], k);
+        }
+    CHECK(!wrong, "index and scan differ %d times", wrong);
+
+    /* A refused file keeps the file that counts. */
+    format_text(text, sizeof text, columns, 2, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why) == -1 && strstr(why, "fewer rows"),
+          "a wrong count: %s", why);
+    r = season_rules_find(2003, "eng_prm", 0);
+    CHECK(r && r->clubs == 22 && season_rules_count() == n - base_eng + 1, "the file still counts");
+
+    /* Clear: the table alone. */
+    season_rules_formats_clear();
+    r = season_rules_find(2004, "eng_prm", 0);
+    CHECK(r && !strcmp(r->id, "eng-58") && season_rules_count() == n && !season_rules_formats_on(), "cleared");
+
+    /* Rows before the start year: the latest at or before it counts from it. */
+    body[0] = 0;
+    put_row(body, sizeof body, eng03, ID, "f-a", SEASON, "2001", CLUBS, "18");
+    put_row(body, sizeof body, eng03, ID, "f-b", SEASON, "2002", CLUBS, "22");
+    format_text(text, sizeof text, columns, 2, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2004, why, sizeof why) == 1, "two rows before: %s", why);
+    r = season_rules_find(2004, "eng_prm", 0);
+    CHECK(r && !strcmp(r->id, "f-b") && r->season == 2004, "2004 is %s", r ? r->id : "none");
+    r = season_rules_find(2003, "eng_prm", 0);
+    CHECK(r && !strcmp(r->id, "eng-48"), "2003 stays the table's");
+
+    /* A row after the start year counts from its own season. */
+    body[0] = 0;
+    put_row(body, sizeof body, eng03, ID, "f-c", CLUBS, "22", -1, NULL);
+    put_row(body, sizeof body, eng03, ID, "f-d", SEASON, "2006", CLUBS, "24");
+    format_text(text, sizeof text, columns, 2, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why) == 2, "two rows: %s", why);
+    CHECK(season_rules_row_of("eng_prm", 2005) && season_rules_row_of("eng_prm", 2005)->clubs == 22 &&
+          season_rules_row_of("eng_prm", 2006)->clubs == 24 && season_rules_row_of("eng_prm", 2040)->clubs == 24,
+          "22 to 2005, 24 from 2006");
+
+    /* Windows line ends. */
+    body[0] = 0;
+    put_row(body, sizeof body, eng05, ID, "f-e", CLUBS, "18", -1, NULL);
+    format_text(text, sizeof text, columns, 1, body);
+    static char crlf[140000];
+    size_t m = 0;
+    for (const char *p = text; *p; p++) {
+        if (*p == '\n') crlf[m++] = '\r';
+        crlf[m++] = *p;
+    }
+    crlf[m] = 0;
+    CHECK(season_rules_formats_apply(crlf, m, 2005, why, sizeof why) == 1, "Windows line ends: %s", why);
+    r = season_rules_find(2005, "eng_prm", 0);
+    CHECK(r && r->clubs == 18 && !strchr(r->sources, '\r'), "Windows line ends: the row");
+
+    /* A new competition by its nation and comp. */
+    r = season_rules_find(2012, "new_bra_nordeste", 0);
+    char *nord = r ? line_of(path, r->id) : NULL;
+    CHECK(nord != NULL, "a Copa do Nordeste row");
+    if (nord) {
+        body[0] = 0;
+        put_row(body, sizeof body, nord, ID, "f-n", BENCH, "9", -1, NULL);
+        format_text(text, sizeof text, columns, 1, body);
+        CHECK(season_rules_formats_apply(text, strlen(text), 2012, why, sizeof why) == 1, "new cup: %s", why);
+        r = season_rules_find(2015, "new_bra_nordeste", 0);
+        CHECK(!r && season_rules_row_of("new_bra_nordeste", 2015)->bench == 9, "new cup from 2012");
+        r = season_rules_find(2015, "new_bra_verde", 0);
+        CHECK(r != NULL, "the other new cups stay");
+        free(nord);
+    }
+
+    /* Refusals: the table is unchanged. */
+    season_rules_formats_clear();
+    struct { const char *what; int col, col2; const char *value, *value2; int rows; const char *magic, *want; } bad[] = {
+        {"the magic of the rules table", ID, -1, "f-x", NULL, 1, "#bosman-rules", "format 1"},
+        {"comp_file na", FILE_, -1, "na", NULL, 1, NULL, "comp_file na"},
+        {"no such competition", FILE_, -1, "xyz_prm", NULL, 1, NULL, "no competition xyz_prm"},
+        {"a bad count", CLUBS, -1, "twenty", NULL, 1, NULL, "a bad count"},
+        {"a bad season", SEASON, -1, "2100", NULL, 1, NULL, "season"},
+        {"one file of a two-file row", FILE_, NATION, "wc_oceania_league", "Oceania", 1, NULL, "also holds"},
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        body[0] = 0;
+        put_row(body, sizeof body, eng03, bad[i].col, bad[i].value, bad[i].col2, bad[i].value2, ID == bad[i].col ? -1 : ID, "f-x");
+        if (bad[i].magic) snprintf(text, sizeof text, "%s\t1\t1\n%s%s", bad[i].magic, columns, body);
+        else format_text(text, sizeof text, columns, bad[i].rows, body);
+        int got = season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why);
+        CHECK(got == -1 && strstr(why, bad[i].want) && !season_rules_formats_on() && season_rules_count() == n,
+              "%s: %d, %s", bad[i].what, got, why);
+    }
+    body[0] = 0;
+    put_row(body, sizeof body, eng03, ID, "f-x", -1, NULL, -1, NULL);
+    put_row(body, sizeof body, eng05, ID, "f-x", -1, NULL, -1, NULL);
+    format_text(text, sizeof text, columns, 2, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why) == -1 && strstr(why, "line 4") &&
+          strstr(why, "two rows"), "an id twice: %s", why);
+    CHECK(season_rules_formats_apply("#bosman-formats\t1\t0\nid\n", 23, 2003, why, sizeof why) == -1, "bad columns");
+    CHECK(season_rules_formats_apply("x\0y", 3, 2003, why, sizeof why) == -1 && strstr(why, "NUL"), "a NUL byte");
+    /* Both files of the two-file row. */
+    r = season_rules_find(2003, "wc_europe_league", 0);
+    for (int k = 0; r && !strchr(r->comp_file, ';'); k++) r = season_rules_find(2003, "wc_europe_league", k + 1);
+    char *two = r ? line_of(path, r->id) : NULL;
+    CHECK(two != NULL, "the two-file row");
+    if (two) {
+        body[0] = 0;
+        put_row(body, sizeof body, two, ID, "f-w", -1, NULL, -1, NULL);
+        format_text(text, sizeof text, columns, 1, body);
+        CHECK(season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why) == 1, "two-file row: %s", why);
+        free(two);
+    }
+    /* A file of no rows changes nothing. */
+    format_text(text, sizeof text, columns, 0, "");
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why) == 0 && season_rules_count() == n,
+          "no rows: %s", why);
+    for (int i = 0; i < n && i < 50; i++) CHECK(season_rules_row(i) && season_rules_row(i)->id, "row %d", i);
+    season_rules_formats_clear();
+    CHECK(season_rules_count() == n && !season_rules_formats_on(), "cleared at the end");
+    free(eng03);
+    free(eng05);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 3) {
@@ -164,6 +361,8 @@ int main(int argc, char **argv)
     }
     CHECK(not_held > 0 && text > 0, "codes not_held %d text %d", not_held, text);
     CHECK(!season_rules_row(-1) && !season_rules_row(n), "rows out of range");
+
+    format_checks(argv[1], n);
 
     /* The same file with Windows line ends reads the same rows, with no '\r' in the last field. */
     char path[1024];
