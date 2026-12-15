@@ -4,6 +4,8 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 
 ## 0.8.7 (pre-release)
 
+This release adds saved teams, team picking on the tactics screen, multi-select on the training screen and four holiday options, and every option now says what it does.
+
 - `no_unprotected_contracts` ("No unprotected contracts") now hides what the game says about the new transfer regulations. The news "FIFA announce transfer system change" (both stories) is not posted, the Offer Contract screen has no Rules button to the information screen, and the player screen shows the start date of every contract and no longer "Signed before new transfer system came into force". The transfer windows, the compensation for young players and the wages of the regulations stay as they are. The squad column "Contract Protected" and the search filter "Unprotected" stay too (F526). News of the regulations that a saved game already holds stays in it.
 - Bosman Edition Options shows what each option does. Move the mouse over a row, and a line under the rows describes it. Each line of `settings.txt` has the same text in its comment (an old comment gets the new text at start, and your own comments stay), and the site lists every option with its default and the same text. A test fails when the three differ. The line changes nothing in a game.
 - The Rules tab shows 10 lines at once, one fewer than before, to make room for that line.

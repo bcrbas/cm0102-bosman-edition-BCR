@@ -358,7 +358,7 @@ b, strong { color: var(--ink); }
     <a class="mark" href="#top">CM 01/02<span class="long"> Bosman Edition</span></a>
     <ul id="menu">
       <li><a href="#release">Release</a></li>
-      <li><a href="#news-085">New</a></li>
+      <li><a href="#news-087">New</a></li>
       <li><a href="#history">History</a></li>
       <li><a href="#next">Roadmap</a></li>
       <li><a href="status.html">Faults</a></li>
@@ -412,25 +412,28 @@ b, strong { color: var(--ink); }
 </section>
 
 <!-- One "New in" section, for the newest release. At the next release, its list folds into All releases as a closed panel with the same id. -->
-<section class="screen" id="news-086" aria-labelledby="news-086-title">
+<section class="screen" id="news-087" aria-labelledby="news-087-title">
   <div class="inner">
-    <h2 class="bar" id="news-086-title">New in <em>0.8.6</em></h2>
-    <p class="lead" data-in>This release adds two rule options against the goals that fall away in long games, and fixes an error box in the Champions League group draw. Version 0.8.6 came out in December 2026.</p>
+    <h2 class="bar" id="news-087-title">New in <em>0.8.7</em></h2>
+    <p class="lead" data-in>This release adds saved teams, team picking on the tactics screen, multi-select on the training screen and four holiday options. Every option now says what it does. Version 0.8.7 came out in December 2026.</p>
     <div class="preview">
       <div class="release">
         <div class="panel" data-in>
           <h3 class="sub">What it adds</h3>
           <ul class="adds">
-            <li>Long game repair, on the Rules tab. In a game that you already play, the Repair button puts every player's Positioning back to the range of a new game, and each player keeps his place among the others. In a test on a 2018 save, goals went from 2.52 back to 2.94 a match. Save a copy first. A new game never starts with it on.</li>
-            <li>Fresh skills for regens, a rule option for a new game. A new player gets Anticipation and Decisions, and a goalkeeper also Reflexes and Handling, from the range of a new game. Four long games with it gave about 0.06 to 0.10 more goals a match from the 2020s. That result is likely and not proved.</li>
+            <li>Saved teams, an option on the Squads tab. Save your XI and subs under a name, then load them with one click on the squad screen or the tactics screen. The captain comes back too. A player who is injured, suspended or gone is skipped, the assistant fills his place, and a box lists the changes.</li>
+            <li>Pick on tactics, an option on the Squads tab. Click a player's number box or shirt on the tactics screen to choose who plays there, from a list with position, condition and rating.</li>
+            <li>On the training screen, shift click selects a range of players, cmd click (ctrl on Windows and Linux) adds or removes one, and Select all takes the whole list. Drag one selected name onto a schedule and they all move.</li>
+            <li>Four holiday rule options: come back on a set date, sell only transfer-listed players, keep the assistant from moving players between the first team and the reserves, and stop the holiday when a national squad is due. The return date is not kept in a save.</li>
+            <li>Move the mouse over a row of Bosman Edition Options and a line under the rows says what it does. <code>settings.txt</code> and this site show the same text.</li>
           </ul>
         </div>
         <div class="panel" data-in>
           <h3 class="sub">What it fixes</h3>
           <ul class="adds">
-            <li>The Champions League group draw no longer stops with an error box in a game that runs through the 2000s, when five clubs of one pot have a partner from the same country.</li>
-            <li>Why goals fall: defenders gain Positioning every year after 31, and nothing lowers it. A new player (regen) takes over the record of the one who retired, so each generation of defenders starts where the last one ended. The original game does this too. The Regen fixes option of 0.8.0 stops it in a new game.</li>
-            <li>The two new options are off by default. With them off, 0.8.6 plays the same game as 0.8.5, except in a Champions League group draw that the original finishes by itself.</li>
+            <li>With No unprotected contracts on, the game no longer announces the new transfer regulations, and the player screen no longer says a contract was signed before them. The transfer windows and the compensation for young players stay.</li>
+            <li>Opening the Rules tab of Bosman Edition Options could change later days of the game. It no longer does.</li>
+            <li>The new options are off by default. With them off, 0.8.7 plays the same game as 0.8.6.</li>
           </ul>
         </div>
       </div>
@@ -634,6 +637,7 @@ b, strong { color: var(--ink); }
     <div class="release history">
     <div class="panel" data-in>
       <ul>
+        <li><b>0.8.7</b> (December 2026): Saved teams, team picking on the tactics screen, training multi-select, four holiday options and a description for every option.</li>
         <li><b>0.8.6</b> (December 2026): Long game repair and Fresh skills for regens against goals that fall away in long games, and a fix for an error box in the Champions League group draw.</li>
         <li><b>0.8.5</b> (December 2026): fixes for the error box in games in other languages, white bars beside the picture and downloaded databases missing on Choose Season, and a Star style option for the squad list.</li>
         <li><b>0.8.4</b> (December 2026): game updates from inside the game, a Season databases box in the Windows setup, table colours, ability and a hidden attributes column on the player profile, staff profiles, the Scout role for all staff, and fixes for signings by very rich clubs and national team managers sacked after World Cup qualifying.</li>
@@ -660,6 +664,16 @@ b, strong { color: var(--ink); }
       </ul>
     </div>
       <div class="faq more notes" data-in>
+        <details id="news-086"><summary>Version 0.8.6 in full</summary>
+          <p>This release adds two rule options against the goals that fall away in long games, and fixes an error box in the Champions League group draw.</p>
+          <ul class="adds">
+            <li>Long game repair, on the Rules tab. In a game that you already play, the Repair button puts every player's Positioning back to the range of a new game, and each player keeps his place among the others. In a test on a 2018 save, goals went from 2.52 back to 2.94 a match. Save a copy first. A new game never starts with it on.</li>
+            <li>Fresh skills for regens, a rule option for a new game. A new player gets Anticipation and Decisions, and a goalkeeper also Reflexes and Handling, from the range of a new game. Four long games with it gave about 0.06 to 0.10 more goals a match from the 2020s. That result is likely and not proved.</li>
+            <li>The Champions League group draw no longer stops with an error box in a game that runs through the 2000s, when five clubs of one pot have a partner from the same country.</li>
+            <li>Why goals fall: defenders gain Positioning every year after 31, and nothing lowers it. A new player (regen) takes over the record of the one who retired, so each generation of defenders starts where the last one ended. The original game does this too. The Regen fixes option of 0.8.0 stops it in a new game.</li>
+            <li>The two new options are off by default. With them off, 0.8.6 plays the same game as 0.8.5, except in a Champions League group draw that the original finishes by itself.</li>
+          </ul>
+        </details>
         <details id="news-085"><summary>Version 0.8.5 in full</summary>
           <p>This release fixes bugs that players reported, among them an error box in games in other languages, white bars beside the picture and a downloaded database that did not show on Choose Season. It adds one option for the star mark of the squad list. Version 0.8.5 came out in December 2026.</p>
           <ul class="adds">
@@ -873,7 +887,7 @@ b, strong { color: var(--ink); }
         <p>From 0.8.4, the game checks once a day at start for a new version and shows a notice on the start screen. On Mac and Windows, click Update now: the game downloads the new version, checks it, installs it and starts again. On Linux, click Download and replace the AppImage. To update from 0.8.3 or older, download the new version and install it as above. On Windows, run the new Setup.exe over the old one. Your saves, settings and databases stay as they are. To turn the check off, set Check for updates to Off on the Network tab of Bosman Edition Options.</p></details>
       <details><summary>How do I get the 800 × 600 layout back?</summary>
         <p>Open Bosman Edition Options from Setup Game or from Game Options, and set Display mode to Classic. Then start the game again. You can also change the line in <code>settings.txt</code> in the save folder to <code>display = classic</code>.</p></details>
-      <details><summary>Which settings can I change in version 0.8.6?</summary>
+      <details><summary>Which settings can I change in version 0.8.7?</summary>
         <p>Open Bosman Edition Options from Setup Game or from Game Options in the side bar, or open <code>settings.txt</code> in the save folder. Each option has one line in the file, and a switch takes <code>on</code> or <code>off</code>. Each option, its default and what it does:</p>
         <p>The rule options are off by default. Each has a row on the Rules tab of Bosman Edition Options and a line in <code>settings.txt</code>, for example <code>inflation = off</code>. The line sets the default of the next new game. A game keeps the rule options it started with, and its rows on the Rules tab are grey.</p>
         <!-- options:begin (made by options_doc from options.c and rules_list.h: build/options_doc --write site/index.html) -->
