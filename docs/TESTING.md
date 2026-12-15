@@ -183,6 +183,7 @@ Under heavy load macOS parks most of the Super cores: it runs on only 2 or 3 of 
 - Sample shares mislead. A function with 20% of a profile can give much less when it gets faster. Measure every speed step by the cycles or seconds of a whole run, with the base run at the same time.
 - Compare end saves by md5 only from a save made on holiday, for example `run-logs/0.8.0-joint/s2001-leg0.sav`. Two runs from a new-game checkpoint saved at a human turn gave different saves.
 - The scripts `fanout_run.py`, `box_triage.py`, `sweep.py` and `state_run.py` still hold their own load gate of 24. The machine rule is now 32 (see "Machine limits" below).
+- After you change a file of `tools/recomp/` that the translation reads (an INSNS or PATCHES table such as `no_unprotected.py`), delete `build/recomp/recomp.stamp` before the build. Without it the build keeps the old translated C, and the compile stops with a message about the old call (0.8.6, F526) or, worse, builds the old patch.
 - Never stop games by name. Each game's PID is in `<leg folder>/game.pid`.
 
 ---
