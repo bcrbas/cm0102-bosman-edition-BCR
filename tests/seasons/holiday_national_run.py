@@ -11,19 +11,21 @@ sys.path[:0] = [HERE, os.path.join(HERE, "future"), os.path.join(HERE, "..", "sm
 import soak_run  # noqa: E402
 
 LINE = "recomp: holiday ends: a national squad is due"
+PICK = "recomp: holiday squad: national pick during a holiday, the assistant picks"
 TIMEOUT_ON = 900
 
 
 def play(o, work, days, option):
     soak_run.LEG_ENV["RECOMP_TEST_NATION_JOB"] = "England"
+    soak_run.LEG_ENV["RECOMP_HOLIDAY_LOG"] = "1"
     soak_run.LEG_ENV.pop("RECOMP_RULES_SET", None)
     if option:
         soak_run.LEG_ENV["RECOMP_RULES_SET"] = "holiday_stop_national=on"
     try:
         return soak_run.new_game_leg(dict(o, extra=[]), work, days)
     finally:
-        soak_run.LEG_ENV.pop("RECOMP_TEST_NATION_JOB", None)
-        soak_run.LEG_ENV.pop("RECOMP_RULES_SET", None)
+        for k in ("RECOMP_TEST_NATION_JOB", "RECOMP_RULES_SET", "RECOMP_HOLIDAY_LOG"):
+            soak_run.LEG_ENV.pop(k, None)
 
 
 def run(program, game, keep, days=75):
@@ -41,6 +43,8 @@ def run(program, game, keep, days=75):
             fails.append(f"{name}: code {code}, box {box}")
         if option and hits == 0:
             fails.append("national-on: the holiday did not end for a national squad")
+        if not option and log.count(PICK) == 0:
+            fails.append("national-off: no national pick came during the holiday, so the run does not show the effect")
         if not option and hits:
             fails.append("national-off: the holiday ended for a national squad with the option off")
     return fails

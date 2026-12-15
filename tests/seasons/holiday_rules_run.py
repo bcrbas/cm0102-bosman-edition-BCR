@@ -3,7 +3,7 @@
 
 Usage:
     python3 tests/seasons/holiday_rules_run.py <cm0102_recomp> <game folder> --keep <folder> [--days 50]
-        [--only date,sell,keep,national]
+        [--only date,sell,keep,national]   (default: all four)
 
 Each run loads start.sav of the test fixtures (Arsenal, 14.7.01), opens "Go on holiday ?" and plays on holiday, as
 tests/seasons/holiday_offers_run.py does. RECOMP_RULES_SET (src/recomp_rt/win/rules.c) puts a rule option on in the
@@ -15,7 +15,8 @@ loaded game. Every run is played with the option on and again with it off. The r
               squad slot of Arsenal is on the transfer list). On: bids for unlisted players are rejected, no unlisted
               player moves, listed ones are sold. Off: unlisted players are sold too.
     keep      holiday_keep_squad. RECOMP_HOLIDAY_LOG=1 logs each move to the reserves of the club on holiday. On: every
-              move is held back and at least one came. Off: at least one move is allowed.
+              move is held back and at least one came. Off: at least one move is allowed. The wrapper's stack skip is
+              proved by the run: 50 days with moves skipped, exit code 0, no box.
     national  holiday_stop_national. A new game with a human who manages England as well (RECOMP_TEST_NATION_JOB,
               tests/seasons/nation_job_run.py), on holiday to the 75th day. On: the holiday ends for a national squad
               ("recomp: holiday ends: a national squad is due"). Off: no such line. It takes a few minutes.
@@ -74,9 +75,22 @@ def common(name, rc, log):
     return fails
 
 
+START_DAY = 560          # 14.7.01 as days from 1.1.2000 (start.sav)
+
+
+def last_day(log):
+    """The last game day of 2001 that a human turn reached, as days from 1.1.2000."""
+    days = [int(m.group(1)) for m in re.finditer(r"recomp: game date (\d+)/2001 at a human turn", log)]
+    return 366 + max(days) if days else -1
+
+
 def check_date(logs):
     fails = []
     on, off = logs["date-on"], logs["date-off"]
+    m = re.search(r"holiday with a return date for human \d+ \(day (\d+)\)", on)
+    if not m or int(m.group(1)) != START_DAY + 7:
+        fails.append(f"date-on: the box did not pick 21.7.01 ({m.group(1) if m else 'no date'}, expected "
+                     f"{START_DAY + 7})")
     m = re.search(r"holiday ends on the return date \(human \d+, today (\d+), date (\d+)\)", on)
     if not m:
         fails.append("date-on: the holiday did not end on the return date")
@@ -85,8 +99,12 @@ def check_date(logs):
         print(f"date-on: ended at day {today}, date {date}")
         if today not in (date - 1, date):
             fails.append(f"date-on: ended on day {today}, the date is {date}")
+        if last_day(on) > date:
+            fails.append(f"date-on: the game went on to day {last_day(on)} after the date {date}")
     if "holiday ends on the return date" in off or "holiday with a return date" in off:
         fails.append("date-off: a return date line with the option off")
+    if last_day(off) < START_DAY + 8:
+        fails.append(f"date-off: the holiday did not go on past 21.7.01 (last day {last_day(off)})")
     return fails
 
 
@@ -135,7 +153,7 @@ def main(argv):
     program, game = os.path.abspath(argv[1]), os.path.abspath(argv[2])
     keep = os.path.abspath(argv[argv.index("--keep") + 1])
     days = int(argv[argv.index("--days") + 1]) if "--days" in argv else 50
-    only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else ["date", "sell", "keep"]
+    only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else ["date", "sell", "keep", "national"]
     logs, fails = {}, []
     for name in RUNS:
         if name.split("-")[0] not in only:

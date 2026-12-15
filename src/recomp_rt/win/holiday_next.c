@@ -20,6 +20,9 @@
  * date goes with it. Like the mark below, the date is runtime state: after a load the holiday goes on as in the
  * original.
  *
+ * In a network game (hosting or joined) the row is not drawn and the date does nothing: a manager who left is on
+ * holiday as Away, and that holiday must stay until he comes back.
+ *
  * The mark is runtime state, not in the saved game: after a load the holiday goes on as in the original.
  * Days on holiday pass as on any holiday. The end changes nothing but the flag, as a click would. */
 #include "win.h"
@@ -66,7 +69,8 @@ extern const uint32_t rt_site_holiday_item;
 #define COLOUR 0x5e4800u            /* cdecl (0, green, 0, 0): an RGB565 colour */
 #define TEXT_YELLOW 0xaebdecu       /* u16 colours of the Game Settings box */
 #define TEXT_LIGHT 0xae3154u
-#define RETURN_ID 0x7d3du           /* the buttons of the date row; the original uses no such id (options_screen.c: 0x7d3a..c) */
+#define RETURN_ID 0x7d3du           /* the buttons of the date row. The original uses no such id. The runtime's other screens use
+                                     * 0x7d3a to 0x7d3c (options_screen.c) and 0x7d3d (database.c): none is on this box */
 #define REBUILD 0xfffffff5u         /* -0xb: build the box again */
 #define HOLIDAY_ID 0x3ef            /* Go on Holiday */
 #define NEXT_MATCH_ID 0x4b7         /* the new item; the original uses no such id */
@@ -286,7 +290,7 @@ void o_006b2d80(void);
 RT_WRAP(006b2d80, holiday_box_build)
 {
     o_006b2d80();
-    if (!rule_on(RULE_HOLIDAY_RETURN_DATE)) return;
+    if (!rule_on(RULE_HOLIDAY_RETURN_DATE) || net_session_hosting() || net_session_joined()) return;
     int slot = human_slot(0);
     if (slot < 0) return;
     Cpu saved = cpu;
@@ -321,7 +325,7 @@ void o_006b3440(void);
 RT_WRAP(006b3440, holiday_box_input)
 {
     int16_t w = (int16_t)rt_arg(0);
-    if (w >= 0 && w < 1200 && rule_on(RULE_HOLIDAY_RETURN_DATE)) {
+    if (w >= 0 && w < 1200 && rule_on(RULE_HOLIDAY_RETURN_DATE) && !net_session_hosting() && !net_session_joined()) {
         uint32_t display = rd32(g_mem, DISPLAYS + (uint32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u);
         uint32_t at = display + WIDGETS + (uint32_t)w * WIDGET_SIZE;
         int slot = human_slot(0);
@@ -331,7 +335,8 @@ RT_WRAP(006b3440, holiday_box_input)
             if (k == 0) return_pick[slot] = 0;
             else {
                 int day = (return_pick[slot] ? return_pick[slot] : today) + steps[k];
-                return_pick[slot] = day <= today ? today + 1 : day;
+                int first = today + 1 + ((int8_t)g_mem[SLICE] == 2);   /* from the evening, the holiday must cover a day */
+                return_pick[slot] = day < first ? first : day;
             }
             rt_ret_cdecl(REBUILD);
             return;
@@ -377,7 +382,7 @@ void holiday_next_turn(void)
     int today = serial((int16_t)rd16(g_mem, GAME_DAY), (int16_t)rd16(g_mem, GAME_DAY + 2));
     /* A set return date: back on that day. The evening turn of the day before already counts, so that nothing of
      * the day is played by the assistant (the date moves after the evening turn, 0x5cdc39). */
-    if (return_day[slot]) {
+    if (return_day[slot] && rule_on(RULE_HOLIDAY_RETURN_DATE) && !net_session_hosting() && !net_session_joined()) {   /* an Away manager stays on holiday */
         int evening = (int8_t)g_mem[SLICE] == 2;
         if (today >= return_day[slot] || (evening && today + 1 >= return_day[slot])) {
             fprintf(stderr, "recomp: holiday ends on the return date (human %d, today %d, date %d)\n", slot,

@@ -8,7 +8,8 @@
  * who asked to leave is not listed in this sense.
  *
  * Holiday: assistant keeps squad places (RULE_HOLIDAY_KEEP_SQUAD). On holiday the computer code runs for the club
- * (0x600a50 with ignore_holiday 0). Two routines then move first-team players to the reserves: the squad assessment
+ * (0x600a50 with ignore_holiday 0). Two routines then move first-team players to the reserves, and the first also
+ * moves reserve players up (move_to_first_team 0x4cc0b0 at 0x83e770 and 0x83e80f), which is held back too: the squad assessment
  * 0x83cb40 (CONTRACT_MANAGER::move_to_reserves 0x4cc0f0 at 0x83d3f4, 0x83dc66, 0x83dcbc, 0x83e456, 0x83e60e, 0x83e84a)
  * and the update after a match 0x4ca6d0 (toggle_squad_placement 0x4cbd20 at 0x4cb02b). With the option on, a move
  * to the reserves of a club whose human manager is on holiday does not happen. The assessment goes on, so the buying
@@ -91,6 +92,21 @@ int holiday_sell_listed_only(void) { return rule_on(RULE_HOLIDAY_SELL_LISTED); }
 
 void o_004cc0f0(void);
 
+/* CONTRACT_MANAGER::move_to_first_team 0x4cc0b0, thiscall (staff, club), ret 8. The calls of the squad assessment on
+ * holiday (0x83e770, 0x83e80f) pair with the moves to the reserves, so they are held back too. The two calls that run
+ * only off holiday (0x83d2a5, 0x83d2d7) are not touched. */
+void o_004cc0b0(void);
+RT_WRAP(004cc0b0, holiday_move_to_first_team)
+{
+    uint32_t ret = rd32(g_mem, cpu.esp);
+    if ((ret == 0x83e775u || ret == 0x83e814u) && holiday_keep_squad(rt_arg(1))) {
+        cpu.eax = 0;
+        cpu.esp += 4 + 8;
+        return;
+    }
+    if (!rt_unwinding) o_004cc0b0();
+}
+
 /* CONTRACT_MANAGER::move_to_reserves 0x4cc0f0, thiscall (staff, club), ret 8. Only the calls of the squad assessment
  * are held back: the new regens (0x7a7098) and the config loans (0x8bf61b) of a club on holiday keep the original. */
 RT_WRAP(004cc0f0, holiday_move_to_reserves)
@@ -115,7 +131,8 @@ int holiday_keep_after_match(uint32_t ret, uint32_t club)
 /* select_squad 0x76c120 (nation, slot): end the holiday of a human national manager before the pick. */
 void holiday_national_pick(uint32_t nation, int slot)
 {
-    if (!rule_on(RULE_HOLIDAY_NATIONAL) || slot != 0 || !nation) return;
+    if (slot != 0 || !nation) return;
+    if (!rule_on(RULE_HOLIDAY_NATIONAL) && !log_on()) return;
     if (!rd32(g_mem, rd32(g_mem, HUMANS) + 0xcu)) return;
     Cpu saved = cpu;
     uint32_t n[1] = {nation};
@@ -124,6 +141,10 @@ void holiday_national_pick(uint32_t nation, int slot)
     if (rt_unwinding || !side) return;
     uint32_t manager = rd32(g_mem, side + 0xcfu);
     if (!manager || !club_on_holiday(side)) return;
+    if (!rule_on(RULE_HOLIDAY_NATIONAL) || net_session_hosting() || net_session_joined()) {   /* an Away manager stays */
+        if (log_on()) fprintf(stderr, "recomp: holiday squad: national pick during a holiday, the assistant picks\n");
+        return;
+    }
     fprintf(stderr, "recomp: holiday ends: a national squad is due\n");
     holiday_end(manager);
 }

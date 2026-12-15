@@ -11,10 +11,10 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 - On the club training screen you can select several players and move them to a schedule in one drag. Click a name with shift to select a range, with cmd (Mac) or ctrl (Windows and Linux) to add or remove one name, or press Select all. Drag one selected name onto a schedule tab and every selected player moves, with the same result as moving the players one at a time (issue 210).
 - Four rule options for the holiday, all off by default, in a new Holiday group on the Rules tab (issues 211 and 258). In the original game the assistant also moves players to the reserves and picks the national squad while you are on holiday. These are the original's own rules, so the options change them.
 - `holiday_return_date` (off): the Go on holiday box gets a row Come back on with a date and the buttons No date, -7, -1, +1 and +7. The holiday ends on that date. You are back for the games of that day, because it ends at the evening turn of the day before.
-- `holiday_sell_listed_only` (off): with the holiday setting Reject all offers below asking price, only transfer-listed players are sold. A bid for any other player of your club is rejected. A listed player is sold only at his asking price or more.
-- `holiday_keep_squad` (off): the assistant does not move your players to the reserves while you are on holiday, neither in the squad check nor after a match.
+- `holiday_sell_listed_only` (off): with the holiday setting Reject all offers below asking price, only transfer-listed players are sold. A bid for any other player of your club is rejected. A listed player is sold by the rule of that setting: a bid below his asking price is rejected.
+- `holiday_keep_squad` (off): the assistant does not move your players between the first team and the reserves while you are on holiday, neither in the squad check nor after a match.
 - `holiday_stop_national` (off): the holiday ends on the day a national squad is due, so you pick your national squad and the assistant does not change it.
-- The date of a holiday is not saved with the game. After a load, the holiday goes on without the date.
+- The date of a holiday is not saved with the game. After a load, the holiday goes on without the date. In a network game the date row is not shown, and a holiday never ends by the date or for a national squad, so a manager who left stays on holiday until he comes back.
 - With the four options off, 0.8.7 plays the same game as 0.8.6.
 
 ## 0.8.6 (pre-release)
