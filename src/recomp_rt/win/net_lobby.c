@@ -201,15 +201,6 @@ static int arrived(const uint8_t *p, long n, uint32_t addr)
     if (lobby_only < 0) lobby_only = getenv("RECOMP_TEST_NO_LAN_ROWS") != NULL;
     if (lobby_only && lr_is(p, n, "CM3 LIST SERVER ACK")) return 0;
     int keep = lr_arrived(p, n, addr);
-    /* Test runs on the public lobby: RECOMP_TEST_LOBBY_ONLY=<game name> keeps only the rows of that game, so a
-     * real player's game that sorts first is not the row the joiner clicks (release test 1, 15 Dec 2026). */
-    static const char *only = (const char *)-1;
-    if (only == (const char *)-1) only = getenv("RECOMP_TEST_LOBBY_ONLY");
-    if (keep && only && n >= LR_DATAGRAM && lr_is(p, n, "CM3 LIST SERVER ACK")) {
-        size_t k = strlen(only);
-        const char *name = (const char *)p + LR_NAME_AT;
-        if (strncmp(name, only, k) != 0 || (name[k] != ' ' && name[k] != '\0')) return 0;
-    }
     if (keep && n >= LR_DATAGRAM && lr_is(p, n, "CM3 LIST SERVER ACK")) {
         const uint8_t *b = (const uint8_t *)&addr;
         fprintf(stderr, "recomp: lobby: list row \"%.50s\" from %u.%u.%u.%u\n", (const char *)p + LR_NAME_AT, b[0],
@@ -220,7 +211,18 @@ static int arrived(const uint8_t *p, long n, uint32_t addr)
 
 static long extra(uint8_t *buf, uint32_t room, uint32_t *addr, uint16_t *port)
 {
-    long r = lr_extra(buf, room, addr);
+    /* Test runs on the public lobby: RECOMP_TEST_LOBBY_ONLY=<game name> keeps only the lobby rows of that game, so
+     * a real player's game that sorts first is not the row the joiner clicks (release test 1, 15 Dec 2026). */
+    static const char *only = (const char *)-1;
+    if (only == (const char *)-1) only = getenv("RECOMP_TEST_LOBBY_ONLY");
+    long r;
+    for (;;) {
+        r = lr_extra(buf, room, addr);
+        if (r < 0 || !only || r < LR_DATAGRAM || !lr_is(buf, r, "CM3 LIST SERVER ACK")) break;
+        size_t k = strlen(only);
+        const char *name = (const char *)buf + LR_NAME_AT;
+        if (strncmp(name, only, k) == 0 && (name[k] == ' ' || name[k] == '\0')) break;
+    }
     if (r >= 0) {
         *port = PORT;
         const uint8_t *b = (const uint8_t *)addr;
