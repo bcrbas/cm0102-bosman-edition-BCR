@@ -476,13 +476,20 @@ void win_video_init(void)
     work_pump_start();
 }
 
+/* What the runtime draws over the game's picture: the name underline and the description line of the Options box. */
+static void overlays_draw(SDL_Renderer *r)
+{
+    names_draw(r);
+    option_help_draw(r);
+}
+
 /* The frame into the window's back buffer, without the present. */
 static int draw_frame(void)
 {
     uint32_t px = win_primary_pixels();
     if (!renderer || !px) return 0;
     SDL_UpdateTexture(texture, NULL, g_mem + px, (int)rt_screen_w * 2);
-    frame_draw(renderer, texture, work, work_k, names_draw);
+    frame_draw(renderer, texture, work, work_k, overlays_draw);
     return 1;
 }
 
@@ -517,6 +524,7 @@ void win_dump_screen(const char *path)
                                                         (int)rt_screen_w * 2, SDL_PIXELFORMAT_RGB565);
     SDL_Surface *rgb = s ? SDL_ConvertSurfaceFormat(s, SDL_PIXELFORMAT_RGB24, 0) : NULL;
     names_draw_surface(rgb);
+    option_help_draw_surface(rgb);
     if (!rgb || SDL_SaveBMP(rgb, path)) fprintf(stderr, "recomp: cannot save %s: %s\n", path, SDL_GetError());
     else fprintf(stderr, "recomp: screen saved to %s\n", path);
     SDL_FreeSurface(rgb);
@@ -1515,6 +1523,7 @@ RT_WRAP(0055f620, input_poll)
     press_hold_poll(&real_press[1], head_in);
     options_screen_after_poll(poll_ret, poll_display, cpu.eax & 0xffffu);   /* the options box item */
     names_after_poll();
+    option_help_after_poll();                        /* the description line of the Options box */
     if (key_down_in) key_click.polls++;
     if (script_click.on && (int32_t)(q_head - script_click.down_at) >= 0) script_click.polls++;
     if (script_char.on && (int32_t)(q_head - script_char.sent_at) >= 0) script_char.polls++;

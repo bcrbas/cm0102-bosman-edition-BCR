@@ -112,16 +112,16 @@ int main(void)
     }
     CHECK(strstr(get(), "\nfaster_days = on\n") != NULL);
     CHECK(strstr(get(), "\ndisplay = widescreen\n") != NULL);
-    CHECK(strstr(get(), "display = classic draws it at 800x600.\n") != NULL);
+    CHECK(strstr(get(), "# display = widescreen|classic (Display mode). Widescreen draws the game at 1280x800, classic at 800x600. Applies at the next start.\n") != NULL);
     CHECK(strstr(get(), "\nsave_folder = \n") != NULL);
     CHECK(strstr(get(), "\nsave_backups = on\n") != NULL);
     CHECK(strstr(get(), "\nsquad_views = on\n") != NULL);
     CHECK(strstr(get(), "\nattribute_groups = on\n") != NULL);
     CHECK(strstr(get(), "\nforeign_colours = on\n") != NULL);
     CHECK(strstr(get(), "\nfull_player_search = off\n") != NULL);
-    CHECK(strstr(get(), "full_player_search = on makes the player search list every player") != NULL);
+    CHECK(strstr(get(), "# full_player_search = on|off (Full player search). The player search lists every player") != NULL);
     CHECK(strstr(get(), "\nchanging_rules = on\n") != NULL);
-    CHECK(strstr(get(), "changing_rules = on lets the rules of each league and cup change each July") != NULL);
+    CHECK(strstr(get(), "# changing_rules = on|off (Changing rules). The rules of each league and cup change each July") != NULL);
     CHECK(strstr(get(), "\nno_unprotected_contracts = off\n") != NULL);
     CHECK(strstr(get(), "# more_loans = off|2|3|4|5|6|7|8|9 (More loans per club).") != NULL);
     CHECK(strstr(get(), "\ninflation = off\n") != NULL);
@@ -132,15 +132,15 @@ int main(void)
     CHECK(strstr(get(), "\nassist_icons = off\n") != NULL && strstr(get(), "\ngoal_difference = off\n") != NULL);
     CHECK(strstr(get(), "\nsquad_columns = two\n") != NULL);
     CHECK(strstr(get(), "\ntable_colours = off\n") != NULL);
-    CHECK(strstr(get(), "table_colours = on colours the position of each club in the league tables") != NULL);
+    CHECK(strstr(get(), "# table_colours = on|off (Table colours). Colours the position of each club in league tables") != NULL);
     CHECK(strstr(get(), "\nstaff_attributes = off\n") != NULL);
-    CHECK(strstr(get(), "# staff_attributes = on shows the Profile tab of human managers") != NULL);
+    CHECK(strstr(get(), "# staff_attributes = on|off (Staff attributes). Gives human managers a Profile tab") != NULL);
     CHECK(strstr(get(), "\nscout_role_offers = off\n") != NULL);
     CHECK(strstr(get(), "# scout_role_offers = off|on (Scout role for all staff but physios).") != NULL);
-    CHECK(strstr(get(), "squad_numbers_99 = on lets a new game keep database squad numbers") != NULL);
-    CHECK(strstr(get(), "online_play = on shows online games in the game list") != NULL);
+    CHECK(strstr(get(), "# squad_numbers_99 = on|off (Numbers 1 to 99). A new game keeps database squad numbers") != NULL);
+    CHECK(strstr(get(), "# online_play = on|off (Online play). Shows online games in the game list") != NULL);
     CHECK(strstr(get(), "\nseason = 2001/02\n") != NULL);
-    CHECK(strstr(get(), "season = the season of a new game, 2001/02 to 2026/27.") != NULL);
+    CHECK(strstr(get(), "(Season). The season of a new game, 2001/02 to 2026/27.") != NULL);
     static char first[65536];
     snprintf(first, sizeof first, "%s", get());
     options_load(path);                         /* a second start changes nothing */
@@ -250,11 +250,11 @@ int main(void)
     put("hidden_attributes = on\n");
     options_load(path);
     CHECK(options_enum(OPT_HIDDEN_ATTRIBUTES) == HIDDEN_PAGE);
-    CHECK(strstr(get(), "hidden_attributes = on\n") && strstr(get(), "# show_ability = on shows the current ability"));
+    CHECK(strstr(get(), "hidden_attributes = on\n") && strstr(get(), "# show_ability = on|off (Ability). Shows the current and potential ability"));
     CHECK(strstr(get(), "show_ability = off\n"));
     put("");
     options_load(path);
-    CHECK(strstr(get(), "# hidden_attributes = page adds a button") && strstr(get(), "hidden_attributes = off\n"));
+    CHECK(strstr(get(), "# hidden_attributes = off|page|column (Hidden attributes). Page adds a button") && strstr(get(), "hidden_attributes = off\n"));
     put("hidden_attributes = Column\nshow_ability = yes\n");
     options_load(path);
     CHECK(options_enum(OPT_HIDDEN_ATTRIBUTES) == HIDDEN_COLUMN && options_bool(OPT_SHOW_ABILITY) == 1);
@@ -488,7 +488,7 @@ int main(void)
     put("display = classic");
     CHECK(options_set(OPT_FASTER_DAYS, "off") == 1);
     t = get();
-    CHECK(strstr(t, "display = classic\n# faster_days = on makes") == t && strstr(t, "\nfaster_days = off\n") != NULL);
+    CHECK(strstr(t, "display = classic\n# faster_days = on|off (Faster holidays). Days pass faster") == t && strstr(t, "\nfaster_days = off\n") != NULL);
     CHECK(has_one_line(t, OPT_FASTER_DAYS) && has_one_comment(t, OPT_FASTER_DAYS));
     put("display = classic\r\nsound = on");
     options_load(path);
@@ -496,7 +496,7 @@ int main(void)
     put("display = classic\r\nsound = on");
     CHECK(options_set(OPT_CLICKABLE_NAMES, "off") == 1);
     t = get();
-    CHECK(strstr(t, "sound = on\r\n# clickable_names = on lets") && strstr(t, "\r\nclickable_names = off\r\n"));
+    CHECK(strstr(t, "sound = on\r\n# clickable_names = on|off (Clickable names). Click a player") && strstr(t, "\r\nclickable_names = off\r\n"));
     CHECK(count(t, "\r\n") == count(t, "\n"));                    /* no bare line feed added */
     /* 8d. A value that does not fit changes nothing, in memory or in the file. */
     put("# keep\nsound = on\ndatabase = 3.9.60\ndisplay = classic\n");
@@ -521,7 +521,7 @@ int main(void)
     /* 8f. A file that is gone is written again with the option. */
     host_unlink(path);
     CHECK(options_set(OPT_SOUND, "off") == 1);
-    CHECK(strstr(get(), "# sound = off mutes") != NULL && strstr(get(), "\nsound = off\n") != NULL);
+    CHECK(strstr(get(), "# sound = on|off (All sound). Off mutes") != NULL && strstr(get(), "\nsound = off\n") != NULL);
     /* 8g. Failures leave the old file whole. The value stays set in memory, and the call says -1. */
     put("# keep me\nsound = on\r\ndisplay = classic\n");
     options_load(path);

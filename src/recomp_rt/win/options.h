@@ -67,7 +67,7 @@ typedef enum {
     OPT_CHECK_UPDATES,         /* switch, on: the update check at start and the notice on the start screen */
     OPT_SKIP_VERSION,          /* text, empty: the version of the notice's Skip this version (no Options box row) */
     /* 0.8.0 slice 5: the rule options, enums, off: the default of a new game (rules.c). Add no option after them. */
-#define X(NAME, id, heading, key, values, first, label) OPT_RULE_##NAME,
+#define X(NAME, id, heading, key, values, first, label, desc) OPT_RULE_##NAME,
     RULE_LIST(X)
 #undef X
     OPT_COUNT
@@ -117,5 +117,18 @@ int options_set_enum(OptionId id, const char *value);
 
 /* The name of an option in the file, for messages. */
 const char *options_name(OptionId id);
+
+/* The texts of an option, written once here (and in rules_list.h for the rule options), so that the Options box
+ * (option_help.c), settings.txt and the site (options_doc, ctest options_doc) say the same.
+ * options_label: the label of its Options box row. options_description: what it does, in one or two sentences, fit
+ * for two lines of the box in classic mode. options_tab: 1 Graphics, 2 Game, 3 Network, 4 Squads, 5 Rules, 0 no row.
+ * options_default: the default as settings.txt writes it. options_values: "on|off", the words of a choice, or a word
+ * in <> for a text. options_comment: the comment line of settings.txt, "<name> = <values> (<label>). <description>". */
+const char *options_label(OptionId id);
+const char *options_description(OptionId id);
+int options_tab(OptionId id);
+const char *options_default(OptionId id);
+const char *options_values(OptionId id);
+const char *options_comment(OptionId id);
 
 #endif

@@ -23,13 +23,16 @@ Checks:
       attribute colours; the profile built again after the box closes shows them with none
       (RECOMP_COLOUR_LOG=1, columns.c).
     - tactics: the box opens from the side bar on the tactics screen.
+    - help-<mode>: the description line (option_help.c) names Match columns (under the mouse after the click that
+      opens the box), Display mode, Attribute colours, no option over the
+      title, the first rule option of the Rules tab, no option over its heading, and Star players, in that order.
     - readonly: settings.txt keeps attribute_colours = bosman, the option keeps its old value in memory, and the
       box shows the note "Not saved" (picture readonly.bmp).
     - start: settings.txt has display = classic and sharp_picture = on after the first start, the first start
       draws at 1280x800, and the second start draws at 800x600 (the restart note of the display mode).
 Pictures (with .png copies) in <out>/<run>/: screen.bmp and game.bmp (the two tabs), screen-off.bmp and
 game-off.bmp (after the clicks), profile-before.bmp and profile.bmp; tactics/box.bmp; readonly/readonly.bmp;
-start/box.bmp, start/game.bmp and start/second.bmp.
+start/box.bmp, start/game.bmp and start/second.bmp; help-<mode>/help-*.bmp.
 """
 import os
 import re
@@ -104,6 +107,25 @@ START_STEPS = fixtures.LOAD_STEPS[:fixtures.LOAD_STEPS.index("wait setup") + 1] 
     "wait setup",
     "1000 quit",
 ]
+# The description line (option_help.c): the mouse over rows of three tabs, over the title and over a Rules heading.
+HELP_STEPS = fixtures.LOAD_STEPS[:fixtures.LOAD_STEPS.index("wait setup") + 1] + [
+    "1500 click 277 425",                       # Bosman Edition Options
+    "3500 move 250 192",                        # the label of Display mode
+    "4500 dump {d}/help-display.bmp",
+    "5000 move 250 332",                        # Attribute colours
+    "6000 dump {d}/help-colours.bmp",
+    "6500 move 450 80",                         # the title: no line
+    "7500 dump {d}/help-none.bmp",
+    "8000 click 485 155",                       # the Rules tab
+    "9500 move 250 240",                        # its second line, the first rule option
+    "10500 dump {d}/help-rules.bmp",
+    "11000 move 250 212",                       # its first line, a heading: no line
+    "12000 click 375 155",                      # the Squads tab
+    "13500 move 250 192",                       # Star players
+    "14500 dump {d}/help-squads.bmp",
+    "15000 quit",
+]
+HELP_SEQUENCE = ["match_columns", "display", "attribute_colours", "off", "no_unprotected_contracts", "off", "star_players"]
 SECOND_STEPS = ["1000 click 400 300", "wait setup", "1500 dump {d}/second.bmp", "2000 quit"]
 
 VALUE = re.compile(r'recomp: profile value "([^"]*)" colour (0x[0-9a-f]+)')
@@ -220,6 +242,15 @@ def main(argv):
         c2 = play(program, game, "classic", user, s, SECOND_STEPS)
         return c1, c2, after_first
 
+    def help_run(mode):
+        user = os.path.join(work, "help-" + mode, "user")
+        os.makedirs(user)
+        fixtures.write_settings(user, mode, [])
+        code = play(program, game, mode, user, os.path.join(out, "help-" + mode), HELP_STEPS,
+                    {"RECOMP_OPTION_HELP_LOG": "1"})
+        log = open(os.path.join(out, "help-" + mode, "stderr.txt"), errors="replace").read()
+        return code, re.findall(r"recomp: option help (\S+)", log)
+
     def tactics_run():
         user = os.path.join(work, "tactics", "user")
         os.makedirs(user)
@@ -227,12 +258,13 @@ def main(argv):
         fixtures.write_settings(user, "classic", [])
         return play(program, game, "classic", user, os.path.join(out, "tactics"), fixtures.LOAD_STEPS + TACTICS_STEPS)
 
-    with ThreadPoolExecutor(2 * len(modes) + 3) as pool:
+    with ThreadPoolExecutor(3 * len(modes) + 3) as pool:
         refs = {m: pool.submit(reference, m) for m in modes}
         sides = {m: pool.submit(side_run, program, game, opts["--dir"], m, os.path.join(out, "side-" + m), work)
                  for m in modes}
         start = pool.submit(start_run)
         tactics = pool.submit(tactics_run)
+        helps = {m: pool.submit(help_run, m) for m in modes}
         readonly = pool.submit(readonly_run, program, game, opts["--dir"], os.path.join(out, "readonly"), work)
         for m in modes:
             code, user = sides[m].result()
@@ -256,6 +288,10 @@ def main(argv):
             check(len(again) >= 20 and not any(c in BAND_COLOURS for _, c in again),
                   f"side-{m}: the profile built again after the box shows {len(again)} values, "
                   f"{sum(c in BAND_COLOURS for _, c in again)} with an attribute colour")
+        for m in modes:
+            code, seen = helps[m].result()
+            check(code == 0 and seen == HELP_SEQUENCE,
+                  f"help-{m}: the description line follows the mouse over the rows ({seen})")
         c1, c2, after_first = start.result()
         check(c1 == 0 and c2 == 0, "start: both starts end with code 0")
         lines = after_first.splitlines()
@@ -272,7 +308,7 @@ def main(argv):
         code, made, text = readonly.result()
         log = open(os.path.join(out, "readonly", "stderr.txt"), errors="replace").read()
         check(code == 0 and made, "readonly: the run ends with code 0, the folder was read only")
-        check("attribute_colours = bosman" in text.splitlines() and "attribute_colours = off" not in text,
+        check("attribute_colours = bosman" in text.splitlines() and "attribute_colours = off" not in text.splitlines(),
               "readonly: settings.txt keeps attribute_colours = bosman")
         check("recomp: option attribute_colours = off not saved, kept bosman" in log,
               "readonly: the option keeps its old value in memory")

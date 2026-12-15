@@ -59,7 +59,9 @@ side bar before the holiday (0.5.0 slice 6). options and options-again switch Fa
 close the box. options-tabs clicks the tabs Game, Graphics and Game, options-rules switches the default of
 Changing rules off and on (0.6.0 slice 13: the open game keeps its own value), options-backups switches
 Save backups off and on, and options-network clicks the tabs Network, Game and Network (0.7.0 slice 6: the
-game password field and the list of human managers online), so the box is built as often. Each save
+game password field and the list of human managers online), so the box is built as often. options-help-off is
+options with the description line off (RECOMP_OPTION_HELP=off, option_help.c), and options-rule-rows and
+options-rule-rows-help-off move the mouse over lines of the Rules tab with the line on and off. Each save
 must be the same as the save of options. The runs give the box the same save folder path end
 (OPTIONS_USER_SUB). The box takes its game memory from the zone (F373, options_screen.c); with the test switch
 RECOMP_BOX_ZONE=0 in the environment options-tabs differs in club history.tmp and staff history.tmp.
@@ -1041,10 +1043,17 @@ def options_runs(load, holiday):
     network = load + OPTIONS_OPEN + ["1000 click 680 155", "2500 click 584 155", "4000 click 680 155"] + \
         OPTIONS_CLOSE + holiday
 
-    def run(name, steps):
-        return (name, {"faster_days": "on", "_steps": steps, "_user_sub": OPTIONS_USER_SUB})
+    # The description line of the box (option_help.c): the mouse over rows of the Rules tab, with the line on and off.
+    rule_rows = load + OPTIONS_OPEN + ["1000 click 485 155", "2500 move 250 240", "3500 move 250 300",
+                                       "4500 move 250 212"] + OPTIONS_CLOSE + holiday
+
+    def run(name, steps, env=None):
+        return (name, {"faster_days": "on", "_steps": steps, "_user_sub": OPTIONS_USER_SUB, **({"_env": env} if env else {})})
+    help_off = {"RECOMP_OPTION_HELP": "off"}
     return ([run("options", switch), run("options-again", switch), run("options-tabs", tabs),
-             run("options-rules", rules), run("options-backups", backups), run("options-network", network)],)
+             run("options-rules", rules), run("options-backups", backups), run("options-network", network),
+             run("options-help-off", switch, help_off), run("options-rule-rows", rule_rows),
+             run("options-rule-rows-help-off", rule_rows, help_off)],)
 
 
 # The season part of a save (0.6.0 slice 11, src/recomp_rt/win/season.c). A save of a new game with
@@ -1439,6 +1448,8 @@ def main(argv):
         env["RECOMP_USER_DIR"] = user
         # The reference pictures hold the screens without the "Bosman <version>" line (issue 252), which changes with every release.
         env["RECOMP_VERSION_MARK"] = "off"
+        # The description line of the Options box (option_help.c) is off too, so a picture never holds it (obs 080).
+        env["RECOMP_OPTION_HELP"] = "off"
         # The season tables (names, rules) of the build, as the season checks read them
         # (rules_report_check.py). Without them the game reads <game folder>/Seasons: a download has it, the
         # clean files do not, and the news screen of the two showed other names ("Premier Division").

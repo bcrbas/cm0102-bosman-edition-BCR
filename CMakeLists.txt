@@ -185,6 +185,14 @@ if(NOT WIN32)
         src/recomp_rt/host/posix.c)
     target_include_directories(options_test PRIVATE src/recomp_rt/win)
     add_test(NAME options COMMAND options_test)
+    # The option descriptions: one source for the Options box, settings.txt and the site (options_doc.c).
+    add_executable(options_doc tests/options/options_doc.c src/recomp_rt/win/options.c src/recomp_rt/win/help_font.c
+        src/recomp_rt/host/posix.c)
+    target_include_directories(options_doc PRIVATE src/recomp_rt/win)
+    add_test(NAME options_doc COMMAND options_doc --check "${CMAKE_SOURCE_DIR}/site/index.html")
+    add_executable(help_font_test tests/options/test_help_font.c src/recomp_rt/win/help_font.c)
+    target_include_directories(help_font_test PRIVATE src/recomp_rt/win)
+    add_test(NAME help_font COMMAND help_font_test)
     # Game updates U1: the update file signatures with a test key pair made in the test (never the real key), and
     # the writer and check tool of the update files (tools/release/update_files.py) on a test site.
     add_executable(update_sig_test tests/update/test_update_sig.c)
