@@ -23,6 +23,7 @@ static uint32_t calls, humans, others;
 int rule_on(int id) { return id == on_id; }
 
 void f_00868210(void);
+void f_0058a890(void);
 void f_00842180(void);
 
 void o_00868210(void)
@@ -30,6 +31,14 @@ void o_00868210(void)
     calls++;
     wr32(g_mem, BOUNDARY, 1);
     rt_ret_stdcall(0, 3);
+}
+
+static uint32_t news_posts;
+
+void o_0058a890(void)
+{
+    news_posts++;
+    rt_ret_cdecl(0x1234);
 }
 
 void o_00842180(void)
@@ -71,6 +80,20 @@ static uint32_t news(uint32_t from, uint8_t open)
     return humans;
 }
 
+/* The news of the new transfer system (0x58a890): posted with the option off, never with it on. */
+static void regulation_news(void)
+{
+    for (uint32_t announced = 0; announced < 2; announced++) {
+        cpu.esp = STACK;
+        wr32(g_mem, STACK + 4, announced);
+        news_posts = 0;
+        f_0058a890();
+        CHECK(cpu.esp == STACK + 4);
+        if (on_id == RULE_NO_UNPROTECTED) CHECK(news_posts == 0);
+        else CHECK(news_posts == 1 && cpu.eax == 0x1234);
+    }
+}
+
 int main(void)
 {
     g_mem = calloc(1, 0xb00000);
@@ -82,7 +105,15 @@ int main(void)
     wr32(g_mem, manager, MANAGER);
     wr32(g_mem, MANAGER, 983);                               /* a computer manager */
     CHECK(protection(BOUNDARY) == 0 && calls == 1 && rd32(g_mem, BOUNDARY) == 1);   /* off: the original */
+    on_id = 0;
+    regulation_news();
+    CHECK(rt_no_regulation_text(0x87d0fb) == 0);
+    on_id = RULE_HIDE_BIDS;
+    regulation_news();                                       /* the other option: the news stays */
+    CHECK(rt_no_regulation_text(0x87d0fb) == 0);
     on_id = RULE_NO_UNPROTECTED;
+    regulation_news();
+    CHECK(rt_no_regulation_text(0x87d0fb) == 1);
     CHECK(protection(BOUNDARY) == 1 && calls == 0 && rd32(g_mem, BOUNDARY) == 0);
     CHECK(protection(0) == 1 && calls == 0 && rd32(g_mem, BOUNDARY) == 7);
     CHECK(news(0x8d147eu, 0) == 1);                          /* the other option: no change of the news */

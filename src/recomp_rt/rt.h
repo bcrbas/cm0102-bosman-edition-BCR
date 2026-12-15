@@ -489,6 +489,8 @@ uint32_t rt_infl_pending(uint32_t v);       /* a pending fee inside get_transfer
 /* Rule option "Hide private bids" (0.8.0 slice 6, win/private_bids.c, tools/recomp/private_bids.py at 0x8ce052): 1 for
  * the private bid of a computer club with the option on. */
 uint32_t rt_private_bid_hidden(uint32_t offer);
+/* Rule option "No unprotected contracts" (0.8.6, win/no_unprotected.c, tools/recomp/no_unprotected.py): 1 with the option on. */
+uint32_t rt_no_regulation_text(uint32_t site);
 /* The dates of a season database's player_setup.cfg (open item 229, win/player_setup.c, tools/recomp/player_setup.py
  * in player_setup_apply_line 0x7a3a10): a year of the file (low 16 bits) moved by the rule of the database's contract
  * ends in a season game; the high bits stay. */
