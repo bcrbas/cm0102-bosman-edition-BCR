@@ -6,11 +6,14 @@ Usage:
 
 An app of schema version n reads every file of version n. tests/schema/released/ holds the schema file of each release
 that shipped a new version (schema-v1.json: the file of 0.8.3; until 0.8.3 is published, a change to
-packaging/schema.json may copy it there). When the checked file (default packaging/schema.json)
+packaging/schema.json may copy it there), and the file of each release that grew a version, named
+schema-v<version>-<release>.json (a release that ships growth adds its file, so that the growth is a promise too:
+schema-v1-0.8.8.json for the named records of slice G1). The checked file must keep the promises of every released
+file of its version. When the checked file (default packaging/schema.json)
 has the version of a released file, everything in the released file must be in it unchanged: each key, each record
 with all its fields in order, each table, each table id, each part and each section. That is growth within a version:
 new keys (a record, a table, a save part, a sectioned part, the save key of a table whose layout became known), table
-ids and parts at the end of a list; only the top level, save, records, tables, types and sectioned_parts gain keys,
+ids and parts at the end of a list, a named record at the end of a list of named_records; only the top level, save, records, tables, types and sectioned_parts gain keys,
 and a table gains only its database or save key. Free text may change: the keys "note", "about" and "*_note". Each
 save part and table id belongs to one table. A changed or removed promise
 is a break and needs SCHEMA_VERSION + 1 in make_schema.c and a new file in tests/schema/released/ when that version
@@ -31,12 +34,13 @@ import fnmatch
 
 # Lists that may gain items at their end, by path: the parts of a table and the table ids. Rows keep their numbers
 # when a part comes after the last one.
-GROWING = ("schema.tables.*.save.parts", "schema.tables.*.database.table_ids", "schema.database.table_ids")
+GROWING = ("schema.tables.*.save.parts", "schema.tables.*.database.table_ids", "schema.database.table_ids",
+           "schema.named_records.*")
 # Objects that may gain keys, by path: new records, tables, types, sectioned parts, top-level and save keys, and the
 # save or database key of a table whose layout became known. Any other object (a record, a field, a section, a
 # sectioned part, the ratings) keeps its keys: a new key there would change how an old app reads what it knows.
 GROWING_OBJECTS = ("schema", "schema.records", "schema.tables", "schema.types", "schema.save",
-                   "schema.save.sectioned_parts")
+                   "schema.save.sectioned_parts", "schema.named_records")
 TABLE_KEYS = ("note", "database", "save")
 # Free text, which may change within a version: the keys "note", "about" and "*_note".
 
@@ -85,6 +89,54 @@ def contained(old, new, path, problems):
         problems.append(f"{path} changed: {json.dumps(old)[:120]} became {json.dumps(new)[:120]}")
 
 
+def named(schema):
+    """named_records (make_schema.c, slice G1): each named record is a record of the size of its record, its fields
+    cover it once in order, every field of the record whose name does not start with unknown_ is in it unchanged
+    (a note may be added), and every other field is a field of the record or lies inside an unknown_ field of it.
+    So an app that reads a table with the named record reads the same bytes, with more names."""
+    problems, records = [], schema.get("records", {})
+    nr = schema.get("named_records", {})
+    if not isinstance(nr, dict):
+        return ["named_records is not an object"]
+    for base, names in nr.items():
+        if base not in records:
+            problems.append(f"named_records names {base}, which is not a record")
+            continue
+        if not isinstance(names, list) or not names:
+            problems.append(f"named_records.{base} is not a list of records")
+            continue
+        r = records[base]
+        known = {f["name"]: f for f in r["fields"] if not f["name"].startswith("unknown_")}
+        unknown = [(f["offset"], f["offset"] + f["size"]) for f in r["fields"] if f["name"].startswith("unknown_")]
+        for name in names:
+            n = records.get(name)
+            if n is None:
+                problems.append(f"named_records.{base} lists {name}, which is not a record")
+                continue
+            if n.get("size") != r.get("size"):
+                problems.append(f"record {name} has size {n.get('size')}, its record {base} {r.get('size')}")
+            end, seen = 0, set()
+            for f in n.get("fields", []):
+                if f["offset"] != end:
+                    problems.append(f"record {name}: field {f['name']} at {f['offset']}, expected {end}")
+                    break
+                end += f["size"]
+                seen.add(f["name"])
+                if f["name"] in known:
+                    a = {k: v for k, v in known[f["name"]].items() if k != "note"}
+                    b = {k: v for k, v in f.items() if k != "note"}
+                    if a != b:
+                        problems.append(f"record {name}: field {f['name']} differs from the field of {base}")
+                elif not any(lo <= f["offset"] and f["offset"] + f["size"] <= hi for lo, hi in unknown):
+                    problems.append(f"record {name}: field {f['name']} is not inside an unknown field of {base}")
+            if end != n.get("size"):
+                problems.append(f"record {name}: the fields cover {end} of {n.get('size')} bytes")
+            for k in known:
+                if k not in seen:
+                    problems.append(f"record {name} lacks the field {k} of {base}")
+    return problems
+
+
 def consistent(schema):
     """Rules of any file: each save part belongs to one table or sectioned part, each table id to one table and one
     database entry."""
@@ -119,6 +171,7 @@ def consistent(schema):
         for k in set(d) - {"note", "sections"}:
             problems.append(f"sectioned part {part} has the key {k}, which no version knows")
         sections(d.get("sections", []), part)
+    problems += named(schema)
     ids = {}
     for name, t in schema.get("tables", {}).items():
         for tid in t.get("database", {}).get("table_ids", []):
@@ -140,9 +193,9 @@ def main(argv):
     path = argv[1] if len(argv) > 1 else os.path.join(REPO, "packaging", "schema.json")
     new = json.load(open(path))
     released = {}
-    for f in glob.glob(os.path.join(HERE, "released", "schema-v*.json")):
+    for f in sorted(glob.glob(os.path.join(HERE, "released", "schema-v*.json"))):
         old = json.load(open(f))
-        released[old["schema_version"]] = (f, old)
+        released.setdefault(old["schema_version"], []).append((f, old))
     if not released:
         print("FAIL  no released schema file in tests/schema/released")
         return 1
@@ -170,16 +223,17 @@ def main(argv):
     if version not in released:
         print(f"PASS  {path} is version {version}, which no release has shipped yet")
         return 0
-    f, old = released[version]
-    problems = []
-    contained(old, new, "schema", problems)
-    for p in problems[:20]:
-        print(f"FAIL  {p}")
-    if problems:
-        print(f"FAIL  {path} breaks version {version} ({os.path.basename(f)}): raise SCHEMA_VERSION in "
-              f"tools/schema/make_schema.c, or keep the released fields")
-        return 1
-    print(f"PASS  {path} keeps every promise of version {version} ({os.path.basename(f)})")
+    for f, old in released[version]:
+        problems = []
+        contained(old, new, "schema", problems)
+        for p in problems[:20]:
+            print(f"FAIL  {p}")
+        if problems:
+            print(f"FAIL  {path} breaks version {version} ({os.path.basename(f)}): raise SCHEMA_VERSION in "
+                  f"tools/schema/make_schema.c, or keep the released fields")
+            return 1
+    names = ", ".join(os.path.basename(f) for f, _ in released[version])
+    print(f"PASS  {path} keeps every promise of version {version} ({names})")
     return 0
 
 
