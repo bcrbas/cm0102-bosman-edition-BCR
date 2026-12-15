@@ -697,7 +697,7 @@ RT_WRAP(00828110, create_game)
     season_change_reset();
     caps_wide_reset();
     editor_parts_reset();                       /* a new game is not edited */
-    if (season_code_on()) season_formats_create(new_year);     /* Bosman Editor G3, before any rule is read */
+    if (season_code_on()) season_formats_create(new_year, rules_now);     /* Bosman Editor G3, before any rule is read */
     else season_formats_reset();
     season_dates_at_create();                   /* slice 11b: the dates of the loaded data fit this year */
     season_intl_at_create();                    /* slice 27: Australia in Asia from 2006/07 */

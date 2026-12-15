@@ -7,10 +7,11 @@
 #ifndef RECOMP_SEASON_FORMATS_H
 #define RECOMP_SEASON_FORMATS_H
 
-/* Before the data load of a new game: reads the file of dir ("" for the game's own Data) and applies it from year. */
-void season_formats_data_load(const char *dir, int year);
+/* Before the data load of a new game: reads the file of dir ("" for the game's own Data) and applies it from year. A
+ * game of 2001/02 with changing rules off reads no rule row, so the file does not count there. */
+void season_formats_data_load(const char *dir, int year, int changing_rules);
 /* At create_game: the file of the last data load, from the year of the new game. */
-void season_formats_create(int year);
+void season_formats_create(int year, int changing_rules);
 /* The end of a game, a failed create or load: the rules table alone. The file of the last data load stays for
  * create_game. */
 void season_formats_reset(void);

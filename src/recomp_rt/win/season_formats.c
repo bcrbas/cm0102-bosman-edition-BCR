@@ -9,6 +9,7 @@
  * The original never reads the part (season.c: it extracts only the parts whose name ends in .tmp). */
 #include "win.h"
 #include "season_formats.h"
+#include "season.h"
 #include "season_rules.h"
 #include "save_part.h"
 #include "../host.h"
@@ -51,11 +52,16 @@ void season_formats_forget(void)
     pending_path[0] = 0;
 }
 
-/* Applies text from year; on success it becomes the active text (a copy). 1 applied, 0 refused (logged). */
-static int apply(const char *text, size_t len, int year, const char *from)
+/* 1 for a game whose rules come from the rules table: a start year after 2001/02, or changing rules on. The base game
+ * (2001/02 with changing rules off) plays the original's formats and reads no row. */
+static int season_game(int year, int changing_rules) { return year != SEASON_FIRST_YEAR || changing_rules; }
+
+/* Applies text from year; on success it becomes the active text (a copy). 1 applied, 0 refused (logged). strict 0 for
+ * the text of a save (season_rules_formats_apply). */
+static int apply(const char *text, size_t len, int year, int strict, const char *from)
 {
     char why[256];
-    int n = season_rules_formats_apply(text, len, year, why, sizeof why);
+    int n = season_rules_formats_apply(text, len, year, strict, why, sizeof why);
     if (n < 0) {
         fprintf(stderr, "recomp: format file %s refused, %s. The game plays the rules table.\n", from, why);
         season_formats_reset();
@@ -76,7 +82,7 @@ static int apply(const char *text, size_t len, int year, const char *from)
     return 1;
 }
 
-void season_formats_data_load(const char *dir, int year)
+void season_formats_data_load(const char *dir, int year, int changing_rules)
 {
     season_formats_forget();
     season_formats_reset();
@@ -100,17 +106,23 @@ void season_formats_data_load(const char *dir, int year)
     }
     pending = buf;
     pending_len = got;
-    apply(pending, pending_len, year, pending_path);
+    if (season_game(year, changing_rules)) apply(pending, pending_len, year, 1, pending_path);
 }
 
-void season_formats_create(int year)
+void season_formats_create(int year, int changing_rules)
 {
     if (!pending) {
         season_formats_reset();
         return;
     }
+    if (!season_game(year, changing_rules)) {
+        season_formats_reset();
+        fprintf(stderr, "recomp: format file %s not used: a 2001/02 game with changing rules off plays the original's "
+                "formats.\n", pending_path);
+        return;
+    }
     if (active && season_rules_formats_year() == year) return;      /* applied at the data load */
-    apply(pending, pending_len, year, pending_path);
+    apply(pending, pending_len, year, 1, pending_path);
 }
 
 int season_formats_part_needed(void) { return active != NULL; }
@@ -140,8 +152,9 @@ int season_formats_read(const char *host)
     int got = save_part_read(host, PART_NAME, PART_HEAD, PART_HEAD + MAX_TEXT, &data, &size);
     if (got <= 0) return got;
     uint32_t version = get32(data), length = get32(data + 4), year = get32(data + 8), len = get32(data + 12);
-    int ok = version >= 1 && length == size && len <= size - PART_HEAD && (version > 1 || len == size - PART_HEAD);
-    ok = ok && apply((const char *)data + PART_HEAD, len, (int)year, "of the save");
+    /* A part of a later version is refused, as the other parts of a newer version are (season.c). */
+    int ok = version == 1 && length == size && len == size - PART_HEAD;
+    ok = ok && apply((const char *)data + PART_HEAD, len, (int)year, 0, "of the save");
     free(data);
     return ok ? 1 : -1;
 }

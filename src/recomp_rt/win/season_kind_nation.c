@@ -471,6 +471,11 @@ static int file_cached;
  * filler 0x579c50 sets the limit of 3 for all of them. */
 static const SeasonNation *file_nation(const char *file, int season, int *top)
 {
+    static int made_at = -1;                    /* the rows changed (a format file, Bosman Editor G3): start again */
+    if (made_at != season_rules_generation()) {
+        made_at = season_rules_generation();
+        file_cached = 0;
+    }
     for (int i = 0; i < file_cached; i++)
         if (file_cache[i].file == file && file_cache[i].season == season) {
             *top = file_cache[i].top;

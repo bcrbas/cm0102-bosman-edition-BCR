@@ -85,7 +85,7 @@ static void format_checks(const char *path, int n)
     body[0] = 0;
     put_row(body, sizeof body, eng03, ID, "f-1", CLUBS, "22", -1, NULL);
     format_text(text, sizeof text, columns, 1, body);
-    CHECK(season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why) == 1 && !why[0], "apply: %s", why);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, 1, why, sizeof why) == 1 && !why[0], "apply: %s", why);
     const SeasonRule *r = season_rules_find(2003, "eng_prm", 0);
     CHECK(r && !strcmp(r->id, "f-1") && r->clubs == 22 && r->season == 2003, "2003 eng_prm is %s", r ? r->id : "none");
     CHECK(!season_rules_find(2003, "eng_prm", 1) && !season_rules_find(2004, "eng_prm", 0), "no table row of eng_prm");
@@ -109,7 +109,7 @@ static void format_checks(const char *path, int n)
 
     /* A refused file keeps the file that counts. */
     format_text(text, sizeof text, columns, 2, body);
-    CHECK(season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why) == -1 && strstr(why, "fewer rows"),
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, 1, why, sizeof why) == -1 && strstr(why, "fewer rows"),
           "a wrong count: %s", why);
     r = season_rules_find(2003, "eng_prm", 0);
     CHECK(r && r->clubs == 22 && season_rules_count() == n - base_eng + 1, "the file still counts");
@@ -124,7 +124,7 @@ static void format_checks(const char *path, int n)
     put_row(body, sizeof body, eng03, ID, "f-a", SEASON, "2001", CLUBS, "18");
     put_row(body, sizeof body, eng03, ID, "f-b", SEASON, "2002", CLUBS, "22");
     format_text(text, sizeof text, columns, 2, body);
-    CHECK(season_rules_formats_apply(text, strlen(text), 2004, why, sizeof why) == 1, "two rows before: %s", why);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2004, 1, why, sizeof why) == 1, "two rows before: %s", why);
     r = season_rules_find(2004, "eng_prm", 0);
     CHECK(r && !strcmp(r->id, "f-b") && r->season == 2004, "2004 is %s", r ? r->id : "none");
     r = season_rules_find(2003, "eng_prm", 0);
@@ -135,7 +135,7 @@ static void format_checks(const char *path, int n)
     put_row(body, sizeof body, eng03, ID, "f-c", CLUBS, "22", -1, NULL);
     put_row(body, sizeof body, eng03, ID, "f-d", SEASON, "2006", CLUBS, "24");
     format_text(text, sizeof text, columns, 2, body);
-    CHECK(season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why) == 2, "two rows: %s", why);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, 1, why, sizeof why) == 2, "two rows: %s", why);
     CHECK(season_rules_row_of("eng_prm", 2005) && season_rules_row_of("eng_prm", 2005)->clubs == 22 &&
           season_rules_row_of("eng_prm", 2006)->clubs == 24 && season_rules_row_of("eng_prm", 2040)->clubs == 24,
           "22 to 2005, 24 from 2006");
@@ -151,7 +151,7 @@ static void format_checks(const char *path, int n)
         crlf[m++] = *p;
     }
     crlf[m] = 0;
-    CHECK(season_rules_formats_apply(crlf, m, 2005, why, sizeof why) == 1, "Windows line ends: %s", why);
+    CHECK(season_rules_formats_apply(crlf, m, 2005, 1, why, sizeof why) == 1, "Windows line ends: %s", why);
     r = season_rules_find(2005, "eng_prm", 0);
     CHECK(r && r->clubs == 18 && !strchr(r->sources, '\r'), "Windows line ends: the row");
 
@@ -161,11 +161,19 @@ static void format_checks(const char *path, int n)
     CHECK(nord != NULL, "a Copa do Nordeste row");
     if (nord) {
         body[0] = 0;
-        put_row(body, sizeof body, nord, ID, "f-n", BENCH, "9", -1, NULL);
+        put_row(body, sizeof body, nord, ID, "f-n", BENCH, "9", FILE_, "new");
         format_text(text, sizeof text, columns, 1, body);
-        CHECK(season_rules_formats_apply(text, strlen(text), 2012, why, sizeof why) == 1, "new cup: %s", why);
+        CHECK(season_rules_formats_apply(text, strlen(text), 2012, 1, why, sizeof why) == -1 && strstr(why, "by its key"),
+              "comp_file new: %s", why);
+        body[0] = 0;
+        put_row(body, sizeof body, nord, ID, "f-n", BENCH, "9", FILE_, "new_bra_nordeste");
+        format_text(text, sizeof text, columns, 1, body);
+        CHECK(season_rules_formats_apply(text, strlen(text), 2012, 1, why, sizeof why) == 1, "new cup: %s", why);
         r = season_rules_find(2015, "new_bra_nordeste", 0);
         CHECK(!r && season_rules_row_of("new_bra_nordeste", 2015)->bench == 9, "new cup from 2012");
+        r = season_rules_row_of("new_bra_nordeste", 2015);
+        CHECK(r && !strcmp(r->comp_file, "new") && !strcmp(r->nation, "Brazil") && !strcmp(r->comp, "Copa do Nordeste")
+              && season_rules_is_format_row(r), "the new cup row reads as a table row");
         r = season_rules_find(2015, "new_bra_verde", 0);
         CHECK(r != NULL, "the other new cups stay");
         free(nord);
@@ -186,7 +194,7 @@ static void format_checks(const char *path, int n)
         put_row(body, sizeof body, eng03, bad[i].col, bad[i].value, bad[i].col2, bad[i].value2, ID == bad[i].col ? -1 : ID, "f-x");
         if (bad[i].magic) snprintf(text, sizeof text, "%s\t1\t1\n%s%s", bad[i].magic, columns, body);
         else format_text(text, sizeof text, columns, bad[i].rows, body);
-        int got = season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why);
+        int got = season_rules_formats_apply(text, strlen(text), 2003, 1, why, sizeof why);
         CHECK(got == -1 && strstr(why, bad[i].want) && !season_rules_formats_on() && season_rules_count() == n,
               "%s: %d, %s", bad[i].what, got, why);
     }
@@ -194,10 +202,10 @@ static void format_checks(const char *path, int n)
     put_row(body, sizeof body, eng03, ID, "f-x", -1, NULL, -1, NULL);
     put_row(body, sizeof body, eng05, ID, "f-x", -1, NULL, -1, NULL);
     format_text(text, sizeof text, columns, 2, body);
-    CHECK(season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why) == -1 && strstr(why, "line 4") &&
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, 1, why, sizeof why) == -1 && strstr(why, "line 4") &&
           strstr(why, "two rows"), "an id twice: %s", why);
-    CHECK(season_rules_formats_apply("#bosman-formats\t1\t0\nid\n", 23, 2003, why, sizeof why) == -1, "bad columns");
-    CHECK(season_rules_formats_apply("x\0y", 3, 2003, why, sizeof why) == -1 && strstr(why, "NUL"), "a NUL byte");
+    CHECK(season_rules_formats_apply("#bosman-formats\t1\t0\nid\n", 23, 2003, 1, why, sizeof why) == -1, "bad columns");
+    CHECK(season_rules_formats_apply("x\0y", 3, 2003, 1, why, sizeof why) == -1 && strstr(why, "NUL"), "a NUL byte");
     /* Both files of the two-file row. */
     r = season_rules_find(2003, "wc_europe_league", 0);
     for (int k = 0; r && !strchr(r->comp_file, ';'); k++) r = season_rules_find(2003, "wc_europe_league", k + 1);
@@ -207,12 +215,47 @@ static void format_checks(const char *path, int n)
         body[0] = 0;
         put_row(body, sizeof body, two, ID, "f-w", -1, NULL, -1, NULL);
         format_text(text, sizeof text, columns, 1, body);
-        CHECK(season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why) == 1, "two-file row: %s", why);
+        CHECK(season_rules_formats_apply(text, strlen(text), 2003, 1, why, sizeof why) == 1, "two-file row: %s", why);
         free(two);
     }
+    /* The structure season: a league of the file keeps the build-time structure of its row at the start year. */
+    body[0] = 0;
+    put_row(body, sizeof body, eng03, ID, "f-s", CLUBS, "22", -1, NULL);
+    format_text(text, sizeof text, columns, 1, body);
+    int gen = season_rules_generation();
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, 1, why, sizeof why) == 1, "structure: %s", why);
+    CHECK(season_rules_generation() != gen, "the generation changes at an apply");
+    CHECK(season_rules_structure_season("eng_prm", 2010) == 2003 && season_rules_structure_season("eng_prm", 2003) == 2003
+          && season_rules_structure_season("eng_prm", 2002) == 2002 && season_rules_structure_season("sco_prm", 2010) == 2010,
+          "structure seasons");
+    gen = season_rules_generation();
+    season_rules_formats_clear();
+    CHECK(season_rules_generation() != gen && season_rules_structure_season("eng_prm", 2010) == 2010, "clear");
+    /* A save's file (strict 0): a row of a competition that the table lacks is left out, and a table row of two files
+     * does not refuse it. */
+    body[0] = 0;
+    put_row(body, sizeof body, eng03, ID, "f-k", CLUBS, "22", -1, NULL);
+    put_row(body, sizeof body, eng03, ID, "f-u", FILE_, "xyz_prm", -1, NULL);
+    put_row(body, sizeof body, eng03, ID, "f-o", FILE_, "wc_oceania_league", NATION, "Oceania");
+    format_text(text, sizeof text, columns, 3, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, 1, why, sizeof why) == -1, "strict refuses it");
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, 0, why, sizeof why) == 2 &&
+          season_rules_row_of("eng_prm", 2005)->clubs == 22, "a save's file: %s", why);
+    season_rules_formats_clear();
+    /* Line 1 exactly. */
+    static const char *const heads[] = {"#bosman-formats\t1\t1 x\n", "#bosman-formats\t1\t1\t\n", "#bosman-formats 1\t1\n",
+                                        "#bosman-formats\t1\t+1\n", "\xef\xbb\xbf#bosman-formats\t1\t1\n"};
+    for (size_t i = 0; i < sizeof heads / sizeof heads[0]; i++) {
+        body[0] = 0;
+        put_row(body, sizeof body, eng03, ID, "f-h", -1, NULL, -1, NULL);
+        snprintf(text, sizeof text, "%s%s%s", heads[i], columns, body);
+        CHECK(season_rules_formats_apply(text, strlen(text), 2003, 1, why, sizeof why) == -1 && strstr(why, "line 1"),
+              "header %zu: %s", i, why);
+    }
+
     /* A file of no rows changes nothing. */
     format_text(text, sizeof text, columns, 0, "");
-    CHECK(season_rules_formats_apply(text, strlen(text), 2003, why, sizeof why) == 0 && season_rules_count() == n,
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, 1, why, sizeof why) == 0 && season_rules_count() == n,
           "no rows: %s", why);
     for (int i = 0; i < n && i < 50; i++) CHECK(season_rules_row(i) && season_rules_row(i)->id, "row %d", i);
     season_rules_formats_clear();

@@ -78,6 +78,11 @@ static int cached;
 
 static int lookup(const char *file, int season, int *used, int *bench)
 {
+    static int made_at = -1;                    /* the rows changed (a format file, Bosman Editor G3): start again */
+    if (made_at != season_rules_generation()) {
+        made_at = season_rules_generation();
+        cached = 0;
+    }
     for (int i = 0; i < cached; i++)
         if (cache[i].file == file && cache[i].season == season) {
             *used = cache[i].used;

@@ -34,6 +34,11 @@ static int nfrows, fyear;
 static SeasonRule **view;
 static int nrows;
 static int last_row_season;        /* the latest season of a row, 0 until season_rules_last_season reads it */
+static int generation;             /* counts every change of the view (season_rules_generation) */
+/* The competition files of the format file, sorted, each with the season of the table's row in force at the start year
+ * (0 when none): the build-time structure of a league follows that row (season_rules_structure_season). */
+static char **fkey;
+static int *fkey_season, nfkeys;
 
 #define ROW(i) (*view[i])
 
@@ -41,6 +46,12 @@ static void drop_index(void);
 
 static void drop_formats(void)
 {
+    for (int i = 0; i < nfkeys; i++) free(fkey[i]);
+    free(fkey);
+    free(fkey_season);
+    fkey = NULL;
+    fkey_season = NULL;
+    nfkeys = 0;
     free(ftext);
     free(frows);
     ftext = NULL;
@@ -53,6 +64,7 @@ static void drop_formats(void)
 static int view_base(void)
 {
     drop_index();
+    generation++;
     last_row_season = 0;
     free(view);
     view = NULL;
@@ -76,6 +88,7 @@ static void drop(void)
     base = NULL;
     nrows = nbase = 0;
     last_row_season = 0;
+    generation++;
 }
 
 /* A count of the file: digits, or a code. -100 when the field fits neither. */
@@ -152,6 +165,12 @@ static SeasonRule *parse(char *buf, const char *magic, int *n, int *lineno, cons
     if (strncmp(line, magic, ml) || line[ml] != '\t' || sscanf(line + ml + 1, "%d\t%d", &version, &want) != 2
         || version != FORMAT || want < 0 || want > MAX_ROWS)
         return NULL;
+    if (!strcmp(magic, SEASON_FORMATS_MAGIC)) {        /* the format file: exactly "<magic>\t1\t<digits>" */
+        const char *p = line + ml;
+        if (strncmp(p, "\t1\t", 3) || !p[3]) return NULL;
+        for (p += 3; *p; p++)
+            if (*p < '0' || *p > '9') return NULL;
+    }
     line = next + 1;
     *lineno = 2;
     *why = "no column line";
@@ -607,13 +626,25 @@ static int comp_keys(const SeasonRule *r, KeyList *l)
     return 1;
 }
 
-/* The competition of a row for the season rule of the format file: its comp_file, and for a new competition also
- * its nation and comp. */
-static int same_comp(const SeasonRule *a, const SeasonRule *b)
+/* The competition of a row of the format file for the season rule: its files, sorted, joined by ';'. NULL for no
+ * memory. */
+static char *comp_id(const SeasonRule *r)
 {
-    if (strcmp(a->comp_file, b->comp_file)) return 0;
-    if (strcmp(a->comp_file, "new")) return 1;
-    return !strcmp(a->nation, b->nation) && !strcmp(a->comp, b->comp);
+    KeyList l = {0};
+    if (!comp_keys(r, &l)) { keys_free(&l); return NULL; }
+    keys_sort(&l);
+    size_t len = 1;
+    for (int i = 0; i < l.n; i++) len += strlen(l.k[i]) + 1;
+    char *id = malloc(len);
+    if (id) {
+        id[0] = 0;
+        for (int i = 0; i < l.n; i++) {
+            if (i) strcat(id, ";");
+            strcat(id, l.k[i]);
+        }
+    }
+    keys_free(&l);
+    return id;
 }
 
 static const SeasonRule *id_rows;
@@ -622,15 +653,15 @@ static int cmp_id(const void *a, const void *b)
     return strcmp(id_rows[*(const int *)a].id, id_rows[*(const int *)b].id);
 }
 
-int season_rules_formats_apply(const char *data, size_t len, int year, char *why, size_t room)
+int season_rules_formats_apply(const char *data, size_t len, int year, int strict, char *why, size_t room)
 {
     char line_why[200];
     const char *what = NULL;
-    int lineno = 0, nf = 0, kept = 0;
-    char *buf = NULL;
+    int lineno = 0, nf = 0, kept = 0, nn = 0;
+    char *buf = NULL, *keep = NULL, **cid = NULL;
     SeasonRule *fr = NULL;
     SeasonRule **nv = NULL;
-    int *order = NULL;
+    int *order = NULL, *fseason = NULL;
     KeyList fkeys = {0}, bkeys = {0}, one = {0};
 #define REFUSE(line, ...) do { lineno = (line); snprintf(line_why, sizeof line_why, __VA_ARGS__); \
         what = line_why; goto out; } while (0)
@@ -655,27 +686,57 @@ int season_rules_formats_apply(const char *data, size_t len, int year, char *why
             if (!strcmp(fr[order[i]].id, fr[order[i - 1]].id))
                 REFUSE(3 + (order[i] > order[i - 1] ? order[i] : order[i - 1]), "the id %s is in two rows",
                        fr[order[i]].id);
-        free(order);
-        order = NULL;
     }
-    /* The keys of the table, then each row's competition: it has a key, and each key is one of the table. */
+    /* The keys of the table, then each row's competition: a key of the table. A new competition is named by its key
+     * (new_tur_super) and takes the nation and comp of the table's rows, so every reader finds it as a table row. */
     for (int i = 0; i < nbase; i++)
         if (!comp_keys(&base[i], &bkeys)) REFUSE(0, "no memory");
     keys_sort(&bkeys);
+    if (!(keep = calloc((size_t)nf + 1, 1)) || !(cid = calloc((size_t)nf + 1, sizeof *cid))) REFUSE(0, "no memory");
     for (int i = 0; i < nf; i++) {
-        if (!strcmp(fr[i].comp_file, "na")) REFUSE(3 + i, "comp_file na (the rules of a nation) cannot be in a format file");
+        SeasonRule *r = &fr[i];
+        keep[i] = 1;
+        if (!strcmp(r->comp_file, "na")) REFUSE(3 + i, "comp_file na (the rules of a nation) cannot be in a format file");
+        if (!strcmp(r->comp_file, "new"))
+            REFUSE(3 + i, "comp_file new: name a new competition by its key, such as new_conference_league");
         keys_free(&one);
-        if (!comp_keys(&fr[i], &one)) REFUSE(0, "no memory");
+        if (!comp_keys(r, &one)) REFUSE(0, "no memory");
         if (!one.n) REFUSE(3 + i, "the row names no competition");
+        int unknown = -1, news = 0;
         for (int k = 0; k < one.n; k++) {
-            if (!keys_has(&bkeys, one.k[k])) REFUSE(3 + i, "the rules table has no competition %s", one.k[k]);
-            if (!keys_push(&fkeys, one.k[k], strlen(one.k[k]))) REFUSE(0, "no memory");
+            if (!keys_has(&bkeys, one.k[k])) unknown = k;
+            news += !strncmp(one.k[k], "new_", 4);
         }
+        if (unknown >= 0) {
+            if (strict) REFUSE(3 + i, "the rules table has no competition %s", one.k[unknown]);
+            keep[i] = 0;           /* a save: the row of a competition that this table lacks is left out */
+            continue;
+        }
+        if (news && one.n > 1) REFUSE(3 + i, "a new competition must be the only file of its row");
+        if (news) {
+            const SeasonRule *b = NULL;
+            KeyList bk = {0};
+            for (int j = 0; j < nbase && !b; j++) {
+                if (strcmp(base[j].comp_file, "new")) continue;
+                keys_free(&bk);
+                if (!comp_keys(&base[j], &bk)) REFUSE(0, "no memory");
+                if (bk.n == 1 && !strcmp(bk.k[0], one.k[0])) b = &base[j];
+            }
+            keys_free(&bk);
+            if (!b) REFUSE(3 + i, "the rules table has no competition %s", one.k[0]);
+            r->comp_file = "new";
+            r->nation = b->nation;
+            r->comp = b->comp;
+        }
+        for (int k = 0; k < one.n; k++)
+            if (!keys_push(&fkeys, one.k[k], strlen(one.k[k]))) REFUSE(0, "no memory");
+        if (!(cid[i] = comp_id(r))) REFUSE(0, "no memory");
     }
     keys_sort(&fkeys);
     /* A row of the table from the year on that the file replaces holds only competitions of the file: else a
-     * competition that the file does not name would lose its row. */
-    for (int i = 0; i < nbase; i++) {
+     * competition that the file does not name would lose its row. A save's file is not checked so (a later table may
+     * join two files in one row); the other file then plays its last row before the year. */
+    for (int i = 0; strict && i < nbase; i++) {
         if (base[i].season < year) continue;
         keys_free(&one);
         if (!comp_keys(&base[i], &one)) REFUSE(0, "no memory");
@@ -689,22 +750,30 @@ int season_rules_formats_apply(const char *data, size_t len, int year, char *why
     }
     /* The seasons: a row before the year counts from the year when it is the latest of its competition at or
      * before the year; an earlier one is left out. */
-    char *keep = calloc((size_t)nf + 1, 1);
-    if (!keep) REFUSE(0, "no memory");
     for (int i = 0; i < nf; i++) {
-        keep[i] = 1;
-        if (fr[i].season >= year) continue;
+        if (!keep[i] || fr[i].season >= year) continue;
         for (int j = 0; j < nf && keep[i]; j++)
-            if (j != i && same_comp(&fr[i], &fr[j]) && fr[j].season > fr[i].season && fr[j].season <= year) keep[i] = 0;
+            if (j != i && cid[j] && !strcmp(cid[i], cid[j]) && fr[j].season > fr[i].season && fr[j].season <= year)
+                keep[i] = 0;
+    }
+    /* The season of the table's row in force at the year for each file: the build-time structure follows it. */
+    if (fkeys.n && !(fseason = calloc((size_t)fkeys.n, sizeof *fseason))) REFUSE(0, "no memory");
+    for (int i = 0; i < nbase; i++) {
+        if (base[i].season > year) continue;
+        keys_free(&one);
+        if (!comp_keys(&base[i], &one)) REFUSE(0, "no memory");
+        for (int k = 0; k < one.n; k++) {
+            char **hit = fkeys.n ? bsearch(&one.k[k], fkeys.k, (size_t)fkeys.n, sizeof *fkeys.k, cmp_str) : NULL;
+            if (hit && base[i].season > fseason[hit - fkeys.k]) fseason[hit - fkeys.k] = base[i].season;
+        }
     }
     for (int i = 0; i < nf; i++) kept += keep[i];
-    if (!(nv = malloc(((size_t)nbase + (size_t)nf + 1) * sizeof *nv))) { free(keep); REFUSE(0, "no memory"); }
-    int nn = 0;
+    if (!(nv = malloc(((size_t)nbase + (size_t)nf + 1) * sizeof *nv))) REFUSE(0, "no memory");
     for (int i = 0; i < nbase; i++) {
         int replaced = 0;
         if (base[i].season >= year) {
             keys_free(&one);
-            if (!comp_keys(&base[i], &one)) { free(keep); REFUSE(0, "no memory"); }
+            if (!comp_keys(&base[i], &one)) REFUSE(0, "no memory");
             for (int k = 0; k < one.n && !replaced; k++) replaced = keys_has(&fkeys, one.k[k]);
         }
         if (!replaced) nv[nn++] = &base[i];
@@ -714,7 +783,6 @@ int season_rules_formats_apply(const char *data, size_t len, int year, char *why
         if (fr[i].season < year) fr[i].season = year;
         nv[nn++] = &fr[i];
     }
-    free(keep);
     /* The new view. */
     drop_index();
     drop_formats();
@@ -728,9 +796,21 @@ int season_rules_formats_apply(const char *data, size_t len, int year, char *why
     fr = NULL;
     nfrows = nf;
     fyear = year;
+    fkey = fkeys.k;
+    nfkeys = fkeys.n;
+    fkey_season = fseason;
+    fkeys.k = NULL;
+    fkeys.n = fkeys.room = 0;
+    fseason = NULL;
     last_row_season = 0;
+    generation++;
 out:
 #undef REFUSE
+    if (cid)
+        for (int i = 0; i < nf; i++) free(cid[i]);
+    free(cid);
+    free(keep);
+    free(fseason);
     keys_free(&fkeys);
     keys_free(&bkeys);
     keys_free(&one);
@@ -753,8 +833,18 @@ void season_rules_formats_clear(void)
 {
     if (!ftext) return;
     drop_formats();
-    view_base();
+    if (!view_base()) fprintf(stderr, "recomp: rules table: no memory, the game plays without the table.\n");
 }
 
 int season_rules_formats_on(void) { return ftext != NULL; }
 int season_rules_formats_year(void) { return fyear; }
+int season_rules_generation(void) { return generation; }
+
+int season_rules_is_format_row(const SeasonRule *r) { return r && frows && r >= frows && r < frows + nfrows; }
+
+int season_rules_structure_season(const char *file, int season)
+{
+    if (!nfkeys || !file || season < fyear) return season;
+    char **hit = bsearch(&file, fkey, (size_t)nfkeys, sizeof *fkey, cmp_str);
+    return hit && fkey_season[hit - fkey] ? fkey_season[hit - fkey] : season;
+}

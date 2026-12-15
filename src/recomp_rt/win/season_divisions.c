@@ -777,12 +777,12 @@ static uint32_t series_list[128];
 
 /* The sizes that series_table gave the season it built last: the row's, or fewer where the database lacks real clubs
  * (L28, at a new game) or the whole pool is too small. */
-static int built_season = -1, built_n, built[SERIES_MAX];
+static int built_season = -1, built_n, built[SERIES_MAX], built_rows = -1;   /* built_rows: season_rules_generation */
 
 int season_divisions_por_built(uint32_t obj, int *sizes)
 {
     int n = group_tier(obj) == &PORTUGAL ? series_of(season_of(obj), sizes) : 0;
-    if (!n || built_season != season_of(obj) || !built_n) return n;
+    if (!n || built_season != season_of(obj) || !built_n || built_rows != season_rules_generation()) return n;
     memcpy(sizes, built, sizeof built);
     return built_n;
 }
@@ -872,7 +872,7 @@ static void series_order(uint32_t list, int have, int n, const int *sizes, const
         if (s == n) break;
         of[i] = s, left[s]--, dealt++;
     }
-    built_season = season, built_n = n = season_por_third_few(n, of, have);
+    built_season = season, built_rows = season_rules_generation(), built_n = n = season_por_third_few(n, of, have);
     for (int i = 0; i < have; i++)
         if (of[i] >= 0) built[of[i]]++;
     for (int s = 0; s < n; s++) at[s] = from, from += built[s];
