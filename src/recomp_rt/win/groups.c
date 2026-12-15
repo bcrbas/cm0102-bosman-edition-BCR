@@ -48,6 +48,7 @@ extern const uint32_t rt_site_profile_value;
 #define MASKED 0xf9u          /* the value of an attribute that the viewer does not know (0x5434c6) */
 #define YELLOW 0xaebdecu         /* the colour global of the values and the "Born" line */
 #define BUTTON_MARK 2            /* second byte of the name of a button cell */
+#define NO_LABEL_MARK 3          /* second byte of the name of a cell that gets no labels */
 #define SCREENS 0xb74450u        /* thiscall on it: the cell creates */
 #define CELL_BUTTON 0x8040a0u    /* (area, column, row, style, colour, flags, font, text colour, text, id, data) */
 #define BUTTON_COLOUR 0xaebe04u  /* u16 colours of the page buttons of the profile (0x87bea5, 0x87be92) */
@@ -72,6 +73,7 @@ static struct {
     uint32_t first;              /* the value byte of the first cell of the table in use */
     uint32_t count;              /* the cells in use */
     int blank_value;             /* the next value label of the profile gets an empty text */
+    int no_value;                /* the next value label of the profile is not made */
     int columns;                 /* the columns of the last profile build: 3, or 4 for hidden_attributes = column */
     uint32_t weights;            /* the area's weights for four columns (guest memory) */
 } groups = {0, {0}, 0, TABLE + VALUE, CELLS, 0, GROUP_COLUMNS, 0};
@@ -129,7 +131,7 @@ static void hidden_cell(uint32_t to, int k, uint32_t viewer, uint32_t staff)
     int where = 0, offset = 0;
     groups_hidden_source(k, &where, &offset);
     memset(g_mem + to, 0, CELL);
-    win_put_str(to, groups.columns > GROUP_COLUMNS ? groups_column_name(k) : groups_hidden_name(k), VALUE - 1);
+    win_put_str(to, groups_hidden_name(k), VALUE - 1);
     uint32_t known[3] = {viewer, staff, k == CELL_ONE_ON_ONES ? 32u : 33u};
     uint8_t value;
     if (!data) value = 0;
@@ -156,6 +158,7 @@ uint32_t rt_groups_cells(uint32_t esp)
     groups.first = TABLE + VALUE;
     groups.count = CELLS;
     groups.blank_value = 0;
+    groups.no_value = 0;
     if (!own_table() || !groups.widened) return groups.count;
     groups.widened = 0;
     if (!groups.table) groups.table = win_static_alloc(GROUP_COLUMNS_MAX * GROUP_ROWS * CELL);
@@ -169,14 +172,17 @@ uint32_t rt_groups_cells(uint32_t esp)
     /* Issue 227: with attribute_groups off the hidden attributes keep the original's layout on their first page. */
     int grouped = options_bool(OPT_ATTRIBUTE_GROUPS);
     if (groups.columns > GROUP_COLUMNS) {
-        groups_layout_column(keeper, grouped, &l);
+        groups_layout_column(keeper, *page_of_slot(), grouped, &l);
         wr8(g_mem, esp + 0x1f, 0);                       /* the fourth column's count (see the head) */
     } else if (options_enum(OPT_HIDDEN_ATTRIBUTES) == HIDDEN_PAGE && staff && rd32(g_mem, staff + 0x61))
         groups_layout_hidden(keeper, *page_of_slot(), grouped, &l);
-    else if (grouped) groups_layout(keeper, &l);
+    else if (grouped) groups_layout(keeper, options_enum(OPT_HIDDEN_ATTRIBUTES) != HIDDEN_OFF, &l);
     else groups_layout_original(&l);
     uint32_t to = groups.table;
     int columns = GROUP_COLUMNS + l.fourth;
+    /* On Loan, the last cell of the third column in use, draws its text over the fourth column. The blank cell of the
+     * fourth column in that row gets no labels, which would shade the text (issue 301). */
+    int loan_row = grouped ? GROUP_ROWS - 1 : GROUP_TABLE_ROWS - 1;
     for (int c = 0; c < columns; c++)
         for (int r = 0; r < GROUP_ROWS; r++, to += CELL) {
             int k = l.cell[c][r];
@@ -195,6 +201,7 @@ uint32_t rt_groups_cells(uint32_t esp)
             memset(g_mem + to, 0, CELL);
             wr8(g_mem, to, MARK);
             if (b) wr8(g_mem, to + 1, BUTTON_MARK);
+            else if (c == GROUP_COLUMNS && r == loan_row) wr8(g_mem, to + 1, NO_LABEL_MARK);
             if (h || b) win_put_str(to + (b ? 2 : 1), b ? b : h, VALUE - 3);
         }
     cpu.esp = keep_esp;
@@ -221,7 +228,7 @@ void groups_area_before(void)
     groups.widened = own_table();
     if (groups.widened && (int)(rt_arg(6) & 0xff) < GROUP_ROWS) wr32(g_mem, cpu.esp + 4 + 4 * 6, (uint32_t)GROUP_ROWS);
     /* hidden_attributes = column: 8 columns, names five parts wide and values two (the original: 3 and 2), so the
-     * longest names (Important Matches, Injury Proneness) fit. */
+     * longest names (Injury Proneness, Professionalism) fit. */
     groups.columns = groups.widened && options_enum(OPT_HIDDEN_ATTRIBUTES) == HIDDEN_COLUMN ? GROUP_COLUMNS_MAX : GROUP_COLUMNS;
     if (groups.columns > GROUP_COLUMNS) {
         static const uint8_t weights[2 * GROUP_COLUMNS_MAX] = {5, 2, 5, 2, 5, 2, 5, 2};
@@ -257,6 +264,11 @@ int groups_label_before(void)
         while (m && rd8(g_mem, m) == ' ') m++;
         groups.blank_value = m && rd8(g_mem, m) == MARK;
         if (groups.blank_value) {
+            if (rd8(g_mem, m + 1) == NO_LABEL_MARK) {
+                groups.no_value = 1;
+                rt_ret_stdcall(0, 9);
+                return 1;
+            }
             int button = rd8(g_mem, m + 1) == BUTTON_MARK;
             memmove(g_mem + m, g_mem + m + 1 + button, strlen(win_str(m + 1 + button)) + 1);
             if (button) {
@@ -265,6 +277,11 @@ int groups_label_before(void)
             }
             if (rd8(g_mem, m)) wr32(g_mem, cpu.esp + 4 + 4 * 7, rd16(g_mem, YELLOW));
         }
+    } else if (ret == rt_site_profile_value && groups.no_value) {
+        groups.no_value = 0;
+        groups.blank_value = 0;
+        rt_ret_stdcall(0, 9);
+        return 1;
     } else if (ret == rt_site_profile_value && groups.blank_value) {
         if (text) wr8(g_mem, text, 0);
         groups.blank_value = 0;
@@ -279,7 +296,7 @@ void o_0088b2f0(void);
 RT_WRAP(0088b2f0, profile_tab_input)
 {
     int16_t w = (int16_t)rt_arg(0);
-    if (w >= 0 && options_enum(OPT_HIDDEN_ATTRIBUTES) == HIDDEN_PAGE) {
+    if (w >= 0 && options_enum(OPT_HIDDEN_ATTRIBUTES) != HIDDEN_OFF) {
         uint32_t display = rd32(g_mem, DISPLAYS + (uint32_t)(int32_t)(int16_t)rd16(g_mem, PLAYER_SLOT) * 0x300u);
         if (rd16(g_mem, display + WIDGET_ID + (uint32_t)w * 0x18cu) == PAGE_ID) {
             int *page = page_of_slot();

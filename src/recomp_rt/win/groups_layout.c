@@ -18,10 +18,17 @@ static const int outfield[GROUP_COLUMNS][GROUP_ROWS + 1] = {
 
 /* A goalkeeper: one Goalkeeping group that also holds Set Pieces and Technique (Max, 2026-10-21: no
  * Technical group). Crossing, Dribbling, Finishing, Heading, Long Shots, Marking and Tackling are not shown
- * (Q129). One On Ones and Consistency come from the player data, which the original does not show (Max,
- * 2026-10-21). */
+ * (Q129). One On Ones and Consistency are hidden attributes of the player data, so the group holds them only
+ * when the option hidden_attributes is on (issue 301). */
 static const int keeper_first[GROUP_ROWS + 1] = {CELL_HEAD_GOALKEEPING, ATTR_HANDLING, ATTR_REFLEXES,
     CELL_ONE_ON_ONES, CELL_CONSISTENCY, ATTR_PASSING, ATTR_SET_PIECES, ATTR_TECHNIQUE, -1};
+
+/* The one list of hidden attributes (issue 301), in the two parts that every view uses: the player data and the
+ * personality of the staff record, each in alphabetical order of their names. */
+static const int hidden_part[] = {CELL_IMPORTANT_MATCHES, CELL_CONSISTENCY, CELL_CORNERS, CELL_DIRTINESS,
+    CELL_INJURY_PRONENESS, CELL_NATURAL_FITNESS, CELL_ONE_ON_ONES, CELL_PENALTIES, CELL_VERSATILITY, -1};
+static const int personality_part[] = {CELL_ADAPTABILITY, CELL_AMBITION, CELL_LOYALTY, CELL_PRESSURE,
+    CELL_PROFESSIONALISM, CELL_SPORTSMANSHIP, CELL_TEMPERAMENT, -1};
 
 const char *groups_heading(int cell)
 {
@@ -45,7 +52,7 @@ const char *groups_hidden_name(int cell)
     case CELL_ADAPTABILITY: return "Adaptability";
     case CELL_AMBITION: return "Ambition";
     case CELL_LOYALTY: return "Loyalty";
-    case CELL_IMPORTANT_MATCHES: return "Important Matches";
+    case CELL_IMPORTANT_MATCHES: return "Big Matches";
     case CELL_NATURAL_FITNESS: return "Natural Fitness";
     case CELL_PROFESSIONALISM: return "Professionalism";
     case CELL_PRESSURE: return "Pressure";
@@ -99,12 +106,16 @@ int groups_is_keeper(const signed char ratings[GROUP_RATINGS])
     return 1;
 }
 
-void groups_layout(int keeper, GroupLayout *out)
+void groups_layout(int keeper, int hidden, GroupLayout *out)
 {
     memset(out, 0, sizeof *out);
     for (int c = 0; c < GROUP_COLUMNS; c++) {
         const int *src = keeper && c == 0 ? keeper_first : outfield[c];
-        for (int r = 0; src[r] >= 0; r++) out->cell[c][r] = src[r];
+        int to = 0;
+        for (int r = 0; src[r] >= 0; r++) {
+            if (!hidden && (src[r] == CELL_ONE_ON_ONES || src[r] == CELL_CONSISTENCY)) continue;
+            out->cell[c][to++] = src[r];
+        }
     }
 }
 
@@ -115,45 +126,43 @@ void groups_layout_original(GroupLayout *out)
         for (int r = 0; r < GROUP_TABLE_ROWS; r++) out->cell[c][r] = CELL_TABLE + c * GROUP_TABLE_ROWS + r;
 }
 
+/* A part of the hidden list into column c from row r, after its heading when heading is not 0. A goalkeeper's
+ * grouped profile leaves out what his Goalkeeping group shows. */
+static void put_part(GroupLayout *out, int c, int heading, const int *part, int skip_keeper)
+{
+    int r = 0;
+    if (heading) out->cell[c][r++] = heading;
+    for (int i = 0; part[i] >= 0; i++) {
+        if (skip_keeper && (part[i] == CELL_ONE_ON_ONES || part[i] == CELL_CONSISTENCY)) continue;
+        out->cell[c][r++] = part[i];
+    }
+}
+
 void groups_layout_hidden(int keeper, int page, int grouped, GroupLayout *out)
 {
-    static const int hidden[] = {CELL_HEAD_HIDDEN, CELL_CONSISTENCY, CELL_DIRTINESS, CELL_IMPORTANT_MATCHES,
-        CELL_INJURY_PRONENESS, CELL_NATURAL_FITNESS, CELL_ONE_ON_ONES, CELL_VERSATILITY, -1};
-    static const int personality[] = {CELL_HEAD_PERSONALITY, CELL_ADAPTABILITY, CELL_AMBITION, CELL_LOYALTY,
-        CELL_PRESSURE, CELL_PROFESSIONALISM, CELL_SPORTSMANSHIP, CELL_TEMPERAMENT, -1};
-    if (grouped) groups_layout(keeper, out);
+    if (grouped) groups_layout(keeper, 1, out);
     else groups_layout_original(out);
     if (page) {
         memset(out->cell[0], 0, sizeof out->cell[0]);
         memset(out->cell[1], 0, sizeof out->cell[1]);
-        for (int r = 0; hidden[r] >= 0; r++) out->cell[0][r] = hidden[r];
-        for (int r = 0; personality[r] >= 0; r++) out->cell[1][r] = personality[r];
+        put_part(out, 0, CELL_HEAD_HIDDEN, hidden_part, 0);
+        put_part(out, 1, CELL_HEAD_PERSONALITY, personality_part, 0);
     }
     out->cell[0][GROUP_ROWS - 1] = page ? CELL_BUTTON_ATTRIBUTES : CELL_BUTTON_HIDDEN;
 }
 
-void groups_layout_column(int keeper, int grouped, GroupLayout *out)
+void groups_layout_column(int keeper, int page, int grouped, GroupLayout *out)
 {
-    static const int column[] = {CELL_ADAPTABILITY, CELL_IMPORTANT_MATCHES, CELL_CONSISTENCY, CELL_CORNERS,
-        CELL_DIRTINESS, CELL_INJURY_PRONENESS, CELL_LOYALTY, CELL_NATURAL_FITNESS, CELL_ONE_ON_ONES,
-        CELL_PENALTIES, CELL_VERSATILITY, -1};
-    if (grouped) groups_layout(keeper, out);
+    if (grouped) groups_layout(keeper, 1, out);
     else groups_layout_original(out);
     out->fourth = 1;
-    int r = 0;
-    if (grouped) out->cell[3][r++] = CELL_HEAD_HIDDEN;
-    for (int i = 0; column[i] >= 0; i++) {
-        if (grouped && keeper && (column[i] == CELL_ONE_ON_ONES || column[i] == CELL_CONSISTENCY)) continue;
-        out->cell[3][r++] = column[i];
-    }
-}
-
-const char *groups_column_name(int cell)
-{
-    return cell == CELL_IMPORTANT_MATCHES ? "Big Matches" : groups_hidden_name(cell);
+    if (page) put_part(out, 3, grouped ? CELL_HEAD_PERSONALITY : 0, personality_part, 0);
+    else put_part(out, 3, grouped ? CELL_HEAD_HIDDEN : 0, hidden_part, grouped && keeper);
+    out->cell[3][GROUP_ROWS - 3] = page ? CELL_BUTTON_COLUMN_HIDDEN : CELL_BUTTON_PERSONALITY;
 }
 
 const char *groups_button(int cell)
 {
-    return cell == CELL_BUTTON_HIDDEN ? "Hidden attributes" : cell == CELL_BUTTON_ATTRIBUTES ? "All attributes" : NULL;
+    return cell == CELL_BUTTON_HIDDEN ? "Hidden attributes" : cell == CELL_BUTTON_ATTRIBUTES ? "All attributes"
+        : cell == CELL_BUTTON_PERSONALITY ? "Personality" : cell == CELL_BUTTON_COLUMN_HIDDEN ? "Hidden" : NULL;
 }
