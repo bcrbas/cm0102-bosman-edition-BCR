@@ -121,6 +121,8 @@ int net_session_ping(int slot);         /* the ping of a player slot in ms, -1 w
 int net_session_defer_quit(void);       /* a window close or the script's quit: 1 when the host saves first */
 int net_session_screen_idle(void);      /* at the screen loop's poll: 1 when the host saved and now quits */
 int net_session_quit_overdue(void);     /* 1 when a deferred quit waited too long for the screen loop */
+int win_modifier_shift(void);          /* user32.c: shift is down (a script holds it with the step "mod shift") */
+int win_modifier_toggle(void);         /* user32.c: cmd or ctrl is down */
 void win_quit_now(void);                /* user32.c: saves the window place and ends the program with code 0 */
 int net_password_ask(int was_wrong);     /* net_password.c: opens the joiner's password box: 1 when it opened */
 void net_password_connecting(void);      /* at a join's connect */
