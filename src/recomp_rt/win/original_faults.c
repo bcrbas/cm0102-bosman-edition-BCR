@@ -4,6 +4,8 @@
  * olympics, ire_super, nsl, holiday, callups, wc_pots, confed, club_regulars, match_numbers, squad_moves, squad_loans,
  * club_keys, callup_counts, squad_twice, permit_loans, close_season, release_offers and fa_verdicts. */
 #include "win.h"
+#include "holiday_rules.h"
+#include "rules.h"
 #include "inflation.h"
 #include "money_offer.h"
 #include "season.h"
@@ -582,6 +584,7 @@ done:
 uint32_t rt_holiday_predict(uint32_t club, uint32_t contract, uint32_t player)
 {
     uint32_t opt = holiday_option(club, contract);
+    if (opt == 2u && holiday_sell_listed_only() && !holiday_player_listed(player)) return 1;   /* reject: not listed */
     if (opt == 2u && (int32_t)rd32(g_mem, player + 0x52u) <= 0) return 0;
     return opt;
 }
@@ -602,6 +605,7 @@ uint32_t rt_holiday_below_asking(uint32_t option, uint32_t slot)
     uint32_t offer = rd32(g_mem, slot);
     if (!offer) return 0;
     uint32_t player = rd32(g_mem, STAFF_RECORDS) + rd32(g_mem, offer + 0xcu) * 0x6eu;
+    if (holiday_sell_listed_only() && !holiday_player_listed(player)) return 1;    /* holiday_sell_listed_only */
     int32_t ask = (int32_t)rd32(g_mem, player + 0x52u), fee = (int32_t)rd32(g_mem, offer + 0x1bu);
     return ask > 0 && fee < ask;
 }
@@ -1185,6 +1189,12 @@ void o_004cbd20(void);
 RT_WRAP(004cbd20, squad_loan_move)
 {
     uint32_t ret = rd32(g_mem, cpu.esp), staff = rt_arg(0), out = rt_arg(2), own, loan;
+    if (holiday_keep_after_match(ret, rt_arg(1))) {      /* holiday_keep_squad: no move to the reserves */
+        if (out) wr32(g_mem, out, 0);
+        cpu.eax = 0;
+        cpu.esp += 4 + 0xc;
+        return;
+    }
     if (ret == TOGGLE_OTHER_RET || !loan_inside_pair(cpu.ecx, staff, &own, &loan)) {
         if (!rt_unwinding) o_004cbd20();
         return;

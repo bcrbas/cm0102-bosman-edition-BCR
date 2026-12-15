@@ -21,6 +21,7 @@
  * were not read: second source needed. */
 #include "win.h"
 #include "season_intl.h"
+#include "holiday_rules.h"
 #include "euro_finals.h"
 
 #include <stdio.h>
@@ -727,6 +728,7 @@ RT_WRAP(0076c120, euro_select_squad_log)
 {
     uint32_t nation = rt_arg(0), pick_fixture = rt_arg(3), teams = cpu.ecx;
     int slot = (int8_t)rt_arg(1);
+    holiday_national_pick(nation, slot);          /* holiday_stop_national: the holiday ends before the pick */
     if (logging() && !rt_arg(0)) {
         uint32_t fx = rt_arg(3), euro = 0, comps = rd32(g_mem, 0xadadfcu);
         fprintf(stderr, "recomp: season intl: select_squad with no nation, fixture %08x:", fx);

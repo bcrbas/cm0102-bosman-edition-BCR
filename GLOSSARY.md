@@ -540,6 +540,10 @@ _Avoid_: persistent league, server game
 The state of a human manager who left a network game. Their club is on holiday as in the original. They can take it back with their manager password.
 _Avoid_: offline, AFK, dropped
 
+**Holiday return date**:
+The date on the Go on holiday box, with the rule option `holiday_return_date` on. The holiday ends on that date. It is runtime state of the running game and is not in the save.
+_Avoid_: holiday length, holiday timer
+
 **Game password**:
 The optional password of a network game. The host sets it on the Network tab of the Bosman Edition Options box, and a human manager types it in the password box to join. It is not the manager password, which protects one club.
 _Avoid_: server password, join code

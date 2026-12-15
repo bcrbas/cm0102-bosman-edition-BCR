@@ -132,10 +132,35 @@ void rules_free(RuleSet *set)
     memset(set, 0, sizeof *set);
 }
 
+/* RECOMP_RULES_SET=key=on,key=2,... (a test aid): a loaded game or a new game gets these rule options as well, so a
+ * test can play a saved game with a rule option on. A word is on a row's list of words (rule_word). */
+static void test_set(void)
+{
+    const char *v = getenv("RECOMP_RULES_SET");
+    if (!v || !*v) return;
+    char list[512];
+    snprintf(list, sizeof list, "%s", v);
+    for (char *item = strtok(list, ","); item; item = strtok(NULL, ",")) {
+        char *eq = strchr(item, '=');
+        if (!eq) continue;
+        *eq = 0;
+        for (int i = 0; i < rule_row_count; i++) {
+            const RuleRow *r = &rule_rows[i];
+            if (strcmp(r->key, item)) continue;
+            for (int w = 1; w < rule_words(r); w++) {
+                char word[24];
+                rule_word(r, w, word, sizeof word);
+                if (!strcmp(word, eq + 1)) now.value[r->id] = (uint8_t)value_of(r, w);
+            }
+        }
+    }
+}
+
 void rules_reset(void)
 {
     rules_free(&now);
     active = 0;
+    test_set();
 }
 
 int rules_switch_on(int id)
@@ -171,6 +196,7 @@ void rules_new_game(int data_loaded)
         now.value[rule_rows[i].id] = (uint8_t)value_of(&rule_rows[i], rule_next_word(&rule_rows[i]));
     if (data_loaded)        /* changed on a screen after Start New Game: the data in memory fits the old value */
         for (int i = 0; i < DATA_RULES; i++) now.value[data_rules[i]] = (uint8_t)loaded_with[i];
+    test_set();
     active = 1;
     log_rules("new game");
 }
@@ -180,6 +206,7 @@ void rules_take(RuleSet *set)
     rules_reset();
     now = *set;
     memset(set, 0, sizeof *set);
+    test_set();
     active = 1;
     log_rules("loaded game");
 }

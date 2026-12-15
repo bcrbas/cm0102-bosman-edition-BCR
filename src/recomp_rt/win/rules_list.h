@@ -14,7 +14,7 @@
  *            options_doc). It must fit two lines of the box in classic mode (help_font_wrap), in plain ASCII.
  *
  * The headings of the Rules tab, in the order of the heading numbers. */
-#define RULE_HEADING_NAMES "Contracts and transfers", "Loans", "Players and regens", "Manager", "Match engine", "Money"
+#define RULE_HEADING_NAMES "Contracts and transfers", "Loans", "Players and regens", "Manager", "Match engine", "Money", "Holiday"
 
 #define RULE_LIST(X) \
     X(NO_UNPROTECTED,       1, 0, "no_unprotected_contracts", "off|on", 1, "No unprotected contracts", \
@@ -96,4 +96,12 @@
     X(INFLATION,            70, 5, "inflation",               "off|on", 1, "Inflation", \
       "Wages, transfer fees and club income grow each 1 July by a table of the real growth from 2001/02 to 2026/27. After 2026/27 the last level stays.") \
     X(FIRST_SEASON_TICKETS, 71, 5, "first_season_tickets",    "off|on", 1, "First-season ticket money", \
-      "Clubs get season ticket money in the first season, week by week as in later seasons. In the original the money of the first season does not come.")
+      "Clubs get season ticket money in the first season, week by week as in later seasons. In the original the money of the first season does not come.") \
+    X(HOLIDAY_RETURN_DATE,  80, 6, "holiday_return_date",     "off|on", 1, "Holiday: come back on a set date", \
+      "The Go on holiday box gets a row to pick a date. The holiday ends on that date, before the games of the day. Not in a network game.") \
+    X(HOLIDAY_SELL_LISTED,  81, 6, "holiday_sell_listed_only", "off|on", 1, "Holiday: sell only listed players", \
+      "With the holiday setting Reject all offers below asking price, a bid for a player who is not transfer-listed is rejected too.") \
+    X(HOLIDAY_KEEP_SQUAD,   82, 6, "holiday_keep_squad",      "off|on", 1, "Holiday: assistant keeps squad places", \
+      "On holiday the assistant does not move your players between the first team and the reserves, in the squad check or after a match.") \
+    X(HOLIDAY_NATIONAL,     83, 6, "holiday_stop_national",   "off|on", 1, "Holiday: stop for a national squad", \
+      "The holiday ends when a national squad is due, so the assistant does not pick your national squad. Not in a network game.")
