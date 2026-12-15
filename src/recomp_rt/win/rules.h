@@ -16,7 +16,7 @@
 
 #define RULE_IDS 128
 enum {
-#define X(NAME, id, heading, key, values, first, label) RULE_##NAME = id,
+#define X(NAME, id, heading, key, values, first, label, desc) RULE_##NAME = id,
     RULE_LIST(X)
 #undef X
 };

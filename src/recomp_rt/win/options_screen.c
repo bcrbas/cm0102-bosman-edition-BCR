@@ -89,6 +89,7 @@
  * numbers, so the box needs no leave function. */
 #include "win.h"
 #include "options.h"
+#include "option_help_layout.h"
 #include "dbfolders.h"
 #include "net_core.h"
 #include "net_errors.h"
@@ -155,7 +156,10 @@ extern const uint32_t rt_site_options_item, rt_site_main_poll;
 #define MOUSE_FRAMES 0xb67a3cu      /* not 0: the wheel or a key holds the button for this many frames */
 
 #define ROWS 9
-#define RULE_LINES 11               /* the rows that the Rules list shows */
+#define RULE_LINES 10               /* the rows that the Rules list shows (11 before the description line) */
+#define RULE_TOP 198                /* the Rules list: its first line, and 28 pixels a line (classic numbers) */
+#define RULE_LINE_H 28
+#define RULE_BAR_X 694              /* the scroll bar of the list is right of this, as the strip of tab_scroll */
 #define TEXT_SIZE 0x200u
 
 #define PASSWORD_ID 0x7d60u         /* the game password field */
@@ -182,8 +186,7 @@ typedef struct {
     int tab;                        /* 1 Graphics, 2 Game, 3 Network, 4 Squads (5, Rules, has rule_rows) */
     OptionId id;
     RowKind kind;
-    const char *label;
-    const char *note;
+    const char *note;               /* the label is options_label (options.c) */
     const char *const *texts;       /* ROW_CHOICE: the two buttons (ROW_THREE: three), and the words that settings.txt gets */
     const char *const *words;
 } Row;
@@ -196,52 +199,53 @@ static const char *const star_text[] = {"Star", "Asterisk"}, *const star_word[] 
 /* The three choices of hidden_attributes (0.8.4, issue 232), in the order of its values. */
 static const char *const hidden_text[] = {"Off", "Page", "Column"}, *const hidden_word[] = {"off", "page", "column"};
 
-/* A label is at most as wide as "Space to continue" in font 3: the label column of classic mode cuts a wider one. */
+/* A label (options_label) is at most as wide as "Space to continue" in font 3: the label column of classic mode cuts a
+ * wider one. */
 static const Row rows[] = {
-    {1, OPT_DISPLAY, ROW_DISPLAY, "Display mode", "Applies at the next start"},
-    {1, OPT_SHARP_PICTURE, ROW_SWITCH, "Sharp picture", ""},
-    {1, OPT_REMEMBER_WINDOW, ROW_SWITCH, "Keep window", "Its size and place"},
-    {1, OPT_SOUND, ROW_SWITCH, "All sound", "Applies at the next start"},
-    {1, OPT_ATTRIBUTE_COLOURS, ROW_COLOURS, "Attribute colours", ""},
-    {1, OPT_CONDITION_COLOURS, ROW_SWITCH, "Condition colours", ""},
-    {1, OPT_FOREIGN_COLOURS, ROW_SWITCH, "Foreign colours", ""},
-    {1, OPT_MATCH_COLUMNS, ROW_SWITCH, "Match columns", "When the tactics or\nmatch screen opens next"},
-    {1, OPT_ATTRIBUTE_GROUPS, ROW_SWITCH, "Attribute groups", "When a profile opens next"},
+    {1, OPT_DISPLAY, ROW_DISPLAY, "Applies at the next start"},
+    {1, OPT_SHARP_PICTURE, ROW_SWITCH, ""},
+    {1, OPT_REMEMBER_WINDOW, ROW_SWITCH, "Its size and place"},
+    {1, OPT_SOUND, ROW_SWITCH, "Applies at the next start"},
+    {1, OPT_ATTRIBUTE_COLOURS, ROW_COLOURS, ""},
+    {1, OPT_CONDITION_COLOURS, ROW_SWITCH, ""},
+    {1, OPT_FOREIGN_COLOURS, ROW_SWITCH, ""},
+    {1, OPT_MATCH_COLUMNS, ROW_SWITCH, "When the tactics or\nmatch screen opens next"},
+    {1, OPT_ATTRIBUTE_GROUPS, ROW_SWITCH, "When a profile opens next"},
     /* 0.8.0 slice 18: five rows on Graphics, two on Squads. The tabs scroll (slice 5). */
-    {1, OPT_TEXT_SIZE, ROW_CHOICE, "Text size", "Applies at the next start\nWidescreen only", size_text, size_word},
-    {1, OPT_SIDE_BAR_TEXT, ROW_CHOICE, "Side bar text", "Widescreen only\nWhen a screen opens next", size_text, size_word},
-    {1, OPT_RATING_COLOURS, ROW_SWITCH, "Rating colours", "When the match screen\nopens next"},
-    {1, OPT_CARD_ICONS, ROW_CHOICE, "Card icons", "When the match screen\nopens next", cards_text, cards_word},
-    {1, OPT_ASSIST_ICONS, ROW_SWITCH, "Assist icons", "When the match screen\nopens next"},
-    {1, OPT_TABLE_COLOURS, ROW_SWITCH, "Table colours", "When a table opens next"},
-    {2, OPT_SPACE_TO_CONTINUE, ROW_SWITCH, "Space to continue", ""},
-    {2, OPT_SHORTCUTS, ROW_SWITCH, "Shortcut keys", ""},
-    {2, OPT_CLICKABLE_NAMES, ROW_SWITCH, "Clickable names", ""},
-    {2, OPT_SQUAD_VIEWS, ROW_SWITCH, "Team views", ""},
-    {2, OPT_FULL_PLAYER_SEARCH, ROW_SWITCH, "Full player search", "From the next game day"},
-    {2, OPT_FASTER_DAYS, ROW_SWITCH, "Faster holidays", ""},
-    {2, OPT_SAVE_BACKUPS, ROW_SWITCH, "Save backups", ""},
-    {2, OPT_ANY_CLUB_FINANCES, ROW_SWITCH, "Any club finances", ""},
-    {2, OPT_PAUSE_MINOR_INJURY, ROW_SWITCH, "Pause on injury", "Minor injuries\nOpens your tactics"},
-    {2, OPT_CHANGING_RULES, ROW_SWITCH, "Changing rules", "Default for a new game\nSetup Game sets each game"},
-    {2, OPT_SAVE_FOLDER, ROW_PATH, "Save folder", "Applies at the next start\nOld saves do not move"},
-    {3, OPT_ONLINE_PLAY, ROW_SWITCH, "Online play", "Off: LAN games only"},
-    {3, OPT_CHECK_UPDATES, ROW_SWITCH, "Check for updates", "Applies at the next start"},   /* game updates U2 */
-    {4, OPT_STAR_PLAYERS, ROW_SWITCH, "Star players", "Beside the best three\nof a squad list"},
-    {4, OPT_STAR_STYLE, ROW_CHOICE, "Star style", "Asterisk: no star on computer\nclubs. When a squad opens next", star_text, star_word},
-    {4, OPT_SQUAD_NUMBERS_99, ROW_SWITCH, "Numbers 1 to 99", "Squad numbers from now on\nNew games keep database numbers"},
-    {4, OPT_POSITION_COLOURS, ROW_SWITCH, "Position colours", "Squad list and\nBest XI names"},
-    {4, OPT_KEY_ATTRIBUTES, ROW_SWITCH, "Key attributes", "Player profile"},
-    {4, OPT_HIDDEN_ATTRIBUTES, ROW_THREE, "Hidden attributes", "Page: own button\nColumn: a fourth column", hidden_text,
+    {1, OPT_TEXT_SIZE, ROW_CHOICE, "Applies at the next start\nWidescreen only", size_text, size_word},
+    {1, OPT_SIDE_BAR_TEXT, ROW_CHOICE, "Widescreen only\nWhen a screen opens next", size_text, size_word},
+    {1, OPT_RATING_COLOURS, ROW_SWITCH, "When the match screen\nopens next"},
+    {1, OPT_CARD_ICONS, ROW_CHOICE, "When the match screen\nopens next", cards_text, cards_word},
+    {1, OPT_ASSIST_ICONS, ROW_SWITCH, "When the match screen\nopens next"},
+    {1, OPT_TABLE_COLOURS, ROW_SWITCH, "When a table opens next"},
+    {2, OPT_SPACE_TO_CONTINUE, ROW_SWITCH, ""},
+    {2, OPT_SHORTCUTS, ROW_SWITCH, ""},
+    {2, OPT_CLICKABLE_NAMES, ROW_SWITCH, ""},
+    {2, OPT_SQUAD_VIEWS, ROW_SWITCH, ""},
+    {2, OPT_FULL_PLAYER_SEARCH, ROW_SWITCH, "From the next game day"},
+    {2, OPT_FASTER_DAYS, ROW_SWITCH, ""},
+    {2, OPT_SAVE_BACKUPS, ROW_SWITCH, ""},
+    {2, OPT_ANY_CLUB_FINANCES, ROW_SWITCH, ""},
+    {2, OPT_PAUSE_MINOR_INJURY, ROW_SWITCH, "Minor injuries\nOpens your tactics"},
+    {2, OPT_CHANGING_RULES, ROW_SWITCH, "Default for a new game\nSetup Game sets each game"},
+    {2, OPT_SAVE_FOLDER, ROW_PATH, "Applies at the next start\nOld saves do not move"},
+    {3, OPT_ONLINE_PLAY, ROW_SWITCH, "Off: LAN games only"},
+    {3, OPT_CHECK_UPDATES, ROW_SWITCH, "Applies at the next start"},   /* game updates U2 */
+    {4, OPT_STAR_PLAYERS, ROW_SWITCH, "Beside the best three\nof a squad list"},
+    {4, OPT_STAR_STYLE, ROW_CHOICE, "Asterisk: no star on computer\nclubs. When a squad opens next", star_text, star_word},
+    {4, OPT_SQUAD_NUMBERS_99, ROW_SWITCH, "Squad numbers from now on\nNew games keep database numbers"},
+    {4, OPT_POSITION_COLOURS, ROW_SWITCH, "Squad list and\nBest XI names"},
+    {4, OPT_KEY_ATTRIBUTES, ROW_SWITCH, "Player profile"},
+    {4, OPT_HIDDEN_ATTRIBUTES, ROW_THREE, "Page: own button\nColumn: a fourth column", hidden_text,
      hidden_word},
-    {4, OPT_CLEAN_SHEETS, ROW_SWITCH, "Clean sheets", "Goalkeeper statistics\nCounts from now on"},
-    {4, OPT_SCOUT_RATING, ROW_SWITCH, "Last scout rating", "Player profile\nKept from now on"},
-    {4, OPT_SHOW_ABILITY, ROW_SWITCH, "Ability", "Current and potential\non the player profile"},
-    {4, OPT_STAFF_ATTRIBUTES, ROW_SWITCH, "Staff attributes", "Human managers and\nchairmen: Profile tab"},
-    {4, OPT_PLAN_INJURED, ROW_SWITCH, "Plan with injured", "Best XI counts injured\nplayers as fit"},
-    {4, OPT_HIDE_GREY, ROW_SWITCH, "Hide unavailable", "Best XI leaves out\nplayers who cannot play"},
-    {4, OPT_SQUAD_COLUMNS, ROW_CHOICE, "Squad columns", "Widescreen only\nWhen a squad opens next", squad_text, squad_word},
-    {4, OPT_GOAL_DIFFERENCE, ROW_SWITCH, "Goal difference", "When a table opens next"},
+    {4, OPT_CLEAN_SHEETS, ROW_SWITCH, "Goalkeeper statistics\nCounts from now on"},
+    {4, OPT_SCOUT_RATING, ROW_SWITCH, "Player profile\nKept from now on"},
+    {4, OPT_SHOW_ABILITY, ROW_SWITCH, "Current and potential\non the player profile"},
+    {4, OPT_STAFF_ATTRIBUTES, ROW_SWITCH, "Human managers and\nchairmen: Profile tab"},
+    {4, OPT_PLAN_INJURED, ROW_SWITCH, "Best XI counts injured\nplayers as fit"},
+    {4, OPT_HIDE_GREY, ROW_SWITCH, "Best XI leaves out\nplayers who cannot play"},
+    {4, OPT_SQUAD_COLUMNS, ROW_CHOICE, "Widescreen only\nWhen a squad opens next", squad_text, squad_word},
+    {4, OPT_GOAL_DIFFERENCE, ROW_SWITCH, "When a table opens next"},
 };
 #define ROW_COUNT ((int)(sizeof rows / sizeof rows[0]))
 
@@ -269,6 +273,18 @@ static char picked[1100];           /* the save folder chosen in this run, for t
 static int scroll_area = -1;        /* the area of the open tab that scrolls */
 static int box_busy;                /* the box is pushed, built or takes an input (options_screen_zone_time) */
 static int tab_for_open = 1;        /* the tab on which the box opens */
+
+/* For the description line (option_help.c): where the last build put the row of each option, in classic numbers, and
+ * the colours of the box. A rule line holds its option, a heading line -1. */
+#define SPOTS 16
+#define RULE_LINES_MAX 64
+static struct { int y1, y2, x2, id; } spots[SPOTS];
+static int spot_count;
+static int rule_lines;              /* the lines of the Rules list of the last build, 0 when it showed none */
+static int rule_line_option[RULE_LINES_MAX];
+static uint16_t help_ink, help_back;
+static int help_blocked;             /* the Kick list reaches the place of the description line */
+
 
 static uint32_t call_this(uint32_t fn, uint32_t self, int n, const uint32_t *args)
 {
@@ -422,6 +438,16 @@ static const uint8_t weights_path[] = {38, 17, 22, 43};
 #define ROW_X1 160
 static int row_x2 = 729;            /* the right edge of the rows */
 
+/* Notes where the row of option id is, for the description line. */
+static void spot(int y1, int y2, OptionId id)
+{
+    if (spot_count >= SPOTS) return;
+    spots[spot_count].y1 = y1;
+    spots[spot_count].y2 = y2;
+    spots[spot_count].x2 = row_x2;
+    spots[spot_count++].id = (int)id;
+}
+
 /* The left edge of column c of a row area, in classic numbers. */
 static int column_x(const uint8_t *weights, int columns, int c)
 {
@@ -455,7 +481,7 @@ static void build_row(const Row *r, int index, int y1, int y2, uint32_t green, u
 {
     if (r->kind == ROW_PATH) {
         int a = area(ROW_X1, y1, row_x2, y2, 4, weights_path, 1, 0);
-        plain(a, 0, r->label, 3, light);
+        plain(a, 0, options_label(r->id), 3, light);
         choice(a, 1, "Change", VALUE_ID, (uint32_t)index * 16u, green);
         choice(a, 2, "Open folder", VALUE_ID, (uint32_t)index * 16u + 1u, green);
         const char *n = index == failed_row ? "Not saved: settings.txt\ncannot be written"
@@ -473,7 +499,7 @@ static void build_row(const Row *r, int index, int y1, int y2, uint32_t green, u
     if (r->kind == ROW_COLOURS || r->kind == ROW_THREE) {
         const char *const *texts = r->kind == ROW_THREE ? r->texts : colours_text;
         int a = area(ROW_X1, y1, row_x2, y2, 5, weights_three, 1, 0);
-        plain(a, 0, r->label, 3, light);
+        plain(a, 0, options_label(r->id), 3, light);
         for (int i = 0; i < 3; i++) {
             if (i == cur) current(a, i + 1, texts[i]);
             else choice(a, i + 1, texts[i], VALUE_ID, (uint32_t)index * 16u + (uint32_t)i, green);
@@ -482,7 +508,7 @@ static void build_row(const Row *r, int index, int y1, int y2, uint32_t green, u
         return;
     }
     int a = area(ROW_X1, y1, row_x2, y2, 4, weights_two, 1, 0);
-    plain(a, 0, r->label, 3, light);
+    plain(a, 0, options_label(r->id), 3, light);
     for (int i = 0; i < 2; i++) {
         const char *s = value_text(r, i);
         if (i == cur) current(a, i + 1, s);
@@ -572,7 +598,8 @@ static void network_rows(int y, uint32_t green, uint32_t light)
     if (!password_field) password_field = win_static_alloc(PASSWORD_MAX + 8);   /* not the game heap (Q152) */
     snprintf((char *)g_mem + password_field, PASSWORD_MAX + 1, "%s", options_string(OPT_GAME_PASSWORD));
     int a = area(ROW_X1, y, row_x2, y + 32, 4, weights_two, 1, 0);
-    plain(a, 0, "Game password", 3, light);
+    plain(a, 0, options_label(OPT_GAME_PASSWORD), 3, light);
+    spot(y, y + 34, OPT_GAME_PASSWORD);
     uint32_t w[18] = {0x18, (uint32_t)column_x(weights_two, 4, 1) + 2, (uint32_t)y + 2,
                       (uint32_t)column_x(weights_two, 4, 3) - 4, (uint32_t)y + 30, 0, 0, 0x22, colour16(FIELD_COLOUR),
                       0, 0x8c, 2, colour16(BUTTON_TEXT), password_field, PASSWORD_MAX, PASSWORD_ID, 0, 0xffffffffu};
@@ -604,6 +631,7 @@ static void network_rows(int y, uint32_t green, uint32_t light)
         uint32_t b[11] = {(uint32_t)r, 3, 0, 1, 0, 0xc, 1, green, text("Kick"), KICK_ID, (uint32_t)m[i].slot};
         call_this(CELL_BUTTON, SCREENS, 11, b);
     }
+    if (y > OPTION_HELP_Y1) help_blocked = 1;       /* many human managers: the list keeps its room, no line */
 }
 
 /* Saves the game password field when it changed. */
@@ -772,7 +800,8 @@ static void rules_list(int first, uint32_t green, uint32_t light)
     box_text(ROW_X1 + 4, 174, row_x2, 194, 1, 0, 1, 1, failed_rule ? colour16(TEXT_YELLOW) : light, head);
     /* In a running game a column more: the game's own value, in grey. Then the default of the next new game. */
     int c1 = game ? 2 : 1;
-    int a = area_rows(ROW_X1, 198, row_x2, 505, c1 + 3, game ? weights_game : weights_new, RULE_LINES, 1, 0);
+    int a = area_rows(ROW_X1, RULE_TOP, row_x2, RULE_TOP + RULE_LINES * RULE_LINE_H - 1, c1 + 3, game ? weights_game : weights_new,
+                      RULE_LINES, 1, 0);
     uint32_t yellow = colour16(TEXT_YELLOW), c[4] = {0x70, 0x80, 0x70, 0};
     uint32_t grey = call(COLOUR, 4, c) & 0xffff, ink = open ? light : grey, now_ink = open ? yellow : grey;
     int line = 0, heading = -1;
@@ -782,6 +811,7 @@ static void rules_list(int first, uint32_t green, uint32_t light)
             heading = r->heading;
             line_label(a, 0, line++, 1, 0, 1, 3, yellow, rule_headings[heading]);
         }
+        if (line < RULE_LINES_MAX) rule_line_option[line] = (int)r->option;
         int word = rule_next_word(r), words = rule_words(r);
         char s[24];
         if (game && r->id == RULE_LONG_GAME_REPAIR && repair_open()) {
@@ -808,6 +838,7 @@ static void rules_list(int first, uint32_t green, uint32_t light)
         }
         line++;
     }
+    rule_lines = line;
     scroll_area = a;
     uint32_t row[1] = {(uint32_t)first};
     call_this(SET_SCROLL_ROW, area_at(a), 1, row);
@@ -888,6 +919,10 @@ static void options_build(void)
 
     int y = 176;
     scroll_area = -1;
+    spot_count = rule_lines = help_blocked = 0;
+    for (int i = 0; i < RULE_LINES_MAX; i++) rule_line_option[i] = -1;
+    help_ink = (uint16_t)light;
+    help_back = (uint16_t)box_colour;
     if (tab == RULES_TAB) {
         rules_list((int)node_slot(2), green, light);
     } else {
@@ -896,6 +931,7 @@ static void options_build(void)
             if (rows[i].tab != tab || seen++ < first) continue;
             if (y > 176 + (ROWS - 1) * 35) break;
             build_row(&rows[i], i, y, y + 32, green, light);
+            spot(y, y + (rows[i].kind == ROW_PATH ? 69 : 34), rows[i].id);   /* to the next row: no gap */
             y += rows[i].kind == ROW_PATH ? 70 : 35;        /* the path has a line under its row */
         }
     }
@@ -1147,6 +1183,27 @@ int options_screen_zone_time(void)
     if (box_busy) return 1;
     uint32_t node = rd32(g_mem, TOP_NODE);
     return node && rd32(g_mem, node) == box_build_addr;
+}
+
+/* The option whose row is under (x, y), in classic numbers, while the box is the top screen, with the colours of its
+ * text and of the box. -1 for none (option_help.c). */
+int options_screen_on_top(void)
+{
+    uint32_t node = box_build_addr ? rd32(g_mem, TOP_NODE) : 0;
+    return node && rd32(g_mem, node) == box_build_addr;
+}
+
+int options_screen_help_at(int x, int y, uint16_t *ink, uint16_t *back)
+{
+    if (!options_screen_on_top() || help_blocked || x < ROW_X1) return -1;
+    *ink = help_ink;
+    *back = help_back;
+    for (int i = 0; i < spot_count; i++)
+        if (y >= spots[i].y1 && y <= spots[i].y2 && x <= spots[i].x2) return spots[i].id;
+    if (!rule_lines || x > row_x2 || y < RULE_TOP || y >= RULE_TOP + RULE_LINES * RULE_LINE_H) return -1;
+    if (rd32(g_mem, area_at(scroll_area) + AREA_HAS_BAR) && x > RULE_BAR_X) return -1;   /* the scroll bar */
+    int first = first_row_now(), line = (first > 0 ? first : 0) + (y - RULE_TOP) / RULE_LINE_H;
+    return line < rule_lines && line < RULE_LINES_MAX ? rule_line_option[line] : -1;
 }
 
 int options_screen_open(int from)

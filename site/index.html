@@ -874,56 +874,129 @@ b, strong { color: var(--ink); }
       <details><summary>How do I get the 800 × 600 layout back?</summary>
         <p>Open Bosman Edition Options from Setup Game or from Game Options, and set Display mode to Classic. Then start the game again. You can also change the line in <code>settings.txt</code> in the save folder to <code>display = classic</code>.</p></details>
       <details><summary>Which settings can I change in version 0.8.6?</summary>
-        <p>Open Bosman Edition Options from Setup Game or from Game Options in the side bar, or open <code>settings.txt</code> in the save folder. Each option has one line in the file, and a switch takes <code>on</code> or <code>off</code>. The defaults are:</p>
+        <p>Open Bosman Edition Options from Setup Game or from Game Options in the side bar, or open <code>settings.txt</code> in the save folder. Each option has one line in the file, and a switch takes <code>on</code> or <code>off</code>. Each option, its default and what it does:</p>
+        <p>The rule options are off by default. Each has a row on the Rules tab of Bosman Edition Options and a line in <code>settings.txt</code>, for example <code>inflation = off</code>. The line sets the default of the next new game. A game keeps the rule options it started with, and its rows on the Rules tab are grey.</p>
+        <!-- options:begin (made by options_doc from options.c and rules_list.h: build/options_doc --write site/index.html) -->
+        <p>The Graphics tab:</p>
         <ul>
-          <li><code>display = widescreen</code> draws the game at 1280 × 800, and <code>classic</code> at 800 × 600.</li>
-          <li><code>space_to_continue = on</code> lets the space bar press Continue Game.</li>
-          <li><code>shortcuts = on</code> adds keys for Back, for closing a popup and for full screen. The N key opens the news screen when the red You Have News alert shows, and shows the next unread item on the news screen.</li>
-          <li><code>sharp_picture = on</code> scales the picture to the window in whole pixels, so that text stays crisp.</li>
-          <li><code>save_folder =</code> is empty by default, which uses the normal folder. Set it to keep saves somewhere else, for example in iCloud Drive.</li>
-          <li><code>sound = on</code> plays the sound. <code>off</code> mutes the game.</li>
-          <li><code>clickable_names = on</code> lets you click a player or club name to open its profile.</li>
-          <li><code>attribute_colours = bosman</code> colours attribute numbers in four bands, from red to bright green. <code>classic</code> goes from dark red for 20 down to grey for 1. <code>off</code> gives no colours. An old <code>on</code> means <code>bosman</code>.</li>
-          <li><code>faster_days = on</code> makes days pass faster while you are on holiday.</li>
-          <li><code>match_columns = on</code> shows each player's position in the Condition view of the tactics screen, in every layout. In widescreen it also shows position, condition and match rating together on the match screens.</li>
-          <li><code>save_backups = on</code> keeps the last three copies of each save in the <code>backups</code> folder.</li>
-          <li><code>remember_window = on</code> opens the window at the size and place it had when you quit.</li>
-          <li><code>condition_colours = on</code> colours condition and morale: red, amber or green.</li>
-          <li><code>database = 3.9.60</code> is the database for the next new game: the original 2001/02 data. <code>3.9.65</code> is its December 2001 update and <code>3.9.68</code> the 2001/02 data with the summer 2002 transfers. <code>folder:May 2026</code> is a folder of your own in <code>Databases</code> (see the FAQ). The Choose Season screen changes this line.</li>
-          <li><code>season = 2001/02</code> is the season of the next new game. The Choose Season screen changes this line.</li>
-          <li><code>changing_rules = on</code> changes each rule in the July it changed in real life. <code>off</code> keeps the rules of the start season for the whole game. The Changing rules button sets it for each new game.</li>
-          <li><code>squad_views = on</code> adds Team views (best XI, squad depth, compare players) to the Assistant menu of every squad screen, and the polygon to the comparison screen.</li>
-          <li><code>attribute_groups = on</code> shows the player profile's attributes in Technical, Mental and Physical groups.</li>
-          <li><code>foreign_colours = on</code> shows in light violet the players who count against the foreign player limit of the club's next league or cup match.</li>
-          <li><code>full_player_search = off</code> keeps the original player search. <code>on</code> lists every player, also the ones your manager does not know.</li>
-          <li><code>online_play = on</code> shows online games in the game list and puts a network game that you host in the online list. <code>off</code> shows games on your own network only.</li>
-          <li><code>game_password =</code> is empty by default, so anyone can join a game that you host. Set it on the Network tab, and a friend types it to join.</li>
-          <li><code>squad_numbers_99 = off</code> gives no new squad number above 50. <code>on</code> lets a new game keep the database's numbers from 51 to 99, and gives a signing a number up to 99 when 1 to 50 are taken. The Squad Numbers screen then shows 1 to 99. In a network game the host's setting applies.</li>
-          <li><code>star_players = on</code> shows a star beside the three best players of a squad list. <code>off</code> removes the stars.</li>
-          <li><code>star_style = star</code> marks them with the star. <code>asterisk</code> marks the three best players of your own club with a white * after the name, as the original did. Computer clubs then show only the original's *.</li>
-          <li><code>any_club_finances = on</code> shows the finances of any club on its Finances &amp; Info page. The club of another human manager stays private.</li>
-          <li><code>pause_minor_injury = off</code> keeps the match running. <code>on</code> pauses it and opens your tactics after a minor injury of one of your players.</li>
-          <li><code>position_colours = off</code> keeps the original colours. <code>on</code> colours the positions of your first eleven and the names on the Best XI cards by how well the player suits the position.</li>
-          <li><code>key_attributes = off</code>. <code>on</code> shows the key attributes of a player's main position in light cyan on his profile.</li>
-          <li><code>plan_injured = off</code>. <code>on</code> lets the Best XI screen count injured players as fit, for planning.</li>
-          <li><code>hide_grey = off</code>. <code>on</code> leaves out of the Best XI screen the players who cannot play the next match for a reason other than injury.</li>
-          <li><code>text_size = normal</code>. <code>large</code> draws the text of widescreen mode about 20 percent bigger. It applies at the next start.</li>
-          <li><code>side_bar_text = normal</code>. <code>large</code> draws the side bar items in a bigger font, in widescreen mode.</li>
-          <li><code>rating_colours = off</code>. <code>on</code> colours the match ratings: red below 5, amber at 5 and 6, light green at 7, bright green from 8.</li>
-          <li><code>card_icons = normal</code>. <code>small</code> draws the card boxes of Player Ratings narrower.</li>
-          <li><code>assist_icons = off</code>. <code>on</code> adds a column of A marks, one for each assist, to Player Ratings.</li>
-          <li><code>goal_difference = off</code>. <code>on</code> adds a GD column to league tables.</li>
-          <li><code>squad_columns = two</code>. <code>three</code> lists the players of the Position(s) squad view in three columns, in widescreen only.</li>
-          <li><code>hidden_attributes = off</code>. <code>page</code> adds a button to the profile that opens a second page with the attributes the original hides. <code>column</code> shows eleven of them in a fourth column beside the others. An old <code>on</code> means <code>page</code>.</li>
-          <li><code>clean_sheets = off</code>. <code>on</code> counts the clean sheets of goalkeepers from now on and shows them in a CS column.</li>
-          <li><code>scout_rating = off</code>. <code>on</code> keeps the stars of the last scout report on each player from now on.</li>
-          <li><code>show_ability = off</code>. <code>on</code> shows a player's current ability and potential ability, from 1 to 200, on his profile.</li>
-          <li><code>table_colours = off</code>. <code>on</code> colours the European, promotion, play-off and relegation places of the league tables, with a line where each group of European places ends.</li>
-          <li><code>staff_attributes = off</code>. <code>on</code> gives human managers a Profile tab with their attributes, and club chairmen a profile with their views.</li>
-          <li><code>check_updates = on</code> looks once a day at start for a new version and shows a notice on the start screen. <code>off</code> never contacts the project site.</li>
-          <li><code>skip_version =</code> is empty by default. Skip this version on the update notice writes the version here, and the notice then shows only a newer one.</li>
+          <li>Display mode, <code>display = widescreen</code> (or <code>classic</code>). Widescreen draws the game at 1280x800, classic at 800x600. Applies at the next start.</li>
+          <li>Sharp picture, <code>sharp_picture = on</code> (or <code>off</code>). Keeps text crisp and even when the picture fills the window. Off gives a smoother, softer picture.</li>
+          <li>All sound, <code>sound = on</code> (or <code>off</code>). Off mutes the game. With it on, the game's own Sound setting still applies. Applies at the next start.</li>
+          <li>Attribute colours, <code>attribute_colours = bosman</code> (or <code>off</code>, <code>classic</code>). Bosman colours attribute numbers in four bands, red, amber, light green and bright green. Classic goes from dark red for 20 to grey for 1. Off gives no colours.</li>
+          <li>Match columns, <code>match_columns = on</code> (or <code>off</code>). Shows position, condition and match rating together on the match screens in widescreen, and position beside condition in the Condition view of the tactics screen.</li>
+          <li>Keep window, <code>remember_window = on</code> (or <code>off</code>). Opens the window with the size, place and full screen state that it had when you last quit.</li>
+          <li>Condition colours, <code>condition_colours = on</code> (or <code>off</code>). Colours condition percentages and morale words red, amber or green.</li>
+          <li>Attribute groups, <code>attribute_groups = on</code> (or <code>off</code>). Shows the attributes of the player profile in Technical, Mental and Physical groups.</li>
+          <li>Foreign colours, <code>foreign_colours = on</code> (or <code>off</code>). Shows in light violet the players who count against the foreign player limit of the club's next match, on the squad and tactics screens.</li>
+          <li>Text size, <code>text_size = normal</code> (or <code>large</code>). Large draws the text of widescreen mode about 20 percent bigger. Applies at the next start. Classic mode and the Traditional font keep their size.</li>
+          <li>Side bar text, <code>side_bar_text = normal</code> (or <code>large</code>). Large draws the items of the side bar, such as the date, Continue Game and Find, in a bigger font. Widescreen only.</li>
+          <li>Rating colours, <code>rating_colours = off</code> (or <code>on</code>). Colours the match ratings of the match screens: red below 5, amber for 5 and 6, light green for 7, bright green from 8.</li>
+          <li>Card icons, <code>card_icons = normal</code> (or <code>small</code>). Small draws the yellow and red card boxes of the Player Ratings view of the match screen narrower.</li>
+          <li>Assist icons, <code>assist_icons = off</code> (or <code>on</code>). Adds a column to the Player Ratings view of the match screen with an A for each assist.</li>
+          <li>Table colours, <code>table_colours = off</code> (or <code>on</code>). Colours the position of each club in league tables by its European, promotion, play-off or relegation place, with a line under each European group. Overall view only.</li>
         </ul>
-        <p>The rule options are off by default. Each has a row on the Rules tab of Bosman Edition Options and a line in <code>settings.txt</code>, for example <code>inflation = off</code>. The line sets the default of the next new game. A game keeps the rule options it started with, and its rows on the Rules tab are grey. The rule options are: <code>no_unprotected_contracts</code>, <code>hide_private_bids</code>, <code>no_foreign_limits</code>, <code>no_work_permits</code>, <code>young_players_accept</code>, <code>fewer_rejections</code>, <code>players_ask_wanted_wage</code>, <code>half_signing_fees</code>, <code>no_budget_nation_bias</code>, <code>far_future_transfers</code>, <code>january_transfers_cl</code>, <code>short_fa_appeals</code>, <code>scout_role_offers</code>, <code>non_eu_loans</code>, <code>no_eu_loan_rule</code>, <code>more_loans</code> (off, 2 to 9), <code>no_loan_4_month_limit</code>, <code>loans_in_europe</code>, <code>load_all_players</code>, <code>regen_fixes</code>, <code>regen_fresh_skills</code>, <code>long_game_repair</code> (a new game never starts with it on, the Repair button turns it on in a running game), <code>no_attribute_masking</code>, <code>players_of_any_age</code>, <code>retirements</code> (off, fewer, none), <code>managers_retire_later</code>, <code>regens_strong_nations</code>, <code>more_regens</code> (off, 1.3, 1.5, 1.9), <code>brazil_common_names</code>, <code>b_team_clubs_50</code>, <code>no_position_complaints</code>, <code>real_new_players</code>, <code>easier_jobs_abroad</code>, <code>manager_potential_grows</code>, <code>manage_any_team</code>, <code>creativity_marking_fix</code>, <code>fitness_fix</code>, <code>goalkeeper_fix</code>, <code>inflation</code> and <code>first_season_tickets</code>.</p>
+        <p>The Game tab:</p>
+        <ul>
+          <li>Space to continue, <code>space_to_continue = on</code> (or <code>off</code>). The space bar presses Continue Game.</li>
+          <li>Shortcut keys, <code>shortcuts = on</code> (or <code>off</code>). Adds keys for Back, for closing a popup, for full screen and N for the next unread news. N does not work for a joiner of a network game.</li>
+          <li>Save folder, <code>save_folder = </code>. The folder for saved games, for example in iCloud Drive. Empty uses the normal folder. Applies at the next start, and old saves do not move.</li>
+          <li>Clickable names, <code>clickable_names = on</code> (or <code>off</code>). Click a player or club name to open its profile.</li>
+          <li>Faster holidays, <code>faster_days = on</code> (or <code>off</code>). Days pass faster while you are on holiday.</li>
+          <li>Save backups, <code>save_backups = on</code> (or <code>off</code>). Keeps the last three copies of each save in the folder backups next to the saves.</li>
+          <li>Team views, <code>squad_views = on</code> (or <code>off</code>). Adds Team views (best XI, squad depth, compare players) to the Assistant drop-down of a squad screen, and the polygon to the comparison of two players.</li>
+          <li>Full player search, <code>full_player_search = off</code> (or <code>on</code>). The player search lists every player, also players that your manager does not know. Applies from the next game day.</li>
+          <li>Changing rules, <code>changing_rules = on</code> (or <code>off</code>). The rules of each league and cup change each July as a new game moves through the seasons. This is the default of a new game, and each game keeps the value it started with.</li>
+          <li>Any club finances, <code>any_club_finances = on</code> (or <code>off</code>). Shows the finances of any club on its Info page. The club of another human manager stays private. It changes no money.</li>
+          <li>Pause on injury, <code>pause_minor_injury = off</code> (or <code>on</code>). After a minor injury of one of your players, the match pauses at the next stop in play and opens your tactics.</li>
+        </ul>
+        <p>The Network tab:</p>
+        <ul>
+          <li>Online play, <code>online_play = on</code> (or <code>off</code>). Shows online games in the game list and lists a network game that you host online. Off shows LAN games only and never contacts the online service.</li>
+          <li>Game password, <code>game_password = </code>. The password that a human manager types to join a network game that you host. Empty means no password.</li>
+          <li>Check for updates, <code>check_updates = on</code> (or <code>off</code>). Looks once a day at start for a new Bosman Edition and shows a notice on the start screen. It sends no player data. Off never contacts the project site.</li>
+        </ul>
+        <p>The Squads tab:</p>
+        <ul>
+          <li>Numbers 1 to 99, <code>squad_numbers_99 = off</code> (or <code>on</code>). A new game keeps database squad numbers from 51 to 99, and a signing gets a number up to 99 when 1 to 50 are taken. In a network game the host's setting applies.</li>
+          <li>Star players, <code>star_players = on</code> (or <code>off</code>). A star beside the three best players of a squad list, by the best XI rating from the attributes that your manager can see. It changes no game decision.</li>
+          <li>Star style, <code>star_style = star</code> (or <code>asterisk</code>). Asterisk marks your own three best players with a white * after the name, as the original marks other clubs, and computer clubs show no star. Needs Star players on.</li>
+          <li>Position colours, <code>position_colours = off</code> (or <code>on</code>). Colours the positions of your first eleven and the Best XI names by fit: green for 15 or more, amber for 10 to 14, red below 10. It changes no game decision.</li>
+          <li>Key attributes, <code>key_attributes = off</code> (or <code>on</code>). Shows in light cyan on the profile the key attributes of a player's main position, the ones that the assistant uses to pick a team. It shows no hidden value.</li>
+          <li>Plan with injured, <code>plan_injured = off</code> (or <code>on</code>). The Best XI screen counts injured players as fit, for planning. It changes no game decision and does not change Pick best team.</li>
+          <li>Hide unavailable, <code>hide_grey = off</code> (or <code>on</code>). The Best XI screen leaves out players who cannot play the next match for a reason other than injury, such as a ban, a loan or a national team.</li>
+          <li>Goal difference, <code>goal_difference = off</code> (or <code>on</code>). Adds a GD column, goals for minus goals against, to the league tables.</li>
+          <li>Squad columns, <code>squad_columns = two</code> (or <code>three</code>). Three lists the players of the Position(s) squad view in three columns. Widescreen only.</li>
+          <li>Hidden attributes, <code>hidden_attributes = off</code> (or <code>page</code>, <code>column</code>). Page adds a button to the profile for a second page with the attributes that the original hides. Column shows eleven of them in a fourth column.</li>
+          <li>Clean sheets, <code>clean_sheets = off</code> (or <code>on</code>). Counts the clean sheets of goalkeepers from now on and shows them in a CS column of their statistics, in place of the shots on target percentage. The counts go into the save.</li>
+          <li>Last scout rating, <code>scout_rating = off</code> (or <code>on</code>). Keeps the stars of the last scout report on each player from now on and shows them on the profile. The ratings go into the save.</li>
+          <li>Ability, <code>show_ability = off</code> (or <code>on</code>). Shows the current and potential ability of a player, 1 to 200, after the Born line of his profile. The original shows neither.</li>
+          <li>Staff attributes, <code>staff_attributes = off</code> (or <code>on</code>). Gives human managers a Profile tab with their attributes, and club chairmen a profile with their views.</li>
+        </ul>
+        <p>Set on other screens, with no row on a tab:</p>
+        <ul>
+          <li>Database, <code>database = 3.9.60</code> (or <code>3.9.68</code>, <code>3.9.65</code>). The data set of a new game: 3.9.60, 3.9.65, 3.9.68 or folder:&lt;name&gt; for a folder in Databases. The Choose Season screen sets it.</li>
+          <li>Season, <code>season = 2001/02</code> (or <code>2002/03</code>, <code>2003/04</code>, <code>2004/05</code>, <code>2005/06</code>, <code>2006/07</code>, <code>2007/08</code>, <code>2008/09</code>, <code>2009/10</code>, <code>2010/11</code>, <code>2011/12</code>, <code>2012/13</code>, <code>2013/14</code>, <code>2014/15</code>, <code>2015/16</code>, <code>2016/17</code>, <code>2017/18</code>, <code>2018/19</code>, <code>2019/20</code>, <code>2020/21</code>, <code>2021/22</code>, <code>2022/23</code>, <code>2023/24</code>, <code>2024/25</code>, <code>2025/26</code>, <code>2026/27</code>). The season of a new game, 2001/02 to 2026/27. The Choose Season screen sets it.</li>
+          <li>Skip this version, <code>skip_version = </code>. The version that Skip this version of the update notice hides. The notice then names only a newer version. Empty means none is skipped.</li>
+        </ul>
+        <p>The Rules tab, Contracts and transfers:</p>
+        <ul>
+          <li>No unprotected contracts, <code>no_unprotected_contracts = off</code> (or <code>on</code>). No contract becomes unprotected, and the game shows no news, information screen or player screen line about the new contract regulations. Transfer windows and young player compensation stay.</li>
+          <li>Hide private bids, <code>hide_private_bids = off</code> (or <code>on</code>). A computer club's bid for a player on your shortlist stays private, so it can sign him with no news to you. News of big completed deals stays.</li>
+          <li>No foreign player limits, <code>no_foreign_limits = off</code> (or <code>on</code>). Takes away the squad, match-day and non-EU limits in every nation and in the European cups. Work permits, age rules, the Basque club rules and the loan rules stay.</li>
+          <li>No work permits, <code>no_work_permits = off</code> (or <code>on</code>). No player needs a work permit. The list of permits is still kept, and the news of the post-Brexit rule is not sent.</li>
+          <li>Under-18s consider offers, <code>young_players_accept = off</code> (or <code>on</code>). A player under 18 weighs an offer from a club on another continent as a player of 18 or over does.</li>
+          <li>Fewer rejected offers, <code>fewer_rejections = off</code> (or <code>on</code>). The board no longer stops a purchase far above a player's value or a sale far below it, and a new signing does not refuse a move at once. A fee above 1.1 times the budget is still refused.</li>
+          <li>Players ask for the wage they want, <code>players_ask_wanted_wage = off</code> (or <code>on</code>). The contract screen always names the wage a player wants, except for contract type 1. The original names it only when he is interested and the wage is under 175,000.</li>
+          <li>Half signing-on fees, <code>half_signing_fees = off</code> (or <code>on</code>). The signing-on fee that a player asks for is halved. Offers of computer clubs and the contract judgement use the same value.</li>
+          <li>No nation bias in transfer budgets, <code>no_budget_nation_bias = off</code> (or <code>on</code>). Transfer budgets lose the extra reserve for Germany, the caps for nine nations and the cuts for 16 nations. The forecast of income by nation stays.</li>
+          <li>Future transfers further ahead, <code>far_future_transfers = off</code> (or <code>on</code>). A FUTURE_TRANSFER line of player_setup.cfg can take a year after 2010.</li>
+          <li>January signings in Champions League, <code>january_transfers_cl = off</code> (or <code>on</code>). A player who joined in January counts as registered in the Champions League.</li>
+          <li>Shorter time limit for FA appeals, <code>short_fa_appeals = off</code> (or <code>on</code>). The hearing of an FA appeal comes 2 days ahead. In the original it comes 2 to 21 days ahead.</li>
+          <li>Scout role for all staff but physios, <code>scout_role_offers = off</code> (or <code>on</code>). When you offer a contract, you can offer the Scout role to any member of staff but a physio.</li>
+        </ul>
+        <p>The Rules tab, Loans:</p>
+        <ul>
+          <li>Loans of non-EU players, <code>non_eu_loans = off</code> (or <code>on</code>). The Loan action accepts a player who needs a work permit, and he gets the permit when he needs one. Computer clubs loan such players too.</li>
+          <li>No EU-only rule for loans, <code>no_eu_loan_rule = off</code> (or <code>on</code>). A player on loan at your club needs no permit to play. Computer clubs take such loans too.</li>
+          <li>More loans per club, <code>more_loans = off</code> (or <code>2</code>, <code>3</code>, <code>4</code>, <code>5</code>, <code>6</code>, <code>7</code>, <code>8</code>, <code>9</code>). England, Ireland and Italy allow at least this number of loans for each club, from 2 to 9. The English message names the new number.</li>
+          <li>No 4-month limit for loans, <code>no_loan_4_month_limit = off</code> (or <code>on</code>). A loan in England or Scotland can run to the end of the season.</li>
+          <li>Loan players in European cups, <code>loans_in_europe = off</code> (or <code>on</code>). A player on loan can be registered for a European cup. A computer club does it only when the loan contract has the cup clause.</li>
+        </ul>
+        <p>The Rules tab, Players and regens:</p>
+        <ul>
+          <li>Load every player, <code>load_all_players = off</code> (or <code>on</code>). A new game loads every player of the database, also when you choose few nations. The new game takes longer and the saves are bigger.</li>
+          <li>Regen fixes, <code>regen_fixes = off</code> (or <code>on</code>). A new player no longer joins a club of 45 players or more, and older ones of a nation not loaded get young ages. His Positioning comes from the 2001 spread, so it no longer grows each generation.</li>
+          <li>No attribute masking, <code>no_attribute_masking = off</code> (or <code>on</code>). Your screens show the attributes that the original hides from your manager. No computer decision changes.</li>
+          <li>Very young and older players, <code>players_of_any_age = off</code> (or <code>on</code>). Players aged 10 to 60 and other staff aged 16 to 90 keep their birth dates at a new game. A player of 46 to 60 is not put on the retirement list.</li>
+          <li>Retirements, <code>retirements = off</code> (or <code>fewer</code>, <code>none</code>). Fewer: no player retires before 34, or 37 for goalkeepers. None: no player retires, so almost no new players come through. Retirements by injury stay.</li>
+          <li>Managers retire later, <code>managers_retire_later = off</code> (or <code>on</code>). Staff who do not play, coaches too, retire at 65 plus 0 to 9 years without a club, and at 70 plus 0 to 4 years with one.</li>
+          <li>Older regens in stronger nations, <code>regens_strong_nations = off</code> (or <code>on</code>). An older new player with a potential of 120 or more goes to a random nation of reputation 7,500 or more. The nation of the retired player no longer decides.</li>
+          <li>More regens at a new game, <code>more_regens = off</code> (or <code>1.3</code>, <code>1.5</code>, <code>1.9</code>). A new game makes 1.3, 1.5 or 1.9 times as many made-up players as the original, as far as the tables have room.</li>
+          <li>Common names for Brazilian regens, <code>brazil_common_names = off</code> (or <code>on</code>). A new Brazilian player gets a common name from the Brazilian rows of the name table.</li>
+          <li>Clubs with B teams load 50 players, <code>b_team_clubs_50 = off</code> (or <code>on</code>). A club with a B team loads 50 players at a new game.</li>
+          <li>No complaints about a new position, <code>no_position_complaints = off</code> (or <code>on</code>). A player does not complain when you train him in a new position.</li>
+          <li>Real new players, <code>real_new_players = off</code> (or <code>on</code>). When an old player retires, a real player takes the place of the new player that the game makes, and joins his real first club, or a club of his nation if that one has 50 players.</li>
+          <li>Long game repair (Positioning), <code>long_game_repair = off</code> (or <code>on</code>). In a game that you play on your own computer, the Repair button puts the Positioning of every player back to the range of a new game. Save a copy first. A new game never starts with it on.</li>
+          <li>Fresh skills for regens, <code>regen_fresh_skills = off</code> (or <code>on</code>). A new player gets Anticipation and Decisions from the range of a new game for his age, and a goalkeeper also Reflexes and Handling. Without it these drift each generation.</li>
+        </ul>
+        <p>The Rules tab, Manager:</p>
+        <ul>
+          <li>Easier jobs abroad, <code>easier_jobs_abroad = off</code> (or <code>on</code>). For a club of another nation, a human manager gets the higher of his score and his score as a manager of that nation. Not for national teams or the sack test.</li>
+          <li>Manager potential grows, <code>manager_potential_grows = off</code> (or <code>on</code>). Your manager starts with ability and potential 10. A competitive win raises each by 1 with a chance of 1 in 3, a draw or defeat with a chance of 1 in 10, up to 200.</li>
+          <li>Manage any team, <code>manage_any_team = off</code> (or <code>on</code>). Apply for Job, Take Control and Job Information cover every club of every loaded league, background leagues too. A club must be vacant, and no computer club offers you a job unasked.</li>
+        </ul>
+        <p>The Rules tab, Match engine:</p>
+        <ul>
+          <li>Creativity and marking fixes, <code>creativity_marking_fix = off</code> (or <code>on</code>). The match engine uses the Creativity of a player with a CA of 125 or more, where the original read a stale Reflexes value. A Positioning or Marking sum above 127 stays at 127.</li>
+          <li>More real fitness, <code>fitness_fix = off</code> (or <code>on</code>). Players do not lose condition in the close season, and in nations that are not selected not in their own spring. Contracts, transfers and injuries keep the original's seasons.</li>
+          <li>Handling and reflexes less linked, <code>goalkeeper_fix = off</code> (or <code>on</code>). A goalkeeper keeps the Handling and Reflexes he has. The original takes half of the two from both, which ties them together.</li>
+        </ul>
+        <p>The Rules tab, Money:</p>
+        <ul>
+          <li>Inflation, <code>inflation = off</code> (or <code>on</code>). Wages, transfer fees and club income grow each 1 July by a table of the real growth from 2001/02 to 2026/27. After 2026/27 the last level stays.</li>
+          <li>First-season ticket money, <code>first_season_tickets = off</code> (or <code>on</code>). Clubs get season ticket money in the first season, week by week as in later seasons. In the original the money of the first season does not come.</li>
+        </ul>
+        <!-- options:end -->
         <p>Prints go to the <code>Prints</code> folder as PDF files. To get the old text files, set Print To to File in the game's own options.</p></details>
       <details><summary>Is the database updated?</summary>
         <p>Yes. Each season from 2001/02 to 2026/27 has a database in the download, and the Choose Season screen starts it: the official data for 2001/02, our own Summer 2002, Summer 2004 and Summer 2006, and the CM 01/02 Update Team's databases (<a href="https://champman0102.co.uk">champman0102.co.uk</a>) for the other seasons. The game starts in July of the season you pick. To play another database, copy it into a new folder in <code>Databases</code> in your save folder, for example <code>Databases/May 2026</code>, with every file, euro.cfg included. The files can also sit one or two folders deeper, as in <code>Databases/May 2026/Data</code>, and the game finds them. Open the save folder first: it is not the game folder. Then pick the Custom database tile. A database that the game knows, such as March 2012, shows there with its season already set. For a database of your own, say which season it holds. The 2001/02 tile has three versions of the official data: 3.9.60, the original data, 3.9.65, the December 2001 update, and 3.9.68, with the summer 2002 transfers. Each click on the chosen tile changes the version, and the tile shows the version in use.</p></details>

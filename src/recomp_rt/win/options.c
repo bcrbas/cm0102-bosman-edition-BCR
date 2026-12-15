@@ -15,132 +15,160 @@ typedef struct {
     Kind kind;
     const char *def;           /* the default, as written in the file */
     const char *values;        /* KIND_ENUM: the values, separated by "|" */
-    const char *comment;       /* the one comment line before the option in the file */
+    int tab;                   /* the tab of its Options box row: 1 Graphics, 2 Game, 3 Network, 4 Squads, 5 Rules; 0 none */
+    const char *label;         /* the label of its row (or the name of the screen that sets it) */
+    const char *desc;          /* what it does (options_description) */
 } OptionDef;
 
 static const OptionDef defs[OPT_COUNT] = {
-    [OPT_DISPLAY] = {"display", KIND_ENUM, "widescreen", "widescreen|classic",
-        "display = widescreen draws the game at 1280x800. display = classic draws it at 800x600."},
-    [OPT_SPACE_TO_CONTINUE] = {"space_to_continue", KIND_SWITCH, "on", NULL,
-        "space_to_continue = on lets the space bar press Continue Game."},
-    [OPT_SHORTCUTS] = {"shortcuts", KIND_SWITCH, "on", NULL,
-        "shortcuts = on adds keys for Back, for closing a popup, for full screen and for the next unread news (N, not for a joiner of a network game)."},
-    [OPT_SHARP_PICTURE] = {"sharp_picture", KIND_SWITCH, "on", NULL,
-        "sharp_picture = on keeps text crisp and even when the picture fills the window. off gives a smoother, softer picture."},
-    [OPT_SAVE_FOLDER] = {"save_folder", KIND_TEXT, "", NULL,
-        "save_folder = the folder for saved games, for example in iCloud Drive. Empty uses the normal folder."},
-    [OPT_SOUND] = {"sound", KIND_SWITCH, "on", NULL,
-        "sound = off mutes the game. With sound = on, the game's own Sound setting still applies."},
-    [OPT_CLICKABLE_NAMES] = {"clickable_names", KIND_SWITCH, "on", NULL,
-        "clickable_names = on lets you click a player or club name to open its profile."},
-    [OPT_ATTRIBUTE_COLOURS] = {"attribute_colours", KIND_ENUM, "bosman", "off|bosman|classic",
-        "attribute_colours = bosman colours attribute numbers in four bands (red, amber, light green, bright green). classic goes from dark red for 20 to grey for 1. off gives no colours. An old on means bosman."},
-    [OPT_FASTER_DAYS] = {"faster_days", KIND_SWITCH, "on", NULL,
-        "faster_days = on makes days pass faster while you are on holiday."},
-    [OPT_MATCH_COLUMNS] = {"match_columns", KIND_SWITCH, "on", NULL,
-        "match_columns = on shows position, condition and match rating together on the match screens (widescreen only), and position beside condition in the Condition view of the tactics screen (every mode)."},
-    [OPT_REMEMBER_WINDOW] = {"remember_window", KIND_SWITCH, "on", NULL,
-        "remember_window = on opens the window with the size, place and full screen state that it had at the last quit."},
-    [OPT_SAVE_BACKUPS] = {"save_backups", KIND_SWITCH, "on", NULL,
-        "save_backups = on keeps the last three copies of each save in the folder backups next to the saves."},
-    [OPT_CONDITION_COLOURS] = {"condition_colours", KIND_SWITCH, "on", NULL,
-        "condition_colours = on colours condition percentages and morale words: red, amber or green."},
-    [OPT_DATABASE] = {"database", KIND_ENUM, "3.9.60", "3.9.68|3.9.60|3.9.65",
-        "database = the data set of a new game: 3.9.60 (2001/02, original data), 3.9.65 (2001/02, December 2001 update), 3.9.68 (2001/02 with the summer 2002 transfers) or folder:<name> for a folder in Databases. A click on the chosen 2001/02 tile of Choose Season changes the first three."},
-    [OPT_SQUAD_VIEWS] = {"squad_views", KIND_SWITCH, "on", NULL,
-        "squad_views = on adds Team views (best XI, squad depth, compare players) to the Assistant drop-down of a squad screen, and the polygon to the comparison of two chosen players."},
-    [OPT_ATTRIBUTE_GROUPS] = {"attribute_groups", KIND_SWITCH, "on", NULL,
-        "attribute_groups = on shows the player profile's attributes in Technical, Mental and Physical groups."},
-    [OPT_FOREIGN_COLOURS] = {"foreign_colours", KIND_SWITCH, "on", NULL,
-        "foreign_colours = on shows in light violet the names of players who count against the foreign player limit of the club's next league or cup match, on the squad and tactics screens."},
-    [OPT_FULL_PLAYER_SEARCH] = {"full_player_search", KIND_SWITCH, "off", NULL,
-        "full_player_search = on makes the player search list every player, also players that your manager does not know."},
-    [OPT_CHANGING_RULES] = {"changing_rules", KIND_SWITCH, "on", NULL,
-        "changing_rules = on lets the rules of each league and cup change each July as a new game moves through the seasons. Each game keeps the value it started with."},
+    [OPT_DISPLAY] = {"display", KIND_ENUM, "widescreen", "widescreen|classic", 1, "Display mode",
+        "Widescreen draws the game at 1280x800, classic at 800x600. Applies at the next start."},
+    [OPT_SPACE_TO_CONTINUE] = {"space_to_continue", KIND_SWITCH, "on", NULL, 2, "Space to continue",
+        "The space bar presses Continue Game."},
+    [OPT_SHORTCUTS] = {"shortcuts", KIND_SWITCH, "on", NULL, 2, "Shortcut keys",
+        "Adds keys for Back, for closing a popup, for full screen and N for the next unread news. N does not work for a joiner of a network game."},
+    [OPT_SHARP_PICTURE] = {"sharp_picture", KIND_SWITCH, "on", NULL, 1, "Sharp picture",
+        "Keeps text crisp and even when the picture fills the window. Off gives a smoother, softer picture."},
+    [OPT_SAVE_FOLDER] = {"save_folder", KIND_TEXT, "", NULL, 2, "Save folder",
+        "The folder for saved games, for example in iCloud Drive. Empty uses the normal folder. Applies at the next start, and old saves do not move."},
+    [OPT_SOUND] = {"sound", KIND_SWITCH, "on", NULL, 1, "All sound",
+        "Off mutes the game. With it on, the game's own Sound setting still applies. Applies at the next start."},
+    [OPT_CLICKABLE_NAMES] = {"clickable_names", KIND_SWITCH, "on", NULL, 2, "Clickable names",
+        "Click a player or club name to open its profile."},
+    [OPT_ATTRIBUTE_COLOURS] = {"attribute_colours", KIND_ENUM, "bosman", "off|bosman|classic", 1, "Attribute colours",
+        "Bosman colours attribute numbers in four bands, red, amber, light green and bright green. Classic goes from dark red for 20 to grey for 1. Off gives no colours."},
+    [OPT_FASTER_DAYS] = {"faster_days", KIND_SWITCH, "on", NULL, 2, "Faster holidays",
+        "Days pass faster while you are on holiday."},
+    [OPT_MATCH_COLUMNS] = {"match_columns", KIND_SWITCH, "on", NULL, 1, "Match columns",
+        "Shows position, condition and match rating together on the match screens in widescreen, and position beside condition in the Condition view of the tactics screen."},
+    [OPT_REMEMBER_WINDOW] = {"remember_window", KIND_SWITCH, "on", NULL, 1, "Keep window",
+        "Opens the window with the size, place and full screen state that it had when you last quit."},
+    [OPT_SAVE_BACKUPS] = {"save_backups", KIND_SWITCH, "on", NULL, 2, "Save backups",
+        "Keeps the last three copies of each save in the folder backups next to the saves."},
+    [OPT_CONDITION_COLOURS] = {"condition_colours", KIND_SWITCH, "on", NULL, 1, "Condition colours",
+        "Colours condition percentages and morale words red, amber or green."},
+    [OPT_DATABASE] = {"database", KIND_ENUM, "3.9.60", "3.9.68|3.9.60|3.9.65", 0, "Database",
+        "The data set of a new game: 3.9.60, 3.9.65, 3.9.68 or folder:<name> for a folder in Databases. The Choose Season screen sets it."},
+    [OPT_SQUAD_VIEWS] = {"squad_views", KIND_SWITCH, "on", NULL, 2, "Team views",
+        "Adds Team views (best XI, squad depth, compare players) to the Assistant drop-down of a squad screen, and the polygon to the comparison of two players."},
+    [OPT_ATTRIBUTE_GROUPS] = {"attribute_groups", KIND_SWITCH, "on", NULL, 1, "Attribute groups",
+        "Shows the attributes of the player profile in Technical, Mental and Physical groups."},
+    [OPT_FOREIGN_COLOURS] = {"foreign_colours", KIND_SWITCH, "on", NULL, 1, "Foreign colours",
+        "Shows in light violet the players who count against the foreign player limit of the club's next match, on the squad and tactics screens."},
+    [OPT_FULL_PLAYER_SEARCH] = {"full_player_search", KIND_SWITCH, "off", NULL, 2, "Full player search",
+        "The player search lists every player, also players that your manager does not know. Applies from the next game day."},
+    [OPT_CHANGING_RULES] = {"changing_rules", KIND_SWITCH, "on", NULL, 2, "Changing rules",
+        "The rules of each league and cup change each July as a new game moves through the seasons. This is the default of a new game, and each game keeps the value it started with."},
     /* 0.6.0 slice 13: the Choose Season screen writes it together with database. */
     [OPT_SEASON] = {"season", KIND_ENUM, "2001/02",
-        "2001/02|2002/03|2003/04|2004/05|2005/06|2006/07|2007/08|2008/09|2009/10|2010/11|2011/12|2012/13|2013/14|2014/15|2015/16|2016/17|2017/18|2018/19|2019/20|2020/21|2021/22|2022/23|2023/24|2024/25|2025/26|2026/27",
-        "season = the season of a new game, 2001/02 to 2026/27. The Choose Season screen sets it together with database."},
+        "2001/02|2002/03|2003/04|2004/05|2005/06|2006/07|2007/08|2008/09|2009/10|2010/11|2011/12|2012/13|2013/14|2014/15|2015/16|2016/17|2017/18|2018/19|2019/20|2020/21|2021/22|2022/23|2023/24|2024/25|2025/26|2026/27", 0, "Season",
+        "The season of a new game, 2001/02 to 2026/27. The Choose Season screen sets it."},
     /* 0.7.0 slice 4: read at each lobby request (net_lobby.c). */
-    [OPT_ONLINE_PLAY] = {"online_play", KIND_SWITCH, "on", NULL,
-        "online_play = on shows online games in the game list and puts a network game that you host in the online list. off shows LAN games only and never contacts the online service."},
+    [OPT_ONLINE_PLAY] = {"online_play", KIND_SWITCH, "on", NULL, 3, "Online play",
+        "Shows online games in the game list and lists a network game that you host online. Off shows LAN games only and never contacts the online service."},
     /* 0.7.0 slice 6 (Q38): the Network tab of the Options box sets it; the join check reads it (net_lobby.c). */
-    [OPT_GAME_PASSWORD] = {"game_password", KIND_TEXT, "", NULL,
-        "game_password = the password that a human manager types to join a network game that you host. Empty: no password."},
+    [OPT_GAME_PASSWORD] = {"game_password", KIND_TEXT, "", NULL, 3, "Game password",
+        "The password that a human manager types to join a network game that you host. Empty means no password."},
     /* 0.7.3 slice 13 (issue 140): read at each new number (squad_numbers.c). */
-    [OPT_SQUAD_NUMBERS_99] = {"squad_numbers_99", KIND_SWITCH, "off", NULL,
-        "squad_numbers_99 = on lets a new game keep database squad numbers from 51 to 99, and gives a signing a number up to 99 when 1 to 50 are taken. off gives no new number above 50. In a network game the host's setting applies."},
+    [OPT_SQUAD_NUMBERS_99] = {"squad_numbers_99", KIND_SWITCH, "off", NULL, 4, "Numbers 1 to 99",
+        "A new game keeps database squad numbers from 51 to 99, and a signing gets a number up to 99 when 1 to 50 are taken. In a network game the host's setting applies."},
     /* 0.8.0 slice 15 (issue 123): read when a squad list is built (star_players.c). */
-    [OPT_STAR_PLAYERS] = {"star_players", KIND_SWITCH, "on", NULL,
-        "star_players = on shows a star beside the three best players of a squad list, by the best XI rating (only the attributes that your manager can see). It changes no game decision."},
+    [OPT_STAR_PLAYERS] = {"star_players", KIND_SWITCH, "on", NULL, 4, "Star players",
+        "A star beside the three best players of a squad list, by the best XI rating from the attributes that your manager can see. It changes no game decision."},
     /* 0.8.5 (issue 249): read when a squad list is built (star_players.c). */
-    [OPT_STAR_STYLE] = {"star_style", KIND_ENUM, "star", "star|asterisk",
-        "star_style = asterisk marks the three best players of your own squad list as the original marks those of other clubs, with a * after the name in white, in place of the yellow star. With asterisk, computer clubs show only the original's * and no star. Needs star_players = on."},
+    [OPT_STAR_STYLE] = {"star_style", KIND_ENUM, "star", "star|asterisk", 4, "Star style",
+        "Asterisk marks your own three best players with a white * after the name, as the original marks other clubs, and computer clubs show no star. Needs Star players on."},
     /* 0.8.0 slice 30 (issues 218, 222): read at each use. */
-    [OPT_ANY_CLUB_FINANCES] = {"any_club_finances", KIND_SWITCH, "on", NULL,
-        "any_club_finances = on shows the finances of any club on its Info page, not only those of your own club. The club of another human manager stays private. It changes no money."},
-    [OPT_PAUSE_MINOR_INJURY] = {"pause_minor_injury", KIND_SWITCH, "off", NULL,
-        "pause_minor_injury = on pauses the match and opens your tactics after a minor injury of one of your players, at the next stop in play."},
+    [OPT_ANY_CLUB_FINANCES] = {"any_club_finances", KIND_SWITCH, "on", NULL, 2, "Any club finances",
+        "Shows the finances of any club on its Info page. The club of another human manager stays private. It changes no money."},
+    [OPT_PAUSE_MINOR_INJURY] = {"pause_minor_injury", KIND_SWITCH, "off", NULL, 2, "Pause on injury",
+        "After a minor injury of one of your players, the match pauses at the next stop in play and opens your tactics."},
     /* 0.8.0 slice 20 (issues 75, 108, 79): display and planning views only. */
-    [OPT_POSITION_COLOURS] = {"position_colours", KIND_SWITCH, "off", NULL,
-        "position_colours = on colours the positions text of your first eleven in the squad list, and the names on the Best XI cards, by how well the player suits the position: green for 15 or more, amber for 10 to 14, red below 10. off keeps the original colours. It changes no game decision."},
-    [OPT_KEY_ATTRIBUTES] = {"key_attributes", KIND_SWITCH, "off", NULL,
-        "key_attributes = on shows the names of the key attributes of a player's main position in light cyan on his profile (the same attributes that the assistant uses to pick a team). It shows no value that the game hides."},
-    [OPT_PLAN_INJURED] = {"plan_injured", KIND_SWITCH, "off", NULL,
-        "plan_injured = on makes the Best XI screen count injured players as fit, for planning before a season. It changes no game decision and does not change Pick best team."},
-    [OPT_HIDE_GREY] = {"hide_grey", KIND_SWITCH, "off", NULL,
-        "hide_grey = on leaves out of the Best XI screen the players who cannot play the next match for a reason other than injury (away with a national team, a ban, a loan or the competition's rules)."},
+    [OPT_POSITION_COLOURS] = {"position_colours", KIND_SWITCH, "off", NULL, 4, "Position colours",
+        "Colours the positions of your first eleven and the Best XI names by fit: green for 15 or more, amber for 10 to 14, red below 10. It changes no game decision."},
+    [OPT_KEY_ATTRIBUTES] = {"key_attributes", KIND_SWITCH, "off", NULL, 4, "Key attributes",
+        "Shows in light cyan on the profile the key attributes of a player's main position, the ones that the assistant uses to pick a team. It shows no hidden value."},
+    [OPT_PLAN_INJURED] = {"plan_injured", KIND_SWITCH, "off", NULL, 4, "Plan with injured",
+        "The Best XI screen counts injured players as fit, for planning. It changes no game decision and does not change Pick best team."},
+    [OPT_HIDE_GREY] = {"hide_grey", KIND_SWITCH, "off", NULL, 4, "Hide unavailable",
+        "The Best XI screen leaves out players who cannot play the next match for a reason other than injury, such as a ban, a loan or a national team."},
     /* 0.8.0 slice 18 (issues 60, 82, 83, 103, 105, 118): display only, each default is today's look. */
-    [OPT_TEXT_SIZE] = {"text_size", KIND_ENUM, "normal", "normal|large",
-        "text_size = large draws the text of widescreen mode about 20 percent bigger. Read at start. Classic mode and the Traditional font keep their size."},
-    [OPT_SIDE_BAR_TEXT] = {"side_bar_text", KIND_ENUM, "normal", "normal|large",
-        "side_bar_text = large draws the items of the side bar (the date, Continue Game, the manager's name, Competitions, Nations & Clubs, Find, Game Options) in a bigger font, in widescreen mode only."},
-    [OPT_RATING_COLOURS] = {"rating_colours", KIND_SWITCH, "off", NULL,
-        "rating_colours = on colours the match ratings of the match screens: red below 5, amber 5 and 6, light green 7, bright green from 8."},
-    [OPT_CARD_ICONS] = {"card_icons", KIND_ENUM, "normal", "normal|small",
-        "card_icons = small draws the yellow and red card boxes of the Player Ratings view of the match screen narrower."},
-    [OPT_ASSIST_ICONS] = {"assist_icons", KIND_SWITCH, "off", NULL,
-        "assist_icons = on adds a column to the Player Ratings view of the match screen with an A for each assist of a player."},
-    [OPT_GOAL_DIFFERENCE] = {"goal_difference", KIND_SWITCH, "off", NULL,
-        "goal_difference = on adds a GD column (goals for minus goals against) to the league tables of the competition screen."},
-    [OPT_SQUAD_COLUMNS] = {"squad_columns", KIND_ENUM, "two", "two|three",
-        "squad_columns = three lists the players of the Position(s) squad view in three columns instead of two (widescreen only)."},
+    [OPT_TEXT_SIZE] = {"text_size", KIND_ENUM, "normal", "normal|large", 1, "Text size",
+        "Large draws the text of widescreen mode about 20 percent bigger. Applies at the next start. Classic mode and the Traditional font keep their size."},
+    [OPT_SIDE_BAR_TEXT] = {"side_bar_text", KIND_ENUM, "normal", "normal|large", 1, "Side bar text",
+        "Large draws the items of the side bar, such as the date, Continue Game and Find, in a bigger font. Widescreen only."},
+    [OPT_RATING_COLOURS] = {"rating_colours", KIND_SWITCH, "off", NULL, 1, "Rating colours",
+        "Colours the match ratings of the match screens: red below 5, amber for 5 and 6, light green for 7, bright green from 8."},
+    [OPT_CARD_ICONS] = {"card_icons", KIND_ENUM, "normal", "normal|small", 1, "Card icons",
+        "Small draws the yellow and red card boxes of the Player Ratings view of the match screen narrower."},
+    [OPT_ASSIST_ICONS] = {"assist_icons", KIND_SWITCH, "off", NULL, 1, "Assist icons",
+        "Adds a column to the Player Ratings view of the match screen with an A for each assist."},
+    [OPT_GOAL_DIFFERENCE] = {"goal_difference", KIND_SWITCH, "off", NULL, 4, "Goal difference",
+        "Adds a GD column, goals for minus goals against, to the league tables."},
+    [OPT_SQUAD_COLUMNS] = {"squad_columns", KIND_ENUM, "two", "two|three", 4, "Squad columns",
+        "Three lists the players of the Position(s) squad view in three columns. Widescreen only."},
     /* 0.8.0 slice 21 (issue 122): read when a profile is built (groups.c). */
-    [OPT_HIDDEN_ATTRIBUTES] = {"hidden_attributes", KIND_ENUM, "off", "off|page|column",
-        "hidden_attributes = page adds a button to the attribute table of the profile. It shows a second page with the attributes that the original hides (injury proneness, consistency, ambition, loyalty and others). column shows eleven of them in a fourth column beside the others. With attribute_groups = off the profile keeps the original's layout. An old on means page."},
-    [OPT_CLEAN_SHEETS] = {"clean_sheets", KIND_SWITCH, "off", NULL,
-        "clean_sheets = on counts the clean sheets of goalkeepers from now on and shows them in the column CS of their statistics, in place of the shots on target percentage. The counts go into the saved game."},
-    [OPT_SCOUT_RATING] = {"scout_rating", KIND_SWITCH, "off", NULL,
-        "scout_rating = on keeps the stars of the last scout report on each player from now on and shows them on the profile. The ratings go into the saved game."},
+    [OPT_HIDDEN_ATTRIBUTES] = {"hidden_attributes", KIND_ENUM, "off", "off|page|column", 4, "Hidden attributes",
+        "Page adds a button to the profile for a second page with the attributes that the original hides. Column shows eleven of them in a fourth column."},
+    [OPT_CLEAN_SHEETS] = {"clean_sheets", KIND_SWITCH, "off", NULL, 4, "Clean sheets",
+        "Counts the clean sheets of goalkeepers from now on and shows them in a CS column of their statistics, in place of the shots on target percentage. The counts go into the save."},
+    [OPT_SCOUT_RATING] = {"scout_rating", KIND_SWITCH, "off", NULL, 4, "Last scout rating",
+        "Keeps the stars of the last scout report on each player from now on and shows them on the profile. The ratings go into the save."},
     /* 0.8.4 (issue 231): read when a profile is built (ability.c). */
-    [OPT_SHOW_ABILITY] = {"show_ability", KIND_SWITCH, "off", NULL,
-        "show_ability = on shows the current ability and the potential ability of a player (1 to 200) after the Born line of his profile. The original shows neither."},
+    [OPT_SHOW_ABILITY] = {"show_ability", KIND_SWITCH, "off", NULL, 4, "Ability",
+        "Shows the current and potential ability of a player, 1 to 200, after the Born line of his profile. The original shows neither."},
     /* Issue 230: read when a table is built (table_places.c). */
-    [OPT_TABLE_COLOURS] = {"table_colours", KIND_SWITCH, "off", NULL,
-        "table_colours = on colours the position of each club in the league tables of the competition screen by its place: Champions League, Europa League and Conference League places in Europe, promotion and play-off places, relegation play-off and relegation places, with a line where each European group of places ends. The places follow the rules of the season. Overall view only."},
-    [OPT_STAFF_ATTRIBUTES] = {"staff_attributes", KIND_SWITCH, "off", NULL,
-        "staff_attributes = on shows the Profile tab of human managers, with their attributes, and the views of club chairmen on their profile."},
+    [OPT_TABLE_COLOURS] = {"table_colours", KIND_SWITCH, "off", NULL, 1, "Table colours",
+        "Colours the position of each club in league tables by its European, promotion, play-off or relegation place, with a line under each European group. Overall view only."},
+    [OPT_STAFF_ATTRIBUTES] = {"staff_attributes", KIND_SWITCH, "off", NULL, 4, "Staff attributes",
+        "Gives human managers a Profile tab with their attributes, and club chairmen a profile with their views."},
     /* Game updates U2: read at start (update_notice.c). skip_version is written by the notice, not by a row. */
-    [OPT_CHECK_UPDATES] = {"check_updates", KIND_SWITCH, "on", NULL,
-        "check_updates = on looks once a day at start for a new Bosman Edition and shows a notice on the start screen. It sends no player data and never changes a game. off never contacts the project site."},
-    [OPT_SKIP_VERSION] = {"skip_version", KIND_TEXT, "", NULL,
-        "skip_version = the version of the last Skip this version of the update notice. The notice names only a newer version. Empty: none skipped."},
+    [OPT_CHECK_UPDATES] = {"check_updates", KIND_SWITCH, "on", NULL, 3, "Check for updates",
+        "Looks once a day at start for a new Bosman Edition and shows a notice on the start screen. It sends no player data. Off never contacts the project site."},
+    [OPT_SKIP_VERSION] = {"skip_version", KIND_TEXT, "", NULL, 0, "Skip this version",
+        "The version that Skip this version of the update notice hides. The notice then names only a newer version. Empty means none is skipped."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
-#define X(NAME, id, heading, key, values, first, label) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, \
-        key " = " values " (" label "). A rule option of a new game. Each game keeps the value it started with."},
+#define X(NAME, id, heading, key, values, first, label, desc) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, 5, \
+        label, desc},
     RULE_LIST(X)
 #undef X
 };
 
 #define TEXT_MAX 1100
-/* The comment line of an option in settings.txt. */
+
+/* The values of an option as its comment shows them: "on|off" for a switch, a word in <> for a text. */
+static const char *shown_values(int id)
+{
+    if (defs[id].kind == KIND_SWITCH) return "on|off";
+    if (defs[id].kind == KIND_ENUM) return defs[id].values;
+    return id == OPT_SAVE_FOLDER ? "<folder>" : id == OPT_GAME_PASSWORD ? "<password>" : "<version>";
+}
+
+/* The comment line of an option in settings.txt: its values, its label and its description. A rule option adds that
+ * a game keeps it, and long_game_repair that its line does nothing (a new game always starts with it off). */
 static const char *comment_of(int id)
 {
-    if (id == OPT_RULE_LONG_GAME_REPAIR)
-        return "long_game_repair = off|on (Long game repair (Positioning)). This line does nothing. A new game always "
-               "starts with it off, and the Repair button of the Rules tab turns it on in a running game.";
-    return defs[id].comment;
+    static char comments[OPT_COUNT][TEXT_MAX];
+    if (!comments[id][0]) {
+        const char *more = id == OPT_RULE_LONG_GAME_REPAIR ? " This line does nothing: the Repair button of the Rules tab "
+                                                             "turns it on in a running game."
+                           : defs[id].tab == 5        ? " A rule option of a new game. Each game keeps the value it started with."
+                           : id == OPT_ATTRIBUTE_COLOURS ? " An old on means bosman."
+                           : id == OPT_HIDDEN_ATTRIBUTES ? " With attribute_groups = off the profile keeps the original's layout. "
+                                                           "An old on means page."
+                                                         : "";
+        snprintf(comments[id], TEXT_MAX, "%s = %s (%s). %s%s", defs[id].name, shown_values(id), defs[id].label,
+                 defs[id].desc, more);
+    }
+    return comments[id];
 }
+
+const char *options_label(OptionId id) { return (unsigned)id < OPT_COUNT ? defs[id].label : ""; }
+const char *options_description(OptionId id) { return (unsigned)id < OPT_COUNT ? defs[id].desc : ""; }
+int options_tab(OptionId id) { return (unsigned)id < OPT_COUNT ? defs[id].tab : 0; }
+const char *options_default(OptionId id) { return (unsigned)id < OPT_COUNT ? defs[id].def : ""; }
+const char *options_values(OptionId id) { return (unsigned)id < OPT_COUNT ? shown_values(id) : ""; }
+const char *options_comment(OptionId id) { return (unsigned)id < OPT_COUNT ? comment_of(id) : ""; }
 
 static char text_value[OPT_COUNT][TEXT_MAX];   /* the current text of each option */
 static int present[OPT_COUNT];                 /* the file has a line for the option */
@@ -265,6 +293,8 @@ static void read_line(const char *path, char *line)
     }
 }
 
+static void refresh_comments(const char *path);
+
 void options_load(const char *path)
 {
     reset();
@@ -303,6 +333,7 @@ void options_load(const char *path)
             read_line(path, line);
         }
         fclose(f);
+        refresh_comments(path);
     }
 
     /* The test switch RECOMP_SEASON_CODE=off (Q342, season.c) writes no season line: the file stays as a
@@ -341,7 +372,7 @@ int options_bool(OptionId id)
 const char *options_string(OptionId id)
 {
     if (!loaded) reset();
-    return id < OPT_COUNT ? text_value[id] : "";
+    return (unsigned)id < OPT_COUNT ? text_value[id] : "";
 }
 
 int options_enum(OptionId id)
@@ -436,6 +467,83 @@ static int replace_file(const char *tmp_path, const char *path)
     }
     host_unlink(bak_path);
     return 1;
+}
+
+/* An option line whose comment line above it is an older text of its own comment ("# <name> = ..."): that comment
+ * gets the text of this version, so the file keeps saying what each option does. Every other line, comment and line
+ * end stays. Comments that the player wrote stay too: only a comment that starts with "# <name> = " is replaced. The
+ * file is written only when a comment changed, through a temporary file as options_set does. */
+static void refresh_comments(const char *path)
+{
+    size_t size = 0;
+    int missing = 0;
+    char *text = read_whole(path, &size, &missing);
+    if (!text) return;
+    if (strlen(text) != size) { free(text); return; }       /* not plain text: leave it */
+    size_t room = size * 2 + 65536, o = 0;
+    char *out = malloc(room);
+    if (!out) { free(text); return; }
+    int changed = 0;
+    const char *prev = NULL;                                 /* the line before, and its length without its end */
+    size_t prev_len = 0, prev_out = 0;
+    for (const char *line = text; *line;) {
+        const char *nl = strchr(line, '\n');
+        size_t full = nl ? (size_t)(nl - line + 1) : strlen(line), len = full;
+        if (len && line[len - 1] == '\n') len--;
+        if (len && line[len - 1] == '\r') len--;
+        size_t at = o;
+        memcpy(out + o, line, full);
+        o += full;
+        /* The key of an option line. */
+        const char *p = line;
+        while (p < line + len && (*p == ' ' || *p == '\t')) p++;
+        char key[64];
+        size_t n = 0;
+        while (p < line + len && (isalnum((unsigned char)*p) || *p == '_')) {
+            if (n < sizeof key - 1) key[n++] = (char)tolower((unsigned char)*p);
+            p++;
+        }
+        key[n] = 0;
+        while (p < line + len && (*p == ' ' || *p == '\t')) p++;
+        if (n && p < line + len && *p == '=' && prev) {
+            for (int id = 0; id < OPT_COUNT; id++) {
+                if (strcmp(key, defs[id].name)) continue;
+                char head[80], want[TEXT_MAX + 4];
+                snprintf(head, sizeof head, "# %s = ", defs[id].name);
+                snprintf(want, sizeof want, "# %s", comment_of(id));
+                if (prev_len >= strlen(head) && !strncmp(prev, head, strlen(head)) &&
+                    (prev_len != strlen(want) || strncmp(prev, want, prev_len))) {
+                    /* Put the new comment in place of the old one, before this line. */
+                    size_t w = strlen(want), tail = o - (prev_out + prev_len);
+                    if (prev_out + w + tail + 1 > room) break;
+                    memmove(out + prev_out + w, out + prev_out + prev_len, tail);
+                    memcpy(out + prev_out, want, w);
+                    o = prev_out + w + tail;
+                    at = o - full;
+                    changed = 1;
+                }
+                break;
+            }
+        }
+        prev = line;
+        prev_len = len;
+        prev_out = at;
+        line += full;
+        if (o + TEXT_MAX * 2 > room) break;                  /* cannot happen: room is twice the file and more */
+    }
+    if (changed && o + TEXT_MAX * 2 <= room) {
+        char tmp_path[TEXT_MAX + 8];
+        snprintf(tmp_path, sizeof tmp_path, "%s.tmp", path);
+        FILE *f = host_fopen(tmp_path, "wb");
+        int ok = f && fwrite(out, 1, o, f) == o;
+        if (f && fclose(f)) ok = 0;
+        if (!ok || !replace_file(tmp_path, path)) {
+            host_unlink(tmp_path);
+            fprintf(stderr, "cm0102_recomp: cannot write %s, so its comments keep their old text\n", path);
+        }
+    }
+    free(out);
+    free(text);
 }
 
 /* Writes the option to the settings file. 1 when the file is written or already has the value. */
@@ -541,5 +649,5 @@ int options_set_enum(OptionId id, const char *value)
 
 const char *options_name(OptionId id)
 {
-    return id < OPT_COUNT ? defs[id].name : "";
+    return (unsigned)id < OPT_COUNT ? defs[id].name : "";
 }

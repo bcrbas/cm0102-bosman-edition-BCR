@@ -297,6 +297,9 @@ int win_cursor_shape(uint32_t handle);          /* an SDL_SystemCursor for a cur
 void names_after_poll(void);                    /* after each input poll: the name under the mouse */
 void names_draw(struct SDL_Renderer *renderer); /* the line under it, on the shown frame */
 void names_draw_surface(struct SDL_Surface *s); /* the same line on a screen dump */
+void option_help_after_poll(void);              /* the description line of the Options box (option_help.c) */
+void option_help_draw(struct SDL_Renderer *renderer);
+void option_help_draw_surface(struct SDL_Surface *s);
 /* The SDL window, renderer and picture texture of user32.c, NULL before the window opens. */
 struct SDL_Window;
 struct SDL_Texture;

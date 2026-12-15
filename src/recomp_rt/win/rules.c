@@ -24,12 +24,10 @@
 #define PART_SIZE (HEAD + RULE_IDS)
 #define PART_MAX (1u << 20)        /* only stops a damaged row from asking for a block of gigabytes */
 
-const char *const rule_headings[RULE_HEADINGS] = {
-    "Contracts and transfers", "Loans", "Players and regens", "Manager", "Match engine", "Money",
-};
+const char *const rule_headings[RULE_HEADINGS] = {RULE_HEADING_NAMES};
 
 const RuleRow rule_rows[] = {
-#define X(NAME, id, heading, key, values, first, label) {id, OPT_RULE_##NAME, heading, key, values, label, first},
+#define X(NAME, id, heading, key, values, first, label, desc) {id, OPT_RULE_##NAME, heading, key, values, label, first},
     RULE_LIST(X)
 #undef X
 };
