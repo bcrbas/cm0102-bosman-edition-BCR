@@ -516,7 +516,16 @@ def main(argv):
                 host.wait(timeout=240 * slow + (remote_wait if remote else 0))
             except subprocess.TimeoutExpired:
                 pass
-            after = lobby_games(lobby_url) if lobby else None
+            # The lobby drops the game when the host's close request arrives. Read the list for up to 30 s, as
+            # one read right after the quit can come before that request or fail on the network (relay-4 flake).
+            after = None
+            if lobby:
+                until = time.time() + 30
+                while True:
+                    after = lobby_games(lobby_url)
+                    if (after is not None and not [x for x in after if x.get("name") == GAME_NAME]) or time.time() > until:
+                        break
+                    time.sleep(2)
         finally:
             for _, p, err in procs + [("host", host, host_err)]:
                 if p.poll() is None:
@@ -610,7 +619,7 @@ def main(argv):
             check(full.count >= 1, f"join4's lobby got {full.count} requests")
         if lobby:
             check(after is not None and not [x for x in after if x.get("name") == GAME_NAME],
-                  "10 the lobby lists no game after the host quit")
+                  f"10 the lobby lists no game after the host quit: {after}")
 
         for name in ["host"] + [x[0] for x in specs]:
             path = os.path.join(shots, f"{name}-net.log")
