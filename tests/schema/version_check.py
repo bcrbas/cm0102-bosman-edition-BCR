@@ -136,6 +136,16 @@ def consistent(schema):
         for f in t.get("fields", []):
             for k in set(f) - line_fields:
                 problems.append(f"field {name}.{f.get('name')} has the key {k}, which no version knows")
+        if t.get("applied") not in ("start", "before_start", "national_teams", "front_end", "never"):
+            problems.append(f"line type {name} has the applied value {t.get('applied')}, which no version knows")
+    for f in setup.get("person_fields", []) + [f for t in setup.get("line_types", {}).values()
+                                               for f in t.get("fields", [])]:
+        if f.get("kind") not in ("text", "club", "number", "day_month_year"):
+            problems.append(f"field {f.get('name')} has the kind {f.get('kind')}, which no version knows")
+    for key in ("injuries", "injury_aliases"):
+        for e in setup.get(key, []):
+            for k in set(e) - {"name", "bytes_compared", "id"}:
+                problems.append(f"{key} item {e.get('name')} has the key {k}, which no version knows")
     ids = {}
     for name, t in schema.get("tables", {}).items():
         for tid in t.get("database", {}).get("table_ids", []):

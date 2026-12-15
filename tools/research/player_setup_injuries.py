@@ -9,7 +9,7 @@ push length, push name, push token, call strncmp 0x946fa0, then "mov al, id" (or
 equal. The last name (ARTHRITIS) gives 76 when equal and 75 when not (0x7a39fd). The length is often shorter than
 the name, so the first name that shares those letters wins. The tool lists each name with its length and id, then
 the names that give their own injury and those that give another one. With --check it exits 1 when schema.json's
-text_files player_setup.cfg injuries, injury_aliases and default_injury differ from the code.
+text_files player_setup.cfg injuries, injury_aliases (names, lengths, ids) and default_injury differ from the code.
 
 Needs capstone (pip install capstone).
 """
@@ -69,12 +69,13 @@ def main(argv):
     other = [(n, game_id(rows, n)) for n, _, i in rows if game_id(rows, n) != i]
     for n, length, i in rows:
         print(f"{n}\t{length}\t{i}\t{game_id(rows, n)}")
-    print(f"{len(own)} names give their own injury, {len(other)} give another one, any other name {LAST_OTHER}")
+    print(f"{len(own)} names give their own injury, {len(other)} give another one, a name that matches none {LAST_OTHER}")
     if "--check" in argv:
         f = json.load(open(argv[argv.index("--check") + 1], encoding="utf-8"))["text_files"]["player_setup.cfg"]
-        want = ([[n, i] for n, i in own], [[n, i] for n, i in other], LAST_OTHER)
-        have = ([[e["name"], e["id"]] for e in f["injuries"]], [[e["name"], e["id"]] for e in f["injury_aliases"]],
-                f["default_injury"])
+        length = {n: k for n, k, _ in rows}
+        want = ([[n, length[n], i] for n, i in own], [[n, length[n], i] for n, i in other], LAST_OTHER)
+        have = ([[e["name"], e["bytes_compared"], e["id"]] for e in f["injuries"]],
+                [[e["name"], e["bytes_compared"], e["id"]] for e in f["injury_aliases"]], f["default_injury"])
         if have != want:
             print("FAIL  schema.json's injury names differ from the code")
             return 1

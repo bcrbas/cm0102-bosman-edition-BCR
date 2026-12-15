@@ -48,7 +48,8 @@
     "not know. Within one version a later game release only adds: keys at the top level and in save, "   \
     "records, tables, types, sectioned parts, table ids and parts at the end of a table's lists, the "     \
     "database or save key of a table whose layout became known, and in text_files: files, keys of a file, " \
-    "line types, and names at the end of a file's injury lists. A table, part or record whose layout is " \
+    "line types, and names at the end of a file's injury lists; a new kind or applied value is no "     \
+    "addition. A table, part or record whose layout is "                                             \
     "not known has no key, never null, so a later layout is an addition. Notes (note, *_note) and this "  \
     "text may be reworded but say the same about the bytes. Any other change (a key in a record, field, "  \
     "section or sectioned part, a field's name, offset, size, type, count or target, a section, a value) " \
@@ -880,90 +881,91 @@ static int dump_database(const char *data, const char *dir)
    tests/schema/version_check.py lets text_files, each file, its line_types and its injuries grow within a version. */
 typedef struct {
     const char *name;
+    s32 compared;            /* the length of the strncmp of 0x7a32e0 */
     s32 id;
 } setup_injury_t;
 
 static const setup_injury_t setup_injuries[] = {
-    {"COLD", 0},
-    {"FLU", 1},
-    {"VIRUS", 2},
-    {"FOOD_POISONING", 3},
-    {"SERIOUS_VIRAL_INFECTION", 4},
-    {"TWISTED_ANKLE", 5},
-    {"SPRAINED_ANKLE", 6},
-    {"DAMAGED_FOOT", 7},
-    {"STUBBED_TOE", 8},
-    {"DAMAGED_HEEL", 9},
-    {"BROKEN_TOE", 10},
-    {"STRAINED_ANKLE_LIG", 11},
-    {"DAMAGED_ACHILLES_TEN", 12},
-    {"CHEMOTHERAPY", 80},
-    {"TORN_ANKLE_LIG", 13},
-    {"BROKEN_ANKLE", 14},
-    {"BROKEN_FOOT", 15},
-    {"BRUISED_SHIN", 16},
-    {"CALF_STRAIN", 17},
-    {"TORN_CALF_MUSCLE", 18},
-    {"GASHED_LEG_1", 19},
-    {"SHIN_SPLINTS", 20},
-    {"BROKEN_LEG_1", 21},
-    {"TWISTED_KNEE", 22},
-    {"STRAINED_KNEE_LIG", 23},
-    {"DAMAGED_KNEE_CAP", 24},
-    {"TORN_KNEE_LIG", 26},
-    {"DAMAGED_CRUCIATE_LIG", 27},
-    {"PULLED_HAMSTRING", 28},
-    {"BRUISED_THIGH", 29},
-    {"THIGH_STRAIN", 30},
-    {"TORN_HAMSTRING", 31},
-    {"DEAD_LEG", 32},
-    {"GROIN_STRAIN", 35},
-    {"TORN_GROIN_MUSCLE", 36},
-    {"HIP_INJURY", 37},
-    {"BROKEN_PELVIS", 38},
-    {"BRUISED_RIB", 39},
-    {"CHEST_INJURY", 40},
-    {"BACK_STRAIN", 41},
-    {"FRACTURED_RIBS", 42},
-    {"BROKEN_RIBS", 43},
-    {"SLIPPED_DISC", 44},
-    {"DAMAGED_SPINE", 45},
-    {"STUBBED_FINGER", 46},
-    {"CUT_HAND", 47},
-    {"BROKEN_FINGER", 48},
-    {"BROKEN_HAND", 49},
-    {"SPRAINED_WRIST", 50},
-    {"DAMAGED_ELBOW", 52},
-    {"FRACTURED_WRIST", 53},
-    {"GASHED_ARM", 54},
-    {"FRACTURED_ARM", 55},
-    {"BROKEN_WRIST", 56},
-    {"BROKEN_ARM", 57},
-    {"DAMAGED_SHOULDER", 58},
-    {"DISLOCATED_SHOULDER", 59},
-    {"BROKEN_SHOULDER", 60},
-    {"STRAINED_NECK", 61},
-    {"DAMAGED_NECK", 62},
-    {"BROKEN_COLLARBONE", 63},
-    {"BRUISED_HEAD", 64},
-    {"FACIAL_INJURY", 65},
-    {"BRUISED_JAW", 67},
-    {"CONCUSSION", 68},
-    {"BROKEN_NOSE", 69},
-    {"FRACTURED_JAW", 70},
-    {"FRACTURED_CHEEKBONE", 72},
-    {"ARTHRITIS", 76},
+    {"COLD", 4, 0},
+    {"FLU", 3, 1},
+    {"VIRUS", 5, 2},
+    {"FOOD_POISONING", 10, 3},
+    {"SERIOUS_VIRAL_INFECTION", 10, 4},
+    {"TWISTED_ANKLE", 10, 5},
+    {"SPRAINED_ANKLE", 10, 6},
+    {"DAMAGED_FOOT", 10, 7},
+    {"STUBBED_TOE", 10, 8},
+    {"DAMAGED_HEEL", 10, 9},
+    {"BROKEN_TOE", 10, 10},
+    {"STRAINED_ANKLE_LIG", 15, 11},
+    {"DAMAGED_ACHILLES_TEN", 15, 12},
+    {"CHEMOTHERAPY", 10, 80},
+    {"TORN_ANKLE_LIG", 10, 13},
+    {"BROKEN_ANKLE", 10, 14},
+    {"BROKEN_FOOT", 10, 15},
+    {"BRUISED_SHIN", 10, 16},
+    {"CALF_STRAIN", 10, 17},
+    {"TORN_CALF_MUSCLE", 10, 18},
+    {"GASHED_LEG_1", 10, 19},
+    {"SHIN_SPLINTS", 10, 20},
+    {"BROKEN_LEG_1", 10, 21},
+    {"TWISTED_KNEE", 10, 22},
+    {"STRAINED_KNEE_LIG", 10, 23},
+    {"DAMAGED_KNEE_CAP", 10, 24},
+    {"TORN_KNEE_LIG", 10, 26},
+    {"DAMAGED_CRUCIATE_LIG", 10, 27},
+    {"PULLED_HAMSTRING", 10, 28},
+    {"BRUISED_THIGH", 10, 29},
+    {"THIGH_STRAIN", 10, 30},
+    {"TORN_HAMSTRING", 10, 31},
+    {"DEAD_LEG", 10, 32},
+    {"GROIN_STRAIN", 10, 35},
+    {"TORN_GROIN_MUSCLE", 10, 36},
+    {"HIP_INJURY", 5, 37},
+    {"BROKEN_PELVIS", 10, 38},
+    {"BRUISED_RIB", 10, 39},
+    {"CHEST_INJURY", 10, 40},
+    {"BACK_STRAIN", 10, 41},
+    {"FRACTURED_RIBS", 14, 42},
+    {"BROKEN_RIBS", 10, 43},
+    {"SLIPPED_DISC", 10, 44},
+    {"DAMAGED_SPINE", 10, 45},
+    {"STUBBED_FINGER", 10, 46},
+    {"CUT_HAND", 5, 47},
+    {"BROKEN_FINGER", 10, 48},
+    {"BROKEN_HAND", 10, 49},
+    {"SPRAINED_WRIST", 10, 50},
+    {"DAMAGED_ELBOW", 10, 52},
+    {"FRACTURED_WRIST", 15, 53},
+    {"GASHED_ARM", 5, 54},
+    {"FRACTURED_ARM", 13, 55},
+    {"BROKEN_WRIST", 10, 56},
+    {"BROKEN_ARM", 10, 57},
+    {"DAMAGED_SHOULDER", 10, 58},
+    {"DISLOCATED_SHOULDER", 10, 59},
+    {"BROKEN_SHOULDER", 10, 60},
+    {"STRAINED_NECK", 10, 61},
+    {"DAMAGED_NECK", 10, 62},
+    {"BROKEN_COLLARBONE", 10, 63},
+    {"BRUISED_HEAD", 10, 64},
+    {"FACIAL_INJURY", 10, 65},
+    {"BRUISED_JAW", 10, 67},
+    {"CONCUSSION", 5, 68},
+    {"BROKEN_NOSE", 5, 69},
+    {"FRACTURED_JAW", 13, 70},
+    {"FRACTURED_CHEEKBONE", 19, 72},
+    {"ARTHRITIS", 8, 76},
 };
 
 /* Names in the game's list that give another injury: the compare of 0x7a32e0 is shorter than the name. */
 static const setup_injury_t setup_injury_aliases[] = {
-    {"DAMAGED_KNEE_CART", 24},
-    {"GASHED_LEG_2", 19},
-    {"BROKEN_LEG_2", 21},
-    {"GASHED_HEAD", 54},
-    {"DISLOCATED_JAW", 59},
-    {"BROKEN_CHEEKBONE", 69},
-    {"BROKEN_JAW", 69},
+    {"DAMAGED_KNEE_CART", 10, 24},
+    {"GASHED_LEG_2", 10, 19},
+    {"BROKEN_LEG_2", 10, 21},
+    {"GASHED_HEAD", 5, 54},
+    {"DISLOCATED_JAW", 10, 59},
+    {"BROKEN_CHEEKBONE", 10, 69},
+    {"BROKEN_JAW", 10, 69},
 };
 
 typedef struct {
@@ -974,18 +976,21 @@ typedef struct {
     const char *note;
 } setup_type_t;
 
-#define SETUP_CLUB(n) "{\"name\": \"" n "\", \"kind\": \"club\"}"
+#define SETUP_CLUB(n) "{\"name\": \"" n "\", \"kind\": \"club\", \"bytes_compared\": 51}"
 #define SETUP_DATE(n) "{\"name\": \"" n "\", \"kind\": \"day_month_year\"}"
 #define SETUP_NUMBER(n) "{\"name\": \"" n "\", \"kind\": \"number\"}"
 
 static const setup_type_t setup_types[] = {
     {"INJURY", 1, "start",
      "{\"name\": \"injury\", \"kind\": \"text\", \"note\": \"a name of injuries, or PERMANENT_ or FUTURE_PERMANENT_ "
-     "before a name\"}, {\"name\": \"level\", \"kind\": \"number\", \"optional\": true, \"note\": \"required "
-     "after a PERMANENT_ or FUTURE_PERMANENT_ name and absent after a plain name (0x7a4430..0x7a44c4); without it "
-     "the injury is 75 and not permanent, or the level is undefined (0x7a444d). For FUTURE_PERMANENT_: 0 stores "
-     "nothing, a negative level is a chance (random(-level / 10) must be 0, then level 1 is stored; the 3.9.68 "
-     "file uses -20 and -30), and only some injuries can be stored (0x62d317..0x62d3d2)\"}",
+     "before a name\"}, {\"name\": \"level\", \"kind\": \"number\", \"note\": \"one signed byte, -128 to 127 "
+     "(0x62d250 takes the low byte). The game reads it only after a name that starts with PERMANENT_ or "
+     "FUTURE_PERMANENT_ (0x7a4430..0x7a44c4), and then it must be there: without it the injury is 75 and not "
+     "permanent, or the level is undefined (0x7a444d). An app writes 0 after a plain name. FUTURE_PERMANENT_: 0 "
+     "stores nothing, a positive level is stored as it is, a negative one is a chance (random(-level / 10) must "
+     "be 0, then level 1 is stored; the 3.9.68 file uses -20 and -30), and only some injuries can be stored "
+     "(0x62d317..0x62d3d2). PERMANENT_: the level is used at 0x62d8ea..0x62da3c, a negative one again as a "
+     "chance; what a positive one does is not known\"}",
      "the player is injured from the start (Injury::add_injury 0x62d250). The game sets the length from the injury's "
      "base days with a random part for physio, age and injury proneness. FUTURE_PERMANENT_ only stores a recurring "
      "injury and its level. The person needs player data"},
@@ -1030,7 +1035,8 @@ static void put_setup_injuries(const char *key, const setup_injury_t *list, s32 
 {
     put("      \"%s\": [\n", key);
     for (s32 i = 0; i < n; i++) {
-        put("        {\"name\": \"%s\", \"id\": %d}%s\n", list[i].name, list[i].id, i + 1 < n ? "," : "");
+        put("        {\"name\": \"%s\", \"bytes_compared\": %d, \"id\": %d}%s\n", list[i].name, list[i].compared,
+            list[i].id, i + 1 < n ? "," : "");
     }
     put("      ]");
 }
@@ -1053,7 +1059,8 @@ static void put_player_setup(void)
         "without quotes. Fields are parted by one space. Leading spaces and tabs and blank lines are skipped "
         "(0x90cba0). A # starts a comment to the end of the line but does not end the line, so an app writes # "
         "only at the start of a line. The byte 0xff (y with diaeresis in windows-1252) ends the file, so no field "
-        "may hold it. The line count of the file's own header is not read. A line is at most 999 bytes. An app "
+        "may hold it. A quoted field is at most 99 bytes. The line count of the file's own header is not read. "
+        "A line is at most 999 bytes. An app "
         "keeps every line it does not change as it is, comments and unknown types too, and writes at most one "
         "line of a type for one person. The game skips a line it cannot apply with no message (report mode "
         "-verifyplcfg shows boxes), except the boxes of FUTURE_TRANSFER and INT_RETIREMENT\",\n");
@@ -1063,7 +1070,7 @@ static void put_player_setup(void)
     put("        {\"name\": \"first_name\", \"kind\": \"text\", \"bytes_compared\": 26},\n");
     put("        {\"name\": \"common_name\", \"kind\": \"text\", \"bytes_compared\": 26},\n");
     put("        {\"name\": \"second_name\", \"kind\": \"text\", \"bytes_compared\": 26},\n");
-    put("        {\"name\": \"club\", \"kind\": \"club\"}\n");
+    put("        {\"name\": \"club\", \"kind\": \"club\", \"bytes_compared\": 51}\n");
     put("      ],\n");
     put("      \"person_note\": \"the person is the first staff whose first, common and second names equal the "
         "three name fields (0x7a50f0): case counts, only the first 26 bytes are compared, and an empty field "
@@ -1081,7 +1088,9 @@ static void put_player_setup(void)
         "2010 and not before the year of the game); the rule option far_future_transfers lifts the last year of "
         "FUTURE_TRANSFER. In a game that starts after 2001 the Bosman Edition moves the years of a database's own "
         "file by the rule of its contract ends (src/recomp_rt/win/player_setup.c), so a database of a later "
-        "season keeps the years of a 2001 start\",\n");
+        "season keeps the years of a 2001 start: an app writes the real year less the database's contract shift "
+        "(season_dates_contract_shift, src/recomp_rt/win/season_dates.c: 0 for a database of 2001, D - 2001 for an "
+        "Update Team database of season D). fee and wage: the money of staff.value and staff.wage\",\n");
     put("      \"applied_note\": \"start: on the start date of the game, after the random starting injuries; "
         "before_start: before the game plays the days that lead up to the start date; national_teams: when the "
         "national teams are made; front_end: at each start of the program; never: only in report mode\",\n");
@@ -1092,9 +1101,11 @@ static void put_player_setup(void)
             setup_types[i].note, i + 1 < COUNT(setup_types) ? "," : "");
     }
     put("      },\n");
-    put("      \"injuries_note\": \"injuries: the names that give their own injury. The game compares only the first "
-        "letters of each name in its list (0x7a32e0), so the names of injury_aliases give the injury of an earlier "
-        "name, and any other name gives default_injury (0x7a39fd)\",\n");
+    put("      \"injuries_note\": \"injuries: the names that give their own injury. The game compares the first "
+        "bytes_compared bytes of a name with each name of its list in the code's order and takes the first that is "
+        "equal (0x7a32e0). So the names of injury_aliases, and other names that share those bytes (CUT_HEAD gives "
+        "47), give another injury, and a name that matches none gives default_injury (0x7a39fd). An app writes "
+        "only names of injuries\",\n");
     put_setup_injuries("injuries", setup_injuries, COUNT(setup_injuries));
     put(",\n");
     put_setup_injuries("injury_aliases", setup_injury_aliases, COUNT(setup_injury_aliases));
