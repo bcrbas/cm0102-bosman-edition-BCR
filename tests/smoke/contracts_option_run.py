@@ -13,8 +13,10 @@ Checks:
     - news-off posts the news twice (announced 0, then 1), news-on skips both and posts none
     - screen-off reaches the test at 0x87d0fb with hidden 0, screen-on with hidden 1 and never "hidden 0"
     - the Contract tab of screen-on differs from screen-off (a date in place of the text of 0xa866e8)
-    - the saves of news-off and news-on differ only in the part bosman_rules.dat and the news parts (the rule changes
-      no decision of the game: the wages, windows and compensation stay)
+    - the saves of news-off and news-on differ only in the parts bosman_rules.dat and news.dat (the rule changes no
+      decision of the game: the wages, windows and compensation stay)
+Not covered by a run: the Rules button of the Offer Contract screen (0x4df3c7). The unit test (contracts_bids) proves the
+answer of its test, and the translation holds the hook (tools/recomp/no_unprotected.py).
 """
 import concurrent.futures
 import os
@@ -110,7 +112,7 @@ def main(argv):
         check(pic["screen-off"] != pic["screen-on"], "the Contract tab differs with the option on")
         a, b = (smoke_run.save_parts(os.path.join(res[n][1], "samesave.sav")) for n in ("news-off", "news-on"))
         differ = sorted(k for k in set(a) | set(b) if a.get(k, (b"",))[0] != b.get(k, (b"",))[0])
-        print(f"info  news-off and news-on differ in: {', '.join(differ)}")
+        check(set(differ) <= {psr.RULES_PART, "news.dat"}, f"news-off and news-on differ only in the rules part and the news: {differ}")
         if shots:
             os.makedirs(shots, exist_ok=True)
             for n in ("screen-off", "screen-on"):
