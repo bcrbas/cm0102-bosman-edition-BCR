@@ -7,6 +7,7 @@
 #include "season_closed.h"
 #include "season_closed_step.h"
 #include "season_clubs.h"
+#include "season_cut.h"
 #include "season_den_groups.h"
 #include "season_second_teams.h"
 #include "season_fin_first.h"
@@ -1104,14 +1105,20 @@ static void move_clubs(int season)
         Division *d = order[o];
         int now = 0;
         for (int i = 0; i < count; i++) now += club[i].div == d->at;
-        /* Too many (a class that takes fewer than the database holds): the last clubs of the table leave, as the
-         * class would leave them out. */
-        for (int i = count - 1; i >= 0 && now > d->want; i--)
-            if (club[i].div == d->at && !club[i].kept) {
-                club[i].div = 0;
-                now--;
-                cut++;
+        /* Too many (a class that takes fewer than the database holds): the weakest clubs leave, as the table trim
+         * 0x5267c0 keeps clubs by reputation (season_cut.h). A lower division with open places takes them later. */
+        while (now > d->want) {
+            int pick = -1, low = 0;
+            for (int i = 0; i < count; i++) {
+                if (club[i].div != d->at || club[i].kept) continue;
+                int rep = (int16_t)rd16(g_mem, club[i].at + CLUB_REPUTATION);
+                if (season_cut_leaves_first(rep, pick, low)) pick = i, low = rep;
             }
+            if (pick < 0) break;
+            club[pick].div = 0;
+            now--;
+            cut++;
+        }
         /* Too few. First the clubs that the database had there and that no list keeps. Then two kinds of place:
          * - the place of a real club of the list that the database lacks (Q359): below the top two tiers it takes
          *   one of the nation's clubs that the database has in no division (no national team, and no reserve or

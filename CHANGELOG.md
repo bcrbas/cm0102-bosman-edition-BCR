@@ -2,6 +2,10 @@
 
 CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes bugs. A minor release (0.2.0) adds features. A major release (1.0.0 and later) can break saved games or settings. Releases below 1.0.0 are test releases.
 
+## 0.8.8 (pre-release)
+
+- A new game no longer drops strong clubs from a league that the database fills with more clubs than the league takes. The weakest clubs by reputation leave now, not the last ones by name. With the October 2026 database, the Croatian First League keeps Rijeka and Osijek (F528). A game that was started before keeps its clubs.
+
 ## 0.8.7 (pre-release)
 
 This release adds saved teams, team picking on the tactics screen, multi-select on the training screen and four holiday options, and every option now says what it does.
