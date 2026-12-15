@@ -545,7 +545,6 @@ RT_WRAP(0082a9c0, load_game)
     season_dates_forget();                      /* slice 11b: the data comes from the save */
     caps_wide_reset();                          /* 0.6.2 slice 12: the season part below gives the caps back */
     if (!season_code_on()) {
-        season_formats_forget();
         season_formats_reset();
         rules_reset();
         real_players_reset();
@@ -557,6 +556,7 @@ RT_WRAP(0082a9c0, load_game)
         if (!rt_unwinding && cpu.eax) schema_dump_loaded();     /* RECOMP_SCHEMA_DUMP (test runs): ends here */
         if (!rt_unwinding && cpu.eax) {
             game_on = game_seen = 1;
+            season_formats_forget();            /* Bosman Editor G3: the data of the last data load is gone */
             rt_squad_twice_repair();            /* F322 (original_faults.c) */
             teams_loaded(teams_path);
         editor_box_test();                  /* RECOMP_TEST_EDITOR_BOX (waits.c) */
@@ -617,7 +617,8 @@ RT_WRAP(0082a9c0, load_game)
         if (!rt_unwinding) rt_ret_cdecl(0);
         return;
     }
-    season_formats_forget();                    /* a load takes the formats of its save (Bosman Editor G3) */
+    /* A load takes the formats of its save (Bosman Editor G3). The file of the last data load is forgotten only when
+     * the load succeeds: a refused load leaves that data in memory, and the next Start New Game makes no data load. */
     if (season_formats_read(found ? host : NULL) < 0) {
         rules_free(&set);
         real_closed_free(&real);
@@ -657,6 +658,7 @@ RT_WRAP(0082a9c0, load_game)
     if (cpu.eax) schema_dump_loaded();          /* RECOMP_SCHEMA_DUMP (test runs): ends here */
     if (cpu.eax) {
         game_on = game_seen = 1;
+        season_formats_forget();                /* Bosman Editor G3: the data of the last data load is gone */
         rt_squad_twice_repair();                /* F322 (original_faults.c) */
         season_shape_load(found ? host : NULL);     /* the format-row check: the notes of the save, by slot */
         season_change_loaded();

@@ -15,7 +15,7 @@ void season_formats_create(int year, int changing_rules);
 /* The end of a game, a failed create or load: the rules table alone. The file of the last data load stays for
  * create_game. */
 void season_formats_reset(void);
-/* A load: the file of the last data load is forgotten. */
+/* A load that succeeded: the data of the last data load is gone, and its file with it. */
 void season_formats_forget(void);
 
 int season_formats_part_needed(void);

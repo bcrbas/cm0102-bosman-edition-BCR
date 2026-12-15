@@ -4,7 +4,7 @@ A database folder can hold a format file, `formats.tsv`. It gives competition fo
 
 ## Versions
 
-Line 1 gives the format version. This page is version 1. Every later version of the game reads every earlier version of the file. A change that an earlier game cannot read gets a new version number. An earlier game refuses a file of a later version.
+Line 1 gives the format version. This page is version 1. Every later version of the game reads every earlier version of the file, and plays it as this page says. A change in what a file means, or in what an earlier game can read, gets a new version number. An earlier game refuses a file of a later version. The checks of a later game (G4) can still refuse at a new game a file that this game accepts. They never stop the load of a save.
 
 ## Where the game looks
 
@@ -40,7 +40,7 @@ The file is at most 4,194,304 bytes.
 A row names its competition in `comp_file`:
 
 - one file of the original's class without `.cpp`, such as `eng_prm`, or two or more with `;`, such as `wc_oceania_league;wc_europe_league`
-- for a competition with no class in the original (`new` in the rules table), its one key: `new_` and its comp in lower case with `_` for a space (`new_conference_league`), or the key of `new_cup_keys` in `season_rules.c` for the new cups (`new_bra_nordeste`, `new_tur_super`). The game then takes `nation` and `comp` from the rules table, whatever the file holds there. A key stays the same when a competition gets a new name.
+- for a competition with no class in the original (`new` in the rules table), its one key: `new_` and its comp in lower case with `_` for a space (`new_conference_league`), or the key of `new_cup_keys` in `season_rules.c` for the new cups (`new_bra_nordeste`, `new_tur_super`). The game then takes `nation` and `comp` from the rules table, whatever the file holds there. The key of a new cup in `new_cup_keys` never changes. The other keys come from the `comp` text of the rules table, so a release that renames such a competition must first give it a fixed key in `new_cup_keys` (slice 21).
 
 `comp_file` `na` (the rules of a nation, such as the transfer windows) and `new` are not allowed. Every file that a row names must be a competition of the rules table. The file cannot create a competition.
 
@@ -65,7 +65,7 @@ The file counts only in a game that reads the rules table: a start year after 20
 
 The game reads from a row of the file every value that it reads from a rules table row: the counts (`clubs`, `up`, `down`, `subs_used`, `bench`), the names, and the texts that the season code reads at run time.
 
-The structure of a league comes from a table that the build makes from the texts of the rules table (`season_league_table.c`: meetings, halves, zones, play-off places, split, calendar). For a league of the file, the game keeps the structure of the rules table row in force at Y for every season from Y on. So version 1 changes a league's clubs and its promotion and relegation counts, and the league keeps the shape it had at Y. G4 reads the shape from the texts of the file. Cups and continental competitions keep the forms of their build-time tables.
+The structure of a league comes from a table that the build makes from the texts of the rules table (`season_league_table.c`: meetings, halves, zones, play-off places, split, calendar). For a league of the file, the game keeps the structure of the rules table row in force at Y for every season from Y on. So version 1 changes a league's clubs and its promotion and relegation counts, and the league keeps the shape it had at Y, in this game and in every later one. A later version of the file that takes the shape from its texts gets a new version number. Cups and continental competitions keep the forms of their build-time tables.
 
 ## When the game refuses the file
 
