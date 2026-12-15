@@ -87,6 +87,8 @@ static uint32_t press_count;
 uint32_t win_press_count(void) { return press_count; }
 static uint64_t press_at;
 static int press_x, press_y;       /* where the press went down */
+/* 1 when the mouse is within 3 pixels of where the last press went down: a click, not a drag (tactics_pick.c). */
+int win_press_still(void) { return abs(mouse_x - press_x) <= 3 && abs(mouse_y - press_y) <= 3; }
 
 /* The modifier keys that a click has now (issue 210: shift and cmd or ctrl on the training screen). A script holds
  * them with the step "mod shift", "mod gui", "mod ctrl", "mod shift+gui" or "mod none"; else the keyboard. */

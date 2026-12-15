@@ -211,6 +211,7 @@ int update_notice_want(void);                  /* Setup Game's input with no cli
 uint32_t update_notice_build_fn(void);         /* the build function of the notice, for the wait state "update" */
 int update_notice_zone_time(void);             /* 1 while the notice takes its game memory from the zone (heap.c) */
 uint32_t win_press_count(void);                /* user32.c: the count of mouse presses so far */
+int win_press_still(void);                     /* user32.c: the mouse is where the last press went down */
 void win_sharp_picture_changed(void);          /* user32.c: applies the option sharp_picture at once */
 void win_picture_way(char *out, size_t n);    /* user32.c: how the picture is scaled now, for the display report */
 int win_short_screen(void);                    /* user32.c: widescreen on a screen less than 800 pixels high */
@@ -252,6 +253,12 @@ typedef struct {
 int picker_depth(uint32_t club, uint32_t team_index, const uint16_t *formation, uint32_t viewer, const Pick *xi,
                  const int *row_of, int rows, Depth *out);
 int picker_pick(uint32_t club, uint32_t team_index, int kind);
+/* Saved teams (issue 67): fills the slots s with want[s] set, from the players able to play the next match and not
+ * in staff[] (PICK_SLOTS staff records, 0 empty), as Pick best team would. Reads only. Returns the slots filled. */
+int picker_fill(uint32_t club, uint32_t team_index, uint32_t *staff, const int *want);
+/* The tactics pick (issue 66): the squad for one selection slot, with availability, condition, value and fit. */
+typedef struct { uint32_t staff; int cannot, condition, value, fit; } PickRow;
+int picker_squad(uint32_t club, uint32_t team_index, int slot, PickRow *rows, int max);
 /* The rating of each player of a club's squad for the star players (picker.c): reads only, no allocation. */
 int picker_ratings(uint32_t club, const uint16_t *formation, uint32_t viewer, uint32_t *ids, int *rating, int max);
 /* Planning views (best_xi.c, issue 79): count an injured player as fit, leave out a player who cannot play for
@@ -262,6 +269,20 @@ void picker_plan(int injured_fit, int leave_grey);
 int picker_shown_attribute(uint32_t viewer, uint32_t staff, uint32_t k);
 int picker_attribute_known(uint32_t viewer, uint32_t staff, uint32_t k);
 int picker_check_turn(void);                   /* at each human turn: the picker check; 1 when done */
+/* Saved teams (saved_teams.c, issue 67). TEAMS_ID: the id of their menu items (data ST_MAX: Save team..., else the
+ * index of a team), on the squad screen and the tactics screen. */
+#define TEAMS_ID 0x7d90u
+void saved_teams_reset(void);
+void saved_teams_game_loaded(const char *host);
+void saved_teams_game_saved(const char *host);
+int saved_teams_zone_time(void);
+void saved_teams_items(uint32_t popup, uint32_t club, uint32_t team);
+uint32_t saved_teams_clicked(uint32_t data, uint32_t club, uint32_t team);
+/* The tactics screen (tactics_pick.c, issues 66 and 67). */
+void tactics_pick_area_after(uint32_t site, int area);
+void tactics_pick_widget_before(void);
+void tactics_pick_built(void);
+int tactics_pick_zone_time(void);
 /* The Team views screen (views.c): pushes it for a club and team (0 = first team) of a squad screen. */
 void views_open(uint32_t club, uint32_t team);
 uint32_t columns_attribute_colour(int value);   /* 1 to 20: the attribute colour (RGB565), else 0 */

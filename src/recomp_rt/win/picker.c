@@ -270,13 +270,12 @@ static void hungarian(int rows, int cols, long long w[][COLUMNS], int *col_of)
         if (p[j]) col_of[p[j] - 1] = j - 1;
 }
 
-/* Fills team[lo..hi) with the best assignment of the candidates not taken. */
-static void assign(const Candidate *c, int n, const int *first, const uint16_t *masks, int lo, int hi,
-                   int *taken, int *team)
+/* Fills the slots of row_slot[0..rows) (at most SLOTS) with the best assignment of the candidates not taken. */
+static void assign_rows(const Candidate *c, int n, const int *first, const uint16_t *masks, const int *row_slot,
+                        int rows, int *taken, int *team)
 {
     long long w[SLOTS][COLUMNS];
-    int rows = 0, row_slot[SLOTS], cols = 0, col_cand[COLUMNS], col_of[SLOTS];
-    for (int s = lo; s < hi; s++) row_slot[rows++] = s;
+    int cols = 0, col_cand[COLUMNS], col_of[SLOTS];
     for (int p = 0; p < n; p++)
         if (!taken[p]) col_cand[cols++] = p;
     int players = cols;
@@ -293,6 +292,15 @@ static void assign(const Candidate *c, int n, const int *first, const uint16_t *
             taken[col_cand[k]] = 1;
         }
     }
+}
+
+/* Fills team[lo..hi) with the best assignment of the candidates not taken. */
+static void assign(const Candidate *c, int n, const int *first, const uint16_t *masks, int lo, int hi,
+                   int *taken, int *team)
+{
+    int rows = 0, row_slot[SLOTS];
+    for (int s = lo; s < hi; s++) row_slot[rows++] = s;
+    assign_rows(c, n, first, masks, row_slot, rows, taken, team);
 }
 
 /* The pick: the eleven first, the best assignment of all candidates (Q130). The subs then come from the
@@ -693,6 +701,103 @@ int picker_pick(uint32_t club, uint32_t team_index, int kind)
     Pick p;
     if (!picker_compute(club, team_index, kind, &p)) return 0;
     return store(club, team_index, &p);
+}
+
+/* The manager's active tactic of club, or 0 (compute). */
+static uint32_t active_tactic(uint32_t club)
+{
+    uint32_t manager = rd32(g_mem, club + MANAGER), m[1] = {manager};
+    return manager ? call_this(0x5fbd00u, rd32(g_mem, HUMANS), 1, m) : 0;
+}
+
+/* The position mask of a selection slot: the active tactic's for 0 to 10, the fixed sub list after. */
+static uint16_t mask_of(uint32_t tactic, int slot)
+{
+    if (slot >= SLOTS) return sub_masks[(slot - SLOTS) % MAX_SUBS];
+    return tactic ? (uint16_t)rd16(g_mem, tactic + 0x12d + 2 * (uint32_t)slot) : 0;
+}
+
+/* Saved teams (issue 67, saved_teams.c): fills the slots s with want[s] set from the players of the squad who can play
+ * the next match and are not in staff[] yet, by the rule of Pick best team: the eleven's slots first, then the subs.
+ * staff[] holds PICK_SLOTS staff records, 0 for an empty slot. A slot that no player can take stays 0. Returns the
+ * number of slots filled. It only reads, as picker_compute does; the caller stores the slots. */
+int picker_fill(uint32_t club, uint32_t team_index, uint32_t *staff, const int *want)
+{
+    uint32_t tactic = active_tactic(club);
+    if (!tactic) return 0;
+    picking = 1;
+    uint32_t fixture = team_index ? 0 : next_fixture(club);
+    Candidate c[50];
+    int n = load(club, fixture, 0, c, NULL);
+    picking = 0;
+    qsort(c, (size_t)n, sizeof *c, by_condition);
+    int first[50], taken[50] = {0}, team[PICK_SLOTS];
+    uint16_t masks[PICK_SLOTS];
+    for (int i = 0; i < n; i++) {
+        first[i] = 1;
+        for (int s = 0; s < PICK_SLOTS; s++)
+            if (staff[s] == c[i].staff) taken[i] = 1;
+    }
+    int filled = 0;
+    for (int part = 0; part < 2; part++) {
+        int rows = 0, row_slot[SLOTS];
+        for (int s = part ? SLOTS : 0; s < (part ? PICK_SLOTS : SLOTS) && rows < SLOTS; s++) {
+            masks[s] = mask_of(tactic, s);
+            if (want[s] && !staff[s]) row_slot[rows++] = s;
+        }
+        if (!rows) continue;
+        assign_rows(c, n, first, masks, row_slot, rows, taken, team);
+        for (int r = 0; r < rows; r++) {
+            int s = row_slot[r];
+            if (team[s] < 0) continue;
+            staff[s] = c[team[s]].staff;
+            filled++;
+        }
+    }
+    return filled;
+}
+
+/* The tactics pick (issue 66, tactics_pick.c): every real player of the squad with the reason he cannot play the next
+ * match (as Best XI: 0, 1 injured, 2 national team, 3 the squad screen's test), his condition and his value and fit
+ * for the selection slot (for a sub slot: his best slot of the eleven). Order: by value, then fit, then staff record.
+ * Only reads. Returns the count, at most max. */
+int picker_squad(uint32_t club, uint32_t team_index, int slot, PickRow *rows, int max)
+{
+    uint32_t tactic = active_tactic(club);
+    if (!tactic) return 0;
+    picking = 1;
+    uint32_t fixture = team_index ? 0 : next_fixture(club);
+    Candidate c[50];
+    int cannot[50];
+    int n = load(club, fixture, 0, c, cannot);
+    picking = 0;
+    uint16_t masks[SLOTS];
+    for (int s = 0; s < SLOTS; s++) masks[s] = mask_of(tactic, s);
+    int k = 0;
+    for (int i = 0; i < n && k < max; i++) {
+        PickRow *r = &rows[k++];
+        r->staff = c[i].staff;
+        r->cannot = cannot[i];
+        /* With no fixture (the reserves, none within 30 days) load tests no loan: a player out on loan cannot play. */
+        if (!fixture && !r->cannot && loaned_out(club, c[i].staff)) r->cannot = 3;
+        r->condition = c[i].condition;
+        if (slot < SLOTS) {
+            r->value = value(&c[i], masks[slot]);
+            r->fit = fit(&c[i], masks[slot]);
+        } else {
+            uint16_t m;
+            r->value = best_slot(&c[i], masks, &r->fit, &m);
+        }
+    }
+    for (int i = 1; i < k; i++)                 /* insertion sort: a fixed order on every system */
+        for (int j = i; j > 0; j--) {
+            PickRow *x = &rows[j], *y = &rows[j - 1];
+            int rx = rank_of(x->value), ry = rank_of(y->value);
+            int above = rx != ry ? rx > ry : x->fit != y->fit ? x->fit > y->fit : x->staff < y->staff;
+            if (!above) break;
+            PickRow t = *x; *x = *y; *y = t;
+        }
+    return k;
 }
 
 /* The picker check (tests/smoke/picker_check.py): with RECOMP_PICK_CHECK=<file>, at the first human turn

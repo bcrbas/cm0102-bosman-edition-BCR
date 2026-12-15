@@ -90,6 +90,7 @@ static void check_defaults(void)
     CHECK(options_enum(OPT_SQUAD_COLUMNS) == SQUAD_TWO_COLUMNS);
     CHECK(options_bool(OPT_TABLE_COLOURS) == 0);                                          /* issue 230 */
     CHECK(options_bool(OPT_STAFF_ATTRIBUTES) == 0);                                        /* issue 233 */
+    CHECK(options_bool(OPT_SAVED_TEAMS) == 0 && options_bool(OPT_TACTICS_PICK) == 0);       /* issues 67, 66 */
     for (int id = OPT_RULE_NO_UNPROTECTED; id <= OPT_RULE_FIRST_SEASON_TICKETS; id++)      /* 0.8.0 slice 5 */
         CHECK(options_enum((OptionId)id) == 0 && !strcmp(options_string((OptionId)id), "off"));
     CHECK(options_enum(OPT_DATABASE) == DATABASE_3960);
@@ -135,6 +136,9 @@ int main(void)
     CHECK(strstr(get(), "# table_colours = on|off (Table colours). Colours the position of each club in league tables") != NULL);
     CHECK(strstr(get(), "\nstaff_attributes = off\n") != NULL);
     CHECK(strstr(get(), "# staff_attributes = on|off (Staff attributes). Gives human managers a Profile tab") != NULL);
+    CHECK(strstr(get(), "\nsaved_teams = off\n") != NULL && strstr(get(), "\ntactics_pick = off\n") != NULL);
+    CHECK(strstr(get(), "# saved_teams = on|off (Saved teams). Save the eleven") != NULL);
+    CHECK(strstr(get(), "# tactics_pick = on|off (Pick on tactics). On the tactics screen") != NULL);
     CHECK(strstr(get(), "\nscout_role_offers = off\n") != NULL);
     CHECK(strstr(get(), "# scout_role_offers = off|on (Scout role for all staff but physios).") != NULL);
     CHECK(strstr(get(), "# squad_numbers_99 = on|off (Numbers 1 to 99). A new game keeps database squad numbers") != NULL);

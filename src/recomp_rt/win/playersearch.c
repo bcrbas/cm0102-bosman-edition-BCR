@@ -171,7 +171,11 @@ static int search_time(void)
 
 /* The zone time of the heap (heap.c): the player search, the Bosman Edition Options box (options_screen.c) or the
  * update notice (update_notice.c). */
-int win_heap_zone_time(void) { return search_time() || options_screen_zone_time() || update_notice_zone_time(); }
+int win_heap_zone_time(void)
+{
+    return search_time() || options_screen_zone_time() || update_notice_zone_time() || saved_teams_zone_time() ||
+           tactics_pick_zone_time();
+}
 
 /* The list fill (thiscall on the search screen): it builds the list and asks each player's status. */
 RT_WRAP(007af160, search_fill)

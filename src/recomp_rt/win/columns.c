@@ -307,6 +307,7 @@ RT_WRAP(00899ea0, tactics_build)
     int area = cols.area;
     columns_off();
     if (!rt_unwinding && area >= 0) tactics_add_labels(area, !condition_view);
+    if (!rt_unwinding) tactics_pick_built();      /* saved teams in the Tactics menu (tactics_pick.c) */
 }
 
 /* --- The Player Ratings view. --- */

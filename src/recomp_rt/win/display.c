@@ -84,6 +84,7 @@ void o_005e5ad0(void);
  * owner). */
 RT_WRAP(0055fba0, area_create)
 {
+    uint32_t site = rd32(g_mem, cpu.esp);
     columns_area_before();
     squad_columns_area_before();
     table_gd_area_before();
@@ -93,6 +94,7 @@ RT_WRAP(0055fba0, area_create)
     columns_area_after((int16_t)cpu.eax, rt_unwinding);
     squad_columns_area_after((int16_t)cpu.eax, rt_unwinding);
     table_gd_area_after((int16_t)cpu.eax, rt_unwinding);
+    if (!rt_unwinding) tactics_pick_area_after(site, (int16_t)cpu.eax);   /* the Tactics menu (tactics_pick.c) */
 }
 
 /* The text with links 0x4aeaf0 (comp_text.cpp), thiscall: (y, x1, x2, first row, font, colour, flags, ...).
@@ -129,6 +131,7 @@ RT_WRAP(0055f990, widget_create)
     columns_widget_before();
     table_gd_widget_before();
     foreign_widget_before();    /* the tactics screen's names (foreign.c) */
+    tactics_pick_widget_before();   /* the tactics screen's names can be dragged (tactics_pick.c) */
     int holiday = holiday_widget_before();
     int options_item = options_screen_widget_before();
     commentary_widget_before();
