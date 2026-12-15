@@ -277,7 +277,7 @@ void saved_teams_game_loaded(const char *host);
 void saved_teams_game_saved(const char *host);
 int saved_teams_zone_time(void);
 void saved_teams_items(uint32_t popup, uint32_t club, uint32_t team);
-uint32_t saved_teams_clicked(uint32_t data, uint32_t club, uint32_t team);
+uint32_t saved_teams_clicked(uint32_t data, uint32_t club, uint32_t team, uint32_t screen);
 /* The tactics screen (tactics_pick.c, issues 66 and 67). */
 void tactics_pick_area_after(uint32_t site, int area);
 void tactics_pick_widget_before(void);

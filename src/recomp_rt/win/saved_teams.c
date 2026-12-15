@@ -16,8 +16,11 @@
  * a box lists the places and the players. The selection is then stored with the calls of a hand pick on the squad
  * screen: 0x896fe0 (club, team, 0, 1) drops the Clear Squad undo entry and (club, team, 0, 0) empties the 20 slots,
  * then 0x896a90 sets each filled slot. A hand pick's slot writes drop the undo entry too (0x896b9c), and no hand pick
- * touches the captain, the playmakers, the set piece takers or the penalty order (research sections 1 and 4), so a
- * load writes none of them. The same slots by hand give the same record.
+ * touches the playmakers, the set piece takers or the penalty order (research sections 1 and 4), so a load writes
+ * none of them. The same slots by hand give the same record. The captain is saved as his slot: when the same player
+ * is in that slot after the load, set_captain 0x897880 (which only writes record +0x52) makes him captain again, and
+ * on the tactics screen the screen's copy +0x4a20 gets him too, as its Ok writes the copy back (0x8a819f). When he
+ * is skipped, the game's captain stays and the box says so. The record has no vice captain.
  *
  * Same game (Q152): the texts of the items and of the box are in runtime memory (win_static_alloc). The box, the load
  * and its fixture search take their game memory from the zone (heap.c, saved_teams_zone_time), as the Options box
@@ -60,6 +63,9 @@
 #define RECORD_SIZE 0x91u
 #define CLEAR 0x896fe0u
 #define SET 0x896a90u
+#define SET_CAPTAIN 0x897880u      /* thiscall on the store (club, staff, team): writes record +0x52 */
+#define CAPTAIN 0x52u             /* record: the captain's staff id */
+#define SCREEN_CAPTAIN 0x4a20u    /* tactics screen: its copy of the captain's staff id */
 #define STAFF_COUNT 0xae2364u
 #define SQUAD 0xd7u                 /* club: 50 staff pointers */
 #define PLAYER_DATA 0x61u
@@ -233,19 +239,22 @@ static int save_current(uint32_t club, uint32_t team, const char *name)
     st_clean_name(name, t.name);
     t.club = (int32_t)rd32(g_mem, club);
     t.team = (int32_t)team;
-    t.captain = -1;                             /* a load never sets the captain (see the head of this file) */
+    t.captain = -1;
     uint32_t count = rd32(g_mem, STAFF_COUNT);
+    int32_t captain = (int32_t)rd32(g_mem, rec + CAPTAIN);
     for (int s = 0; s < ST_SLOTS; s++) {
         int32_t id = (int32_t)rd32(g_mem, rec + 2 + 4 * (uint32_t)s);
         t.staff[s] = id >= 0 && (uint32_t)id < count ? id : -1;     /* a virtual player is not kept */
+        if (t.staff[s] >= 0 && t.staff[s] == captain && t.captain < 0) t.captain = s;
     }
     int i = st_put(&teams, &t);
     fprintf(stderr, "recomp: saved teams: \"%s\" saved for club %d team %u (%d)\n", t.name, (int)t.club, team, i);
     return i;
 }
 
-/* Loads team i into the club's selection. Writes the changed places into lines; returns their count. */
-static int load_team(uint32_t club, uint32_t team, int i)
+/* Loads team i into the club's selection. Writes the changed places into lines; returns their count. screen: the
+ * tactics screen object when the load comes from its Tactics menu, else 0. */
+static int load_team(uint32_t club, uint32_t team, int i, uint32_t screen)
 {
     const SavedTeam *t = &teams.t[i];
     uint32_t staff[PICK_SLOTS] = {0};
@@ -287,6 +296,14 @@ static int load_team(uint32_t club, uint32_t team, int i)
         call_this(SET, store, 4, set);
         stored++;
     }
+    int32_t now[ST_SLOTS];
+    for (int s = 0; s < ST_SLOTS; s++) now[s] = s < PICK_SLOTS && staff[s] ? (int32_t)rd32(g_mem, staff[s]) : -1;
+    int cap = st_captain_slot(t, now);
+    if (cap >= 0) {
+        uint32_t c[3] = {club, staff[cap], team};
+        call_this(SET_CAPTAIN, store, 3, c);
+        if (screen) wr32(g_mem, screen + SCREEN_CAPTAIN, (uint32_t)now[cap]);
+    }
     store_calls--;
     busy--;
     line_count = 0;
@@ -308,8 +325,16 @@ static int load_team(uint32_t club, uint32_t team, int i)
         if (now[0]) snprintf(lines[line_count++], sizeof lines[0], "%s: %s %s. %s plays.", place, old, why, now);
         else snprintf(lines[line_count++], sizeof lines[0], "%s: %s %s. Nobody can take the place.", place, old, why);
     }
-    fprintf(stderr, "recomp: saved teams: \"%s\" loaded, %d players, %d places changed, %d places moved\n", t->name,
-            stored, line_count, moved);
+    if (t->captain >= 0 && cap < 0 && line_count < LINES) {
+        char name[48];
+        int32_t id = t->staff[t->captain];
+        staff_name((uint32_t)id < rd32(g_mem, STAFF_COUNT) ? rd32(g_mem, 0xae23bcu) + (uint32_t)id * 0x6eu : 0, name,
+                   sizeof name);
+        snprintf(lines[line_count++], sizeof lines[0], "Captain: %s does not play. The captain does not change.",
+                 name[0] ? name : "The saved captain");
+    }
+    fprintf(stderr, "recomp: saved teams: \"%s\" loaded, %d players, %d places changed, %d places moved, captain %s\n",
+            t->name, stored, line_count, moved, cap >= 0 ? "set" : t->captain >= 0 ? "kept (he does not play)" : "none");
     for (int k = 0; k < line_count; k++) fprintf(stderr, "recomp: saved teams: %s\n", lines[k]);
     return line_count;
 }
@@ -476,13 +501,13 @@ void saved_teams_items(uint32_t popup, uint32_t club, uint32_t team)
 }
 
 /* An item of TEAMS_ID was clicked on a screen of club and team: the value that the screen's input returns. */
-uint32_t saved_teams_clicked(uint32_t data, uint32_t club, uint32_t team)
+uint32_t saved_teams_clicked(uint32_t data, uint32_t club, uint32_t team, uint32_t screen)
 {
     if (data == ST_MAX) return box_open(1, club, team) ? NEW_SCREEN : 0;
     if ((int)data >= teams.n || teams.t[data].club != (int32_t)rd32(g_mem, club) ||
         teams.t[data].team != (int32_t)team)
         return 0;
     if (!record(club, team)) return 0;                  /* no selection record: nothing to load into */
-    if (!load_team(club, team, (int)data)) return REBUILD;
+    if (!load_team(club, team, (int)data, screen)) return REBUILD;
     return box_open(2, club, team) ? NEW_SCREEN : REBUILD;
 }

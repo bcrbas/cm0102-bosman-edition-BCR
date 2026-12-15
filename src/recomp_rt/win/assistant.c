@@ -160,7 +160,7 @@ RT_WRAP(004671f0, squad_input)
     }
     uint32_t at = display() + WIDGET_ID + (uint32_t)w * WIDGET_SIZE;
     if ((uint16_t)rd32(g_mem, at) == TEAMS_ID && options_bool(OPT_SAVED_TEAMS)) {
-        uint32_t r = saved_teams_clicked(rd32(g_mem, at + 0x40), node_slot(0), node_slot(1));
+        uint32_t r = saved_teams_clicked(rd32(g_mem, at + 0x40), node_slot(0), node_slot(1), 0);
         if (rt_unwinding) return;
         rt_ret_cdecl(r);
         return;

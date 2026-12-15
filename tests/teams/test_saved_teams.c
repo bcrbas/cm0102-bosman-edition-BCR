@@ -73,6 +73,23 @@ int main(void)
     assert(back.n == st.n);
     assert(!memcmp(&back, &st, sizeof st));
 
+    SavedTeam cap = team("Captain", 7, 0, 100);
+    cap.captain = 4;
+    int32_t now[ST_SLOTS];
+    for (int s = 0; s < ST_SLOTS; s++) now[s] = cap.staff[s];
+    assert(st_captain_slot(&cap, now) == 4);                                   /* he plays: captain again */
+    now[4] = 999;
+    assert(st_captain_slot(&cap, now) == -1);                                  /* skipped: the captain stays */
+    cap.captain = -1;
+    assert(st_captain_slot(&cap, now) == -1);                                  /* none saved */
+    cap.captain = 15;
+    now[15] = cap.staff[15];
+    assert(st_captain_slot(&cap, now) == 15);                                  /* a substitute may be captain */
+    SavedTeam parsed;
+    assert(st_parse_line("team\tC\t7\t0\t15\t1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20\n", &parsed) &&
+           parsed.captain == 15);
+    assert(!st_parse_line("team\tC\t7\t0\t20\t1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20\n", &parsed));
+
     char p[64];
     assert(st_path("/a/b/Game.sav", p, sizeof p) && !strcmp(p, "/a/b/Game.teams"));
     assert(st_path("/a/b/Game.SAV", p, sizeof p) && !strcmp(p, "/a/b/Game.teams"));

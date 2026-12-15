@@ -444,7 +444,7 @@ RT_WRAP(0089f710, tactics_input)
     uint32_t club = rd32(g_mem, t), team = rd32(g_mem, t + 8);
     uint32_t id = widget_id(w), data = widget_data(w);
     if (id == TEAMS_ID && teams_on) {
-        uint32_t r = saved_teams_clicked(data, club, team);
+        uint32_t r = saved_teams_clicked(data, club, team, t);
         if (!rt_unwinding) rt_ret_cdecl(r);
         return;
     }

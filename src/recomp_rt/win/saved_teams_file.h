@@ -95,6 +95,15 @@ static inline int st_of_club(const SavedTeams *st, int32_t club, int32_t team, i
     return k;
 }
 
+/* The slot whose player a load makes captain: the saved captain's slot when the same player is in it after the load
+ * (now: the staff ids of the 20 slots after the load), else -1 (the game's captain stays). */
+static inline int st_captain_slot(const SavedTeam *t, const int32_t now[ST_SLOTS])
+{
+    int c = t->captain;
+    if (c < 0 || c >= ST_SLOTS || t->staff[c] < 0) return -1;
+    return now[c] == t->staff[c] ? c : -1;
+}
+
 static inline void st_write(FILE *f, const SavedTeams *st)
 {
     fprintf(f, "# Bosman Edition saved teams (option saved_teams). One line a team: name, club id, team, captain slot,\n"
@@ -133,7 +142,7 @@ static inline int st_parse_line(const char *line, SavedTeam *t)
     }
     while (*p == ' ' || *p == '\r' || *p == '\n') p++;
     if (*p) return 0;
-    if (v[0] < 0 || v[1] < 0 || v[1] > 1 || v[2] < -1 || v[2] >= ST_ELEVEN) return 0;
+    if (v[0] < 0 || v[1] < 0 || v[1] > 1 || v[2] < -1 || v[2] >= ST_SLOTS) return 0;
     t->club = (int32_t)v[0];
     t->team = (int32_t)v[1];
     t->captain = (int32_t)v[2];

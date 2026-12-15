@@ -459,7 +459,7 @@ The assistant manager picks the player's team, from the Assistant drop-down on t
 _Avoid_: auto pick, auto team, AI selection
 
 **Saved team**:
-An eleven and its substitutes kept under a name for one club (option `saved_teams`, 0.8.7, #67). A load puts the players back in their places; the assistant fills the place of a player who cannot play. The teams of a game sit in the file `<save>.teams` next to the save.
+An eleven, its substitutes and its captain kept under a name for one club (option `saved_teams`, 0.8.7, #67). A load puts the players back in their places; the assistant fills the place of a player who cannot play. The teams of a game sit in the file `<save>.teams` next to the save.
 _Avoid_: preset, lineup, formation (a formation is the tactic's positions)
 
 **Pick Player box**:
