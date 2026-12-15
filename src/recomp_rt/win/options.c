@@ -127,6 +127,11 @@ static const OptionDef defs[OPT_COUNT] = {
         "Looks once a day at start for a new Bosman Edition and shows a notice on the start screen. It sends no player data. Off never contacts the project site."},
     [OPT_SKIP_VERSION] = {"skip_version", KIND_TEXT, "", NULL, 0, "Skip this version",
         "The version that Skip this version of the update notice hides. The notice then names only a newer version. Empty means none is skipped."},
+    /* 0.8.7 (issues 67 and 66): read at each build of the squad and tactics screens. Only the human's own pick. */
+    [OPT_SAVED_TEAMS] = {"saved_teams", KIND_SWITCH, "off", NULL, 4, "Saved teams",
+        "Save the eleven, subs and captain under a name and load them from the Assistant drop-down or Tactics menu. The assistant fills the place of a player who cannot play."},
+    [OPT_TACTICS_PICK] = {"tactics_pick", KIND_SWITCH, "off", NULL, 4, "Pick on tactics",
+        "On the tactics screen, click a number box or shirt to pick a player for that place, or drag a name onto another row to swap two players."},
     /* 0.8.0 slice 5: the Rules tab sets them on the start screen, and a new game takes them (rules.c). */
 #define X(NAME, id, heading, key, values, first, label, desc) [OPT_RULE_##NAME] = {key, KIND_ENUM, "off", values, 5, \
         label, desc},

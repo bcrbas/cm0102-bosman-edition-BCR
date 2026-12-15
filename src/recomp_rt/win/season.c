@@ -292,6 +292,8 @@ int season_of_save(const char *host, int *year)
 
 void o_0082e430(void);
 
+static void teams_saved(const char *path);     /* 0.8.7: saved teams (below) */
+
 /* 1 while the original's save 0x82e430 runs; part_added when the part is in its file (save_last_part);
  * last_marks_failed: 6 or 7 when only the schema mark or the edited part failed there (add_parts). */
 static int saving, part_added, last_marks_failed;
@@ -343,6 +345,7 @@ RT_WRAP(0082e430, save_game)
         o_0082e430();
         saving = 0;
         if (save_too_big() || rt_unwinding || cpu.eax != 1) return;
+        teams_saved(path);
         if (part_added) {
             if (last_marks_failed) marks_failed(path, last_marks_failed);
             return;
@@ -363,6 +366,7 @@ RT_WRAP(0082e430, save_game)
         if (win_existing_file(path, shapes_host, sizeof shapes_host)) season_shape_save(shapes_host);
     }
     if (cpu.eax != 1) return;
+    teams_saved(path);
     if (part_added) {
         if (last_marks_failed) marks_failed(path, last_marks_failed);
         return;
@@ -507,10 +511,25 @@ void schema_dump_loaded(void);         /* schema_dump.c */
 void editor_box_test(void);            /* waits.c */
 void o_0082a9c0(void);
 
+/* 0.8.7: the saved teams of the save at path (issue 67). */
+static void teams_loaded(const char *path)
+{
+    char host[2048];
+    saved_teams_game_loaded(win_existing_file(path, host, sizeof host) ? host : NULL);
+}
+
+static void teams_saved(const char *path)
+{
+    char host[2048];
+    if (win_existing_file(path, host, sizeof host)) saved_teams_game_saved(host);
+}
+
 /* The load of a saved game, cdecl (path): nonzero when the game is loaded. The season comes from the save
  * before any code of the load runs: the load builds the league table from the game year (0x82b845). */
 RT_WRAP(0082a9c0, load_game)
 {
+    char teams_path[1024];                      /* 0.8.7: the saved teams file next to the save (saved_teams.c) */
+    snprintf(teams_path, sizeof teams_path, "%.1023s", win_str(rt_arg(0)));
     season_dates_forget();                      /* slice 11b: the data comes from the save */
     caps_wide_reset();                          /* 0.6.2 slice 12: the season part below gives the caps back */
     if (!season_code_on()) {
@@ -525,7 +544,8 @@ RT_WRAP(0082a9c0, load_game)
         if (!rt_unwinding && cpu.eax) {
             game_on = game_seen = 1;
             rt_squad_twice_repair();            /* F322 (original_faults.c) */
-            editor_box_test();                  /* RECOMP_TEST_EDITOR_BOX (waits.c) */
+            teams_loaded(teams_path);
+        editor_box_test();                  /* RECOMP_TEST_EDITOR_BOX (waits.c) */
         } else {                                /* a failed or unwound load: no edited game */
             editor_parts_reset();
         }
@@ -616,6 +636,7 @@ RT_WRAP(0082a9c0, load_game)
         if (rt_unwinding) return;
         season_calendar_log_entry("load");
         season_move_log_entries("load");
+        teams_loaded(teams_path);
         editor_box_test();                      /* RECOMP_TEST_EDITOR_BOX (waits.c) */
     } else {                                    /* a failed load: back to the values of a new game */
         editor_parts_reset();
@@ -636,6 +657,7 @@ void o_00828110(void);
  * the last season_set_new_game, or the option. */
 RT_WRAP(00828110, create_game)
 {
+    saved_teams_reset();                        /* 0.8.7: a new game has no saved teams */
     rt_season_year = (uint32_t)new_year;
     rules_now = !season_code_on() ? 0 : new_rules < 0 ? options_bool(OPT_CHANGING_RULES) : new_rules;
     if (season_code_on()) rules_new_game(rd32(g_mem, 0xae23a8u) != 0);    /* the nation table */
@@ -666,6 +688,7 @@ void o_0082ff40(void);
  * year (0x8304ec). The values go back to those of a new game first, so that date is the new game's. */
 RT_WRAP(0082ff40, free_game)
 {
+    saved_teams_reset();                        /* 0.8.7: the saved teams end with the game */
     net_session_game_ends();                    /* 0.7.0 slice 6: the game ends */
     game_on = 0;
     season_dates_forget();

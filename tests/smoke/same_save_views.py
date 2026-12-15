@@ -2,7 +2,7 @@
 """Same-save checks of the 0.4.0 screens: a feature must not change the game (spec 2026-10-15-features-0.4.0).
 
 Usage:
-    python3 tests/smoke/same_save_views.py <cm0102_recomp> <game folder> [--check compare|print|tactics|table|staff|match-tactics]
+    python3 tests/smoke/same_save_views.py <cm0102_recomp> <game folder> [--check compare|print|tactics|table|staff|teams|pick|match-tactics]
         [--days n] [--dir <fixtures folder>]
 
 Each check plays the same game from start.sav (tests/fixtures) in runs at the same time, goes on holiday
@@ -31,6 +31,20 @@ for n game days (default 2) and compares the saved games byte for byte (smoke_ru
               when on) with the option on, and as "off" with RECOMP_TEST_CHAIRMAN_VIEWS=link, which opens his
               profile but draws no views, and on again. The five parts of LAYOUT_PARTS may differ for off; "on
               again" must equal "on". --shots <folder> keeps the dumps of each run.
+    teams     Saved teams (issue 67), classic and widescreen: a load must give the selection of the same pick by
+              hand. All runs pick the best team on Arsenal's squad screen and swap the DR and DL selection cells by
+              hand. "load" saves the team first (the Save Team box) and loads it after the swap; "by hand" swaps the
+              two cells back. The runs save at the next game day. Arsenal's selection record (slots, captain, set
+              pieces, penalty order) of "load" must equal that of "by hand", and "by hand, off" and "load again"
+              must equal their own route in full. Any screen that opens and closes, the original's Team Instructions
+              included, changes the later days (the memory layout), so a box run and a run with no box differ in
+              other parts. Then "load" plays the days twice: the two saves must be equal. A load run must log the
+              two places the drag moved and the captain, or a click missed and the check proves nothing.
+    pick      The tactics pick (issue 66), classic and widescreen: "tactics" opens the Pick Player box from the number
+              box of place 2, picks Luzhny there and drags his name onto Cole's row (a swap); "squad" makes the same
+              two changes by hand with the squad screen's selection cells and then opens and closes the tactics
+              screen. With tactics_pick on and off. As for teams: the selection record of the two routes must be
+              equal, each route must equal itself, and "tactics" played for the days twice must give equal saves.
     match-tactics The same in a match (prematch.sav, the Basel friendly of the match check), with a
               substitution at half time, in classic and widescreen (--mode m1,m2 to choose). Not HD: there
               an injury before half time opens the tactics screen, and these steps do not handle it. The game
@@ -224,6 +238,97 @@ def run_table(program, game, days, folder):
     return failed
 
 
+# Saved teams (issue 67) and the tactics pick (issue 66), classic positions. After Pick best team the squad list of
+# start.sav shows Lauren (DR) at 452 257, Cole (DL) at 452 302 and Luzhny (no place) at 128 279 (selection cells).
+SQUAD_PICKED = [
+    "2500 click 45 165",                    # the manager's menu
+    "4000 click 150 156 | 199 203",         # Arsenal Squad
+    "wait screen:0x454900",
+    "1500 click 592 135",                   # Assistant
+    "3000 click 540 159 | 937 206",         # Pick best team
+]
+
+
+def drag(t, x1, y1, x2, y2):
+    return [f"{t} down {x1} {y1}", f"{t + 300} move {(x1 + x2) // 2} {(y1 + y2) // 2}", f"{t + 600} move {x2} {y2}",
+            f"{t + 900} up {x2} {y2}"]
+
+
+TEAMS_LOAD = SQUAD_PICKED + [
+    "4500 click 592 135",                   # Assistant
+    "6000 click 540 241 | 931 289",         # Save team...
+    "8000 click 575 306",                   # the box: Save (name First XI)
+] + drag(9500, 452, 257, 452, 302) + [      # DR and DL swapped by hand
+    "12000 click 592 135",                  # Assistant
+    "13500 click 540 262 | 931 309",        # Load First XI: DR and DL back in place
+    "wait screen:0x454900",                 # the holiday times count from here
+]
+TEAMS_HAND = SQUAD_PICKED + drag(9500, 452, 257, 452, 302) + drag(12000, 452, 257, 452, 302) + [
+    "wait screen:0x454900",
+]
+PICK_TACTICS = SQUAD_PICKED + [
+    "5000 click 169 527",                   # Tactics
+    "wait screen:0x899ea0",
+    "2000 click 125 181",                   # the number box of place 2 (Lauren): the Pick Player box
+    "4500 click 180 137",                   # O. Luzhny, second in the list for DR
+] + drag(6500, 220, 181, 220, 200) + [      # Luzhny's name onto Cole's row: places 2 and 3 swap
+    "9000 click 705 573",                   # Ok
+    "wait screen:0x454900",
+]
+PICK_SQUAD = SQUAD_PICKED + drag(5000, 452, 257, 128, 279) + drag(8000, 128, 279, 452, 302) + [
+    "11000 click 169 527",                  # Tactics
+    "wait screen:0x899ea0",
+    "3000 click 705 573",                   # Ok
+    "wait screen:0x454900",
+]
+
+
+# Arsenal's selection record (first team) in tactics.dat of start.sav: 0x91 bytes, the 20 slots from byte 2. Its
+# first slot holds David Seaman (staff id 6528), so a fixture with another layout fails.
+ARSENAL_RECORD = ("tactics.dat", 339197, 0x91, b"\0\0" + (6528).to_bytes(4, "little"))
+
+
+def run_teams(program, game, days, folder, modes=("classic", "widescreen")):
+    base = smoke_run.without_intro_click(smoke_run.load_steps(fixtures))
+    load = base + TEAMS_LOAD + HOLIDAY + ["400000 quit"]
+    hand = base + TEAMS_HAND + HOLIDAY + ["400000 quit"]
+    # The load must find the two places that the drag swapped, or the drag missed and the check proves nothing.
+    loaded = ['saved teams: "First XI" saved',
+              'saved teams: "First XI" loaded, 20 players, 0 places changed, 2 places moved, captain set']
+    runs = [("by hand", {"saved_teams": "on", "_steps": hand}),
+            ("load", {"saved_teams": "on", "_steps": load, "_log": loaded, "_slice": ARSENAL_RECORD}),
+            ("by hand, off", {"saved_teams": "off", "_steps": hand}),
+            ("load again", {"saved_teams": "on", "_steps": load, "_log": loaded, "_against": "load"})]
+    again = [("load", dict(runs[1][1], _slice=None)), ("load again", runs[3][1])]
+    failed = 0
+    for mode in modes:
+        print(f"--- saved teams: a load against the same pick by hand, {mode}")
+        failed += smoke_run.compare_runs(program, game, mode, runs, [], 1, os.path.join(folder, "start.sav"))
+        print(f"--- saved teams: the load played for {days} game days twice, {mode}")
+        failed += smoke_run.compare_runs(program, game, mode, again, [], days, os.path.join(folder, "start.sav"))
+    return failed
+
+
+def run_pick(program, game, days, folder, modes=("classic", "widescreen")):
+    base = smoke_run.without_intro_click(smoke_run.load_steps(fixtures))
+    tactics = base + PICK_TACTICS + HOLIDAY + ["400000 quit"]
+    squad = base + PICK_SQUAD + HOLIDAY + ["400000 quit"]
+    picked = ["tactics pick: staff 8552 in place 2", "tactics pick: places 2 and 3 swapped by a drag"]
+    runs = [("squad", {"tactics_pick": "on", "_steps": squad}),
+            ("tactics", {"tactics_pick": "on", "_steps": tactics, "_log": picked, "_slice": ARSENAL_RECORD}),
+            ("squad, off", {"tactics_pick": "off", "_steps": squad}),
+            ("tactics again", {"tactics_pick": "on", "_steps": tactics, "_log": picked, "_against": "tactics"})]
+    again = [("tactics", dict(runs[1][1], _slice=None)), ("tactics again", runs[3][1])]
+    failed = 0
+    for mode in modes:
+        print(f"--- tactics pick: the Pick Player box and a name drag against the same changes on the squad screen, "
+              f"{mode}")
+        failed += smoke_run.compare_runs(program, game, mode, runs, [], 1, os.path.join(folder, "start.sav"))
+        print(f"--- tactics pick: the tactics run played for {days} game days twice, {mode}")
+        failed += smoke_run.compare_runs(program, game, mode, again, [], days, os.path.join(folder, "start.sav"))
+    return failed
+
+
 # The in-match Condition view (--check match-tactics): the match check of smoke_run.py (prematch.sav, the
 # Basel friendly). At half time the steps open Arsenal Tactics, choose the Condition view, drag Pascal Cygan
 # (a substitute) onto Edu (a substitution, so the status column shows "sub"/"on" with the minute), dump the
@@ -309,6 +414,10 @@ def main(argv):
         failed += run_tactics(program, game, days, folder)
     if which in ("all", "table"):
         failed += run_table(program, game, days, folder)
+    if which in ("all", "teams"):
+        failed += run_teams(program, game, days, folder)
+    if which in ("all", "pick"):
+        failed += run_pick(program, game, days, folder)
     if which in ("all", "staff"):
         shots = argv[argv.index("--shots") + 1] if "--shots" in argv else None
         modes = argv[argv.index("--mode") + 1].split(",") if "--mode" in argv else ("classic", "widescreen")

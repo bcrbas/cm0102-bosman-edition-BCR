@@ -85,6 +85,9 @@ CALL_SITES = {
     # widget create of the tactics screen 0x899ea0 (docs/research/2026-10-16-foreign-and-tactics-positions.md).
     "squad_name": (0x45BA84, 0x8040A0),
     "tactics_name": (0x89E3EB, 0x55F990),
+    # Saved teams (0.8.7, issue 67): the popup area of the Tactics menu button of the tactics screen 0x899ea0, made
+    # only when the screen can change the team (+0xe40 = 0, 0x89a197). Its items follow (0x89a2a7).
+    "tactics_menu": (0x89A244, 0x55FBA0),
     # Position colours (0.8.0 slice 20, issue 75): the label create of the positions text in the squad list
     # 0x456900, in the Position view (0x45c00e) and in the Positions column (0x45c3ed); position_views.c.
     "squad_pos_a": (0x45C00E, 0x804100),

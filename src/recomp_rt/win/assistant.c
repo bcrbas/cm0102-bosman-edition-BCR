@@ -11,6 +11,9 @@
  * The three pick items call picker_pick (below) and then return -0xb, as the original handlers do, so
  * the screen loop builds the screen again with the new selection.
  *
+ * With saved_teams = on (0.8.7, issue 67), the drop-down then has Save team... and a Load item for each saved team
+ * of the club and team (saved_teams.c).
+ *
  * With squad_views = on, the drop-down ends with Team views, which opens the Team views screen
  * (views.c). Another club's squad screen has no Clear Squad button (0x600c90 at 0x458a37), so it gets
  * an Assistant button with Team views only, in the same cell. */
@@ -142,6 +145,7 @@ RT_WRAP(008040a0, cell_button)
     uint32_t popup = popup_of(button);
     for (int i = 1; i <= 3; i++) popup_item(popup, text(i), PICK_ID, (uint32_t)i);
     popup_item(popup, text(undo ? 5 : 4), CLEAR_ID, undo);
+    saved_teams_items(popup, node_slot(0), node_slot(1));    /* saved_teams = on (saved_teams.c, issue 67) */
     if (options_bool(OPT_SQUAD_VIEWS)) popup_item(popup, text(6), PICK_ID, VIEWS_KIND);
     cpu.eax = button;
 }
@@ -155,6 +159,12 @@ RT_WRAP(004671f0, squad_input)
         return;
     }
     uint32_t at = display() + WIDGET_ID + (uint32_t)w * WIDGET_SIZE;
+    if ((uint16_t)rd32(g_mem, at) == TEAMS_ID && options_bool(OPT_SAVED_TEAMS)) {
+        uint32_t r = saved_teams_clicked(rd32(g_mem, at + 0x40), node_slot(0), node_slot(1), 0);
+        if (rt_unwinding) return;
+        rt_ret_cdecl(r);
+        return;
+    }
     if ((int16_t)rd32(g_mem, at) != (int16_t)PICK_ID) {
         o_004671f0();
         return;

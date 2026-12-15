@@ -246,6 +246,9 @@ static const Row rows[] = {
     {4, OPT_HIDE_GREY, ROW_SWITCH, "Best XI leaves out\nplayers who cannot play"},
     {4, OPT_SQUAD_COLUMNS, ROW_CHOICE, "Widescreen only\nWhen a squad opens next", squad_text, squad_word},
     {4, OPT_GOAL_DIFFERENCE, ROW_SWITCH, "When a table opens next"},
+    /* 0.8.7 (issues 67 and 66) */
+    {4, OPT_SAVED_TEAMS, ROW_SWITCH, "Assistant drop-down and\nTactics menu"},
+    {4, OPT_TACTICS_PICK, ROW_SWITCH, "Click a place to pick\na player, drag to swap"},
 };
 #define ROW_COUNT ((int)(sizeof rows / sizeof rows[0]))
 

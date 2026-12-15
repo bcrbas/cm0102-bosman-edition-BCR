@@ -263,7 +263,8 @@ SAME_SAVE_RUNS = [
              "squad_views": "off", "attribute_groups": "off", "foreign_colours": "off", "any_club_finances": "off",
              "full_player_search": "off", "changing_rules": "off", "online_play": "off",
              "squad_numbers_99": "off", "show_ability": "off", "hidden_attributes": "off",
-             "table_colours": "off", "staff_attributes": "off", "check_updates": "off"}),
+             "table_colours": "off", "staff_attributes": "off", "check_updates": "off", "saved_teams": "off",
+             "tactics_pick": "off"}),
     # The player screen options of 0.8.4 (issues 231, 232) draw only on the profile: on must give the save of normal.
     # tests/smoke/player_screen_run.py opens the profiles with them on and off.
     ("player-screen-on", {"faster_days": "off", "show_ability": "on", "hidden_attributes": "column"}),
@@ -296,6 +297,12 @@ SAME_SAVE_RUNS = [
     # --check staff opens it in both runs.
     ("staff-attributes-on", {"faster_days": "off", "staff_attributes": "on"}),
     ("staff-attributes-off", {"faster_days": "off", "staff_attributes": "off"}),
+    # Saved teams and the tactics pick (issues 67, 66): only the squad and tactics screens, which these steps never open.
+    # same_save_views.py --check teams and --check pick open them in both runs.
+    ("saved-teams-on", {"faster_days": "off", "saved_teams": "on"}),
+    ("saved-teams-off", {"faster_days": "off", "saved_teams": "off"}),
+    ("tactics-pick-on", {"faster_days": "off", "tactics_pick": "on"}),
+    ("tactics-pick-off", {"faster_days": "off", "tactics_pick": "off"}),
     # The rule option scout_role_offers (issue 234) acts only on the Offer Contract screen, which these steps never
     # open. A new game with it on has the part bosman_rules.dat (SCOUT_ROLE_PART) and no other difference; a saved
     # game keeps its own rule options (off).
@@ -505,6 +512,10 @@ MATCH_RUNS = [
     ("search-off", {"full_player_search": "off"}),
     ("table-colours-on", {"table_colours": "on"}),
     ("table-colours-off", {"table_colours": "off"}),
+    ("saved-teams-on", {"saved_teams": "on"}),
+    ("saved-teams-off", {"saved_teams": "off"}),
+    ("tactics-pick-on", {"tactics_pick": "on"}),
+    ("tactics-pick-off", {"tactics_pick": "off"}),
     ("rules-on", {"changing_rules": "on"}),
     ("rules-off", {"changing_rules": "off"}),
     ("online-on", {"online_play": "on"}),
@@ -772,7 +783,7 @@ def compare_runs(program, game, mode, runs, steps, days, save=None, timeout=600,
             extra_env = dict(extra_env, **update_site_env(run_program, options["_update"]))
         user_sub = options.get("_user_sub", "")              # and a folder between the run and its user folder
         options = {k: v for k, v in options.items()
-                   if k not in ("_steps", "_env", "_program", "_user_sub", "_against", "_update")}
+                   if k not in ("_steps", "_env", "_program", "_user_sub", "_against", "_update", "_log", "_slice")}
         run = os.path.join(work, name)
         user, home, shots = (os.path.join(run, d) for d in (os.path.join(user_sub, "user"), "home", "shots"))
         for d in (user, home, shots):
@@ -849,6 +860,12 @@ def compare_runs(program, game, mode, runs, steps, days, save=None, timeout=600,
                     print(f"FAIL  {name}: the update check {'did not pass' if options.get('check_updates') == 'on' else 'ran'}")
                     for line in re.findall(r"^recomp: update: .*$", r.stderr, re.M):
                         print(f"      {line}")
+                    failed_runs += 1
+                    continue
+                # _log: lines the run must print, so a click that missed cannot pass as the same game (0.8.7 #67).
+                missing = [line for line in options.get("_log", ()) if line not in r.stderr]
+                if missing:
+                    print(f"FAIL  {name}: the run did not print: {'; '.join(missing)}")
                     failed_runs += 1
                     continue
                 m = re.search(r"recomp: idle sleeps (\d+)", r.stderr)
@@ -936,7 +953,7 @@ def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, se
             failed += 1
     compared = 0
     want = open(saves[first], "rb").read()
-    for name, _ in runs[1:]:
+    for name, options in runs[1:]:
         if required and name in required and required[name] not in save_parts(saves[name]):
             failed += 1
             print(f"FAIL  {name}: the save has no part {required[name]}")
@@ -948,6 +965,19 @@ def compare_saves(runs, saves, against, allowed=(), required=None, rows=None, se
             print(f"n/a   {name}: {why}")
             continue
         base = against.get(name) or first
+        if options.get("_slice"):
+            # _slice (file, offset, size, start): only these bytes must equal (0.8.7: the selection record after
+            # another route to the same pick; a screen that opens and closes moves memory, so later days differ).
+            # The slice must begin with the bytes start, so a wrong offset fails.
+            compared += 1
+            part, at, size, start = options["_slice"]
+            got, want_part = (save_files(saves[n]).get(part, (b"",))[0][at:at + size] for n in (name, base))
+            if len(got) == size and got == want_part and got.startswith(start):
+                print(f"ok    {name}: {part} bytes {at}..{at + size - 1} are the same as in {base}")
+            else:
+                failed += 1
+                print(f"FAIL  {name}: {part} bytes {at}..{at + size - 1} differ from {base}")
+            continue
         if name in EFFECT_RUNS:
             compared += 1
             part = EFFECT_RUNS[name]

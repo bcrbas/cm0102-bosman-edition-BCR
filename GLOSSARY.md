@@ -458,6 +458,14 @@ _Avoid_: preferences, settings menu
 The assistant manager picks the player's team, from the Assistant drop-down on the squad screen (0.3.0, #12): best team, most match-fit team or under-21 team. It scores each player by the average of the key shown attributes for the position times positional fit, and finds the eleven with the highest total (0.3.1).
 _Avoid_: auto pick, auto team, AI selection
 
+**Saved team**:
+An eleven, its substitutes and its captain kept under a name for one club (option `saved_teams`, 0.8.7, #67). A load puts the players back in their places; the assistant fills the place of a player who cannot play. The teams of a game sit in the file `<save>.teams` next to the save.
+_Avoid_: preset, lineup, formation (a formation is the tactic's positions)
+
+**Pick Player box**:
+The box of the tactics screen that lists the squad for one place, with positions, condition and rating, so the player puts a man in that place (option `tactics_pick`, 0.8.7, #66).
+_Avoid_: chooser, selector, picker (the picker is the assistant selection's code)
+
 **Save backup**:
 An older copy of a save, kept in `backups/` in the save folder. The game keeps three for each save.
 _Avoid_: autosave, snapshot
