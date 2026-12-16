@@ -48,9 +48,10 @@
     "Version rule: an app of schema_version n reads every file of version n and ignores keys it does "  \
     "not know. Within one version a later game release only adds: keys at the top level and in save, "   \
     "records, tables, types, sectioned parts, table ids and parts at the end of a table's lists, named "    \
-    "records at the end of a list of named_records, the database or save key of a table whose layout "     \
-    "became known, and in text_files: files, keys of a file, line types, and names at the end of a file's " \
-    "injury lists; a new kind or applied value is no addition. A table, part or record whose layout is "  \
+    "records at the end of a list of named_records, entries at the end of database_formats, the "        \
+    "database or save key of a table whose layout became known, and in text_files: files, keys of a "      \
+    "file, line types, and names at the end of a file's injury lists; a new kind or applied value is no "  \
+    "addition. A table, part or record whose layout is "                                                 \
     "not known has no key, never null, so a later layout is an addition. Notes (note, *_note) and this "  \
     "text may be reworded but say the same about the bytes. Any other change (a key in a record, field, "  \
     "section or sectioned part, a field's name, offset, size, type, count or target, a section, a value) " \
@@ -224,8 +225,9 @@ static const struct {
     {"nation", "nation", {DB_NATION, NONE}, "nation", {"nation.dat"}},
     {"stadium", "stadium", {DB_STADIUM, NONE}, "stadium", {"stadium.dat"}},
     {"staff", "staff_file", {DB_STAFF, NONE}, "staff", {"staff.dat"},
-     "The database holds the 157-byte staff_file form, the save the 110-byte staff form that "
-     "the load makes from it (0x52caa1)."},
+     "The database holds the 157-byte staff_file form (format 1), the save the 110-byte staff form that "
+     "the load makes from it (0x52caa1). Update Team databases hold the staff form itself (format 2, "
+     "database_formats)."},
     {"official", "official", {DB_OFFICIAL, NONE}, "official", {"officials.dat"}},
     {"non_player", "non_player", {DB_NON_PLAYER, NONE}, "non_player", {"nonplayer.dat"}},
     {"player", "player", {DB_PLAYER, NONE}, "player", {"player.dat"}},
@@ -241,11 +243,14 @@ static const struct {
     {"comp_history", "comp_history", {DB_COMP_HISTORY, DB_NATION_COMP_HISTORY}, "comp_history",
      {"club_comp_history.dat", "nation_comp_history.dat"}},
     {"city", "city", {DB_CITY, NONE}, "city", {"city.dat"}},
-    {"preferences", NULL, {NONE, NONE}, "preferences", {"Preferences.dat"},
-     "The load of a database builds it: row n holds preferences_clubs and preferences_staff of "
-     "staff_file record n (0x52caa1), and staff row n links to it. A save holds the rows in "
-     "Preferences.dat (read 0x54fc10, write 0x54fd00), and index.dat of the save lists that part "
-     "as table id 22."},
+    {"preferences", "preferences", {DB_PREFERENCES, NONE}, "preferences", {"Preferences.dat"},
+     "With staff in format 1 the load of a database builds it: row n holds preferences_clubs and "
+     "preferences_staff of staff_file record n (0x52caa1), and staff row n links to it. With staff in "
+     "format 2 (Update Team databases) the database holds it as table id 22 (read 0x54fc10, called at "
+     "0x52c370) and a staff row links to it by its prefs field. A load that finds both a format 1 staff "
+     "entry and a table id 22 entry stops at an error box (0x52cb21). A save holds the rows in "
+     "Preferences.dat (read 0x54fc10, write 0x54fd00), and index.dat of the save lists that part as "
+     "table id 22."},
     /* Slice 3: the save parts with one record per row */
     {"finance", NULL, {NONE, NONE}, "finance", {"finance.dat"},
      "Only a save holds it (read 0x59b2a0, write 0x59b3b0). Row n is the finance of club row n. "
@@ -582,6 +587,56 @@ static void put_formats(u32 mask)
 }
 
 /*
+ * Editor slice G7 (2026-12-15-bosman-editor-full-spec.md, Q684): the Update
+ * Team databases. Their index.dat lists staff (table id 6) in format 2 and a
+ * table id 22 entry in format 1. The original reads both with a plain fread
+ * and no conversion: 0x54e630 (called at 0x52c2b0) reads 110-byte staff
+ * records and stops at a box for any format but 2 (0x54e641); 0x54fc10
+ * (called at 0x52c370) reads 52-byte preferences records and stops at a box
+ * for any format but 1 (0x54fc21). The sizing loop gives table id 22 its
+ * rows (0x529b9a, count plus the manager rows). The staff_file conversion
+ * runs only when the format 1 block 0xae2404 exists (0x52caa1), so a format 2
+ * staff row keeps its bytes, and the id pass makes its links rows
+ * (0x532718: prefs is a row of the preferences table). The hand port of
+ * src/cm3/database.c does not read these two forms, so the formats are
+ * listed here; tests/schema/database_formats_check.py proves them against the
+ * original's load in the emulator. The staff form is the 110-byte record
+ * "staff". database.table_ids keeps one entry per table id (version 1), so a
+ * second form of a table id goes in the top-level list database_formats.
+ */
+static u32 g7_formats(s32 id)
+{
+    return id == DB_PREFERENCES ? 1u << 1 : 0;                /* 0x54fc10 */
+}
+
+static const struct {
+    s32 table_id;
+    s32 format;
+    const char *record;
+} g7_database_formats[] = {
+    {DB_STAFF, 2, "staff"},                                    /* 0x54e630 */
+};
+
+static void put_database_formats(void)
+{
+    put("  \"database_formats_note\": \"The records of a table id in a format that database.table_ids does not "
+        "list for it. An app reads the records of an index.dat entry with this table id and format with this "
+        "record, in place of the record of database.table_ids; they are rows of the table as any other. Staff "
+        "in format 2 (the Update Team databases): the 110-byte staff record, read as it is (0x54e630, called "
+        "at 0x52c2b0); the load makes no staff_file conversion for it (0x52caa1), and its prefs field links "
+        "to a row of the table id 22 entry (table preferences). Added within schema version 1. A later "
+        "release adds entries at the end of the list.\",\n");
+    put("  \"database_formats\": [\n");
+    for (s32 i = 0; i < COUNT(g7_database_formats); i++) {
+        put("    {\"table_id\": %d, \"table\": \"%s\", \"format\": %d, \"record\": \"%s\"}%s\n",
+            g7_database_formats[i].table_id, table_name(g7_database_formats[i].table_id),
+            g7_database_formats[i].format, g7_database_formats[i].record,
+            i + 1 < COUNT(g7_database_formats) ? "," : "");
+    }
+    put("  ],\n");
+}
+
+/*
  * The player attributes that a save holds relative to the current ability.
  * When a game starts, 0x538bc0 turns cells 14 to 31 of the attribute vector
  * (0x53a610) into this form, and the save keeps it. The profile getter
@@ -770,10 +825,10 @@ static void write_schema(void)
     put("    ]},\n");
     put("    \"table_ids\": [\n");
     for (s32 id = 0; id < DB_TABLE_IDS; id++) {
-        if (database_schema_formats(id)) table_ids++;
+        if (database_schema_formats(id) | g7_formats(id)) table_ids++;
     }
     for (s32 id = 0, k = 0; id < DB_TABLE_IDS; id++) {
-        u32 mask = database_schema_formats(id);
+        u32 mask = database_schema_formats(id) | g7_formats(id);
         const char *t = table_name(id);
         const char *record = NULL;
 
@@ -787,6 +842,7 @@ static void write_schema(void)
         put("}%s\n", ++k < table_ids ? "," : "");
     }
     put("    ]\n  },\n");
+    put_database_formats();               /* editor slice G7: Update Team staff */
 
     put("  \"save\": {\n");
     put("    \"note\": \"A save is a container of parts (cm0102.exe 3.9.68: read 0x9326e0, write "

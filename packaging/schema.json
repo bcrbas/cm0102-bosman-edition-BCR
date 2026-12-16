@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "editor_version": "0.1.0",
-  "about": "The records of CM 01/02 Bosman Edition saves and databases. Generated from src/cm3/database.c by tools/schema/make_schema.c. Version rule: an app of schema_version n reads every file of version n and ignores keys it does not know. Within one version a later game release only adds: keys at the top level and in save, records, tables, types, sectioned parts, table ids and parts at the end of a table's lists, named records at the end of a list of named_records, the database or save key of a table whose layout became known, and in text_files: files, keys of a file, line types, and names at the end of a file's injury lists; a new kind or applied value is no addition. A table, part or record whose layout is not known has no key, never null, so a later layout is an addition. Notes (note, *_note) and this text may be reworded but say the same about the bytes. Any other change (a key in a record, field, section or sectioned part, a field's name, offset, size, type, count or target, a section, a value) raises schema_version.",
+  "about": "The records of CM 01/02 Bosman Edition saves and databases. Generated from src/cm3/database.c by tools/schema/make_schema.c. Version rule: an app of schema_version n reads every file of version n and ignores keys it does not know. Within one version a later game release only adds: keys at the top level and in save, records, tables, types, sectioned parts, table ids and parts at the end of a table's lists, named records at the end of a list of named_records, entries at the end of database_formats, the database or save key of a table whose layout became known, and in text_files: files, keys of a file, line types, and names at the end of a file's injury lists; a new kind or applied value is no addition. A table, part or record whose layout is not known has no key, never null, so a later layout is an addition. Notes (note, *_note) and this text may be reworded but say the same about the bytes. Any other change (a key in a record, field, section or sectioned part, a field's name, offset, size, type, count or target, a section, a value) raises schema_version.",
   "byte_order": "little",
   "text_encoding": "windows-1252",
   "types": {
@@ -826,7 +826,7 @@
       "save": {"record": "stadium", "parts": ["stadium.dat"]}
     },
     "staff": {
-      "note": "The database holds the 157-byte staff_file form, the save the 110-byte staff form that the load makes from it (0x52caa1).",
+      "note": "The database holds the 157-byte staff_file form (format 1), the save the 110-byte staff form that the load makes from it (0x52caa1). Update Team databases hold the staff form itself (format 2, database_formats).",
       "database": {"record": "staff_file", "table_ids": [6]},
       "save": {"record": "staff", "parts": ["staff.dat"]}
     },
@@ -902,7 +902,8 @@
       "save": {"record": "city", "parts": ["city.dat"]}
     },
     "preferences": {
-      "note": "The load of a database builds it: row n holds preferences_clubs and preferences_staff of staff_file record n (0x52caa1), and staff row n links to it. A save holds the rows in Preferences.dat (read 0x54fc10, write 0x54fd00), and index.dat of the save lists that part as table id 22.",
+      "note": "With staff in format 1 the load of a database builds it: row n holds preferences_clubs and preferences_staff of staff_file record n (0x52caa1), and staff row n links to it. With staff in format 2 (Update Team databases) the database holds it as table id 22 (read 0x54fc10, called at 0x52c370) and a staff row links to it by its prefs field. A load that finds both a format 1 staff entry and a table id 22 entry stops at an error box (0x52cb21). A save holds the rows in Preferences.dat (read 0x54fc10, write 0x54fd00), and index.dat of the save lists that part as table id 22.",
+      "database": {"record": "preferences", "table_ids": [22]},
       "save": {"record": "preferences", "parts": ["Preferences.dat"]}
     },
     "finance": {
@@ -946,9 +947,14 @@
       {"table_id": 18, "table": "staff_comp_history", "record": "staff_comp_history", "formats": [1]},
       {"table_id": 19, "table": "comp_history", "record": "comp_history", "formats": [1]},
       {"table_id": 20, "table": "comp_history", "record": "comp_history", "formats": [1]},
-      {"table_id": 21, "table": "city", "record": "city", "formats": [1, 2]}
+      {"table_id": 21, "table": "city", "record": "city", "formats": [1, 2]},
+      {"table_id": 22, "table": "preferences", "record": "preferences", "formats": [1]}
     ]
   },
+  "database_formats_note": "The records of a table id in a format that database.table_ids does not list for it. An app reads the records of an index.dat entry with this table id and format with this record, in place of the record of database.table_ids; they are rows of the table as any other. Staff in format 2 (the Update Team databases): the 110-byte staff record, read as it is (0x54e630, called at 0x52c2b0); the load makes no staff_file conversion for it (0x52caa1), and its prefs field links to a row of the table id 22 entry (table preferences). Added within schema version 1. A later release adds entries at the end of the list.",
+  "database_formats": [
+    {"table_id": 6, "table": "staff", "format": 2, "record": "staff"}
+  ],
   "save": {
     "note": "A save is a container of parts (cm0102.exe 3.9.68: read 0x9326e0, write 0x932b00). Each part listed in the tables above holds the rows of its table, one record after the other, with no header.",
     "header_size": 268012,

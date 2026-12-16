@@ -1131,6 +1131,17 @@ else()
     set(RECOMP_PYTHON_DEFAULT "python3")
 endif()
 set(RECOMP_PYTHON "${RECOMP_PYTHON_DEFAULT}" CACHE FILEPATH "A Python with capstone, for tools/recomp")
+# schema_formats (editor slice G7): the Update Team forms of the schema (database_formats, table id 22) against the
+# original's load in the emulator of tests/diff, on two Update Team databases and the 3.9.68 data. It needs the python
+# of RECOMP_PYTHON (unicorn) and test-fixtures/databases next to the repo; it skips without them.
+if(TARGET make_schema)
+    set(SCHEMA_FORMATS_DBS "${CMAKE_SOURCE_DIR}/../test-fixtures/databases")
+    add_test(NAME schema_formats COMMAND "${RECOMP_PYTHON}" -I
+        "${CMAKE_SOURCE_DIR}/tests/schema/database_formats_check.py" "${CM0102_EXE}"
+        "${SCHEMA_FORMATS_DBS}/September 2012" "${SCHEMA_FORMATS_DBS}/October 2026/October 2026 Data Update"
+        "${SCHEMA_GAME_DIR}/Data")
+    set_tests_properties(schema_formats PROPERTIES SKIP_RETURN_CODE 77)
+endif()
 # Competition history between 2001 and the start season (0.6.0 slice 11c): the C table matches plan.tsv and
 # every row is valid. A Python test, so it runs on every platform.
 enable_testing()
