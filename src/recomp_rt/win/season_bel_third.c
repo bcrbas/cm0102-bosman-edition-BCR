@@ -1194,6 +1194,13 @@ uint32_t season_bel_third_below(const char *file)
     return st_comp_of(KEY_FOURTH);
 }
 
+int season_bel_third_class_form(int season)
+{
+    SeasonBelThird f;
+    return !season_sizes_on() || st_env_is("RECOMP_BEL_THIRD", "off") ||
+           season_bel_third_form(season, &f) == SEASON_BEL3_CLASS;
+}
+
 int season_bel_third_class_size(const char *division, int season)
 {
     SeasonBelThird f;

@@ -4537,22 +4537,22 @@
    "version": "0.8.7"
   },
   {
-   "fixed_in": "",
+   "fixed_in": "0.8.8",
    "found": "2026-12-16",
    "id": "F529",
    "issues": [],
    "kind": "game",
-   "status": "open",
+   "status": "fixed",
    "summary": "A new game with the May 2026 database showed \"comp_stats..CPP 1664\".",
    "version": "0.8.7"
   },
   {
-   "fixed_in": "",
+   "fixed_in": "0.8.8",
    "found": "2026-12-16",
    "id": "F530",
    "issues": [],
    "kind": "game",
-   "status": "open",
+   "status": "fixed",
    "summary": "A 2010 start on the October 2026 database showed \"bel_third..cpp 758\".",
    "version": "0.8.7"
   },
@@ -4663,7 +4663,7 @@
    "release": "0.8.7"
   },
   {
-   "fixed": 3,
+   "fixed": 5,
    "release": "0.8.8"
   },
   {
@@ -5116,9 +5116,9 @@
   }
  ],
  "totals": {
-  "fixed": 371,
+  "fixed": 373,
   "found": 383,
-  "open": 12,
+  "open": 10,
   "test_tool": 54,
   "turbo_only": 0
  },

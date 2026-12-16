@@ -137,8 +137,8 @@ td.st.turbo-only { color: var(--muted); }
     <p class="lead">Every fault we know of in the Bosman Edition, from the first release on, and the release that fixed it.</p>
     <div class="stats">
       <div><b>383</b><span>faults found</span></div>
-      <div><b>371</b><span>fixed</span></div>
-      <div><b>12</b><span>open</span></div>
+      <div><b>373</b><span>fixed</span></div>
+      <div><b>10</b><span>open</span></div>
     </div>
     <p class="updated">Last change to the list: 16 December 2026.</p>
   </div>
@@ -171,7 +171,7 @@ td.st.turbo-only { color: var(--muted); }
 <li><span class="rel">0.8.5</span><span class="track"><span class="fill" style="width:5.8%"></span></span><b>6</b></li>
 <li><span class="rel">0.8.6</span><span class="track"><span class="fill" style="width:2.0%"></span></span><b>1</b></li>
 <li><span class="rel">0.8.7</span><span class="track"><span class="fill" style="width:2.0%"></span></span><b>2</b></li>
-<li><span class="rel">0.8.8</span><span class="track"><span class="fill" style="width:2.9%"></span></span><b>3</b></li>
+<li><span class="rel">0.8.8</span><span class="track"><span class="fill" style="width:4.9%"></span></span><b>5</b></li>
 <li><span class="rel">Release not recorded</span><span class="track"><span class="fill" style="width:4.9%"></span></span><b>5</b></li>
 </ol>
       </div>
@@ -183,8 +183,6 @@ td.st.turbo-only { color: var(--muted); }
 <li><p>A fixture showed &quot;fix_man..cpp 3272&quot; because a match had no home or away team. The cause is not found.</p><p class="meta">F068, date not recorded, in 0.7.3</p></li>
 <li><p>A Copa Merconorte group game showed &quot;Database..cpp 13471&quot; because the home club was missing, probably an MLS club the game could not find.</p><p class="meta">F067, date not recorded, in 0.7.2</p></li>
 <li><p>An error box &quot;Database..cpp 17353&quot; came during transfer news because a player had a contract but no club. The cause is not proved.</p><p class="meta">F018, date not recorded, in 0.7.2</p></li>
-<li><p>A 2010 start on the October 2026 database showed &quot;bel_third..cpp 758&quot;.</p><p class="meta">F530, found 16 December 2026, in 0.8.7</p></li>
-<li><p>A new game with the May 2026 database showed &quot;comp_stats..CPP 1664&quot;.</p><p class="meta">F529, found 16 December 2026, in 0.8.7</p></li>
 <li><p>A player who moved clubs on 1 July could stay in the squad of his old club, and later a match of that club could stop with a message box.</p><p class="meta">F471, found 9 December 2026, in 0.8.3</p></li>
 <li><p>Terminating the contract of a player with a part-exchange offer could later crash the original game; his offers are now withdrawn first.</p><p class="meta">F435, found 8 December 2026, in 0.8.2 &middot; <a href="https://github.com/maxevans60/cm0102-bosman-edition/issues/132">#132</a></p></li>
 <li><p>A player could be held twice in one squad, which led to the match_man..cpp 1225 box; saves are repaired at load, the cause is open.</p><p class="meta">F322, found 6 December 2026, in 0.8.0</p></li>
@@ -234,8 +232,8 @@ td.st.turbo-only { color: var(--muted); }
       <thead><tr><th scope="col">Id</th><th scope="col">Found</th><th scope="col">What happened</th><th scope="col">Found in</th><th scope="col">Status</th><th scope="col">Fixed in</th><th scope="col">Issue</th></tr></thead>
       <tbody data-rows>
 <tr data-status="fixed" data-text="f531 the squad numbers screen could lock the game when the saved team selection held a person who was no longer in the squad. 0.7.2 0.8.8"><td class="id">F531</td><td class="when" data-label="Found">2026-12-16</td><td class="what">The squad numbers screen could lock the game when the saved team selection held a person who was no longer in the squad.</td><td class="ver" data-label="Found in">0.7.2</td><td class="st fixed" data-label="Status">Fixed</td><td class="ver" data-label="Fixed in">0.8.8</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
-<tr data-status="open" data-text="f530 a 2010 start on the october 2026 database showed &quot;bel_third..cpp 758&quot;. 0.8.7 "><td class="id">F530</td><td class="when" data-label="Found">2026-12-16</td><td class="what">A 2010 start on the October 2026 database showed &quot;bel_third..cpp 758&quot;.</td><td class="ver" data-label="Found in">0.8.7</td><td class="st open" data-label="Status">Open</td><td class="ver" data-label="Fixed in">&nbsp;</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
-<tr data-status="open" data-text="f529 a new game with the may 2026 database showed &quot;comp_stats..cpp 1664&quot;. 0.8.7 "><td class="id">F529</td><td class="when" data-label="Found">2026-12-16</td><td class="what">A new game with the May 2026 database showed &quot;comp_stats..CPP 1664&quot;.</td><td class="ver" data-label="Found in">0.8.7</td><td class="st open" data-label="Status">Open</td><td class="ver" data-label="Fixed in">&nbsp;</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
+<tr data-status="fixed" data-text="f530 a 2010 start on the october 2026 database showed &quot;bel_third..cpp 758&quot;. 0.8.7 0.8.8"><td class="id">F530</td><td class="when" data-label="Found">2026-12-16</td><td class="what">A 2010 start on the October 2026 database showed &quot;bel_third..cpp 758&quot;.</td><td class="ver" data-label="Found in">0.8.7</td><td class="st fixed" data-label="Status">Fixed</td><td class="ver" data-label="Fixed in">0.8.8</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
+<tr data-status="fixed" data-text="f529 a new game with the may 2026 database showed &quot;comp_stats..cpp 1664&quot;. 0.8.7 0.8.8"><td class="id">F529</td><td class="when" data-label="Found">2026-12-16</td><td class="what">A new game with the May 2026 database showed &quot;comp_stats..CPP 1664&quot;.</td><td class="ver" data-label="Found in">0.8.7</td><td class="st fixed" data-label="Status">Fixed</td><td class="ver" data-label="Fixed in">0.8.8</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
 <tr data-status="fixed" data-text="f532 computer clubs could stop signing players after a change of manager, and their squads shrank to a few players. 0.8.7 0.8.8"><td class="id">F532</td><td class="when" data-label="Found">2026-12-15</td><td class="what">Computer clubs could stop signing players after a change of manager, and their squads shrank to a few players.</td><td class="ver" data-label="Found in">0.8.7</td><td class="st fixed" data-label="Status">Fixed</td><td class="ver" data-label="Fixed in">0.8.8</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
 <tr data-status="fixed" data-text="f528 a new game dropped strong clubs from a league with too many clubs, such as rijeka and osijek in croatia. 0.8.7 0.8.8"><td class="id">F528</td><td class="when" data-label="Found">2026-12-15</td><td class="what">A new game dropped strong clubs from a league with too many clubs, such as Rijeka and Osijek in Croatia.</td><td class="ver" data-label="Found in">0.8.7</td><td class="st fixed" data-label="Status">Fixed</td><td class="ver" data-label="Fixed in">0.8.8</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
 <tr data-status="fixed" data-text="f527 opening the rules tab of the options box could change later days of the game. 0.8.6 0.8.7"><td class="id">F527</td><td class="when" data-label="Found">2026-12-15</td><td class="what">Opening the Rules tab of the Options box could change later days of the game.</td><td class="ver" data-label="Found in">0.8.6</td><td class="st fixed" data-label="Status">Fixed</td><td class="ver" data-label="Fixed in">0.8.7</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
