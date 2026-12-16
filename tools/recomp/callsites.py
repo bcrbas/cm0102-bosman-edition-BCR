@@ -12,6 +12,8 @@ docs/research/2026-10-13-screen-stack-inventory.md section 6a.
 
 # name: (address of the call, called function)
 CALL_SITES = {
+    # The tactic block of each rating round of choose_computer_tactic 0x6e0230 (0.8.8, sweeper_choice.c).
+    "tactic_rate_block": (0x6E06BF, 0x896570),
     # The common name of a new player (0.8.0 slice 28, regen_rules.c): 0x53a5b0 in 0x7abac0.
     "retire_new": (0x7A58B5, 0x7A8510),           # find_new_retirements 0x7a5790
     "retire_first": (0x7A5998, 0x7A8510),         # the new game's list 0x7a58f0
