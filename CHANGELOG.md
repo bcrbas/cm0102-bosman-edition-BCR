@@ -2,7 +2,7 @@
 
 CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes bugs. A minor release (0.2.0) adds features. A major release (1.0.0 and later) can break saved games or settings. Releases below 1.0.0 are test releases.
 
-## 0.8.8 (pre-release)
+## 0.8.9 (pre-release)
 
 - The player profile shows the same hidden attributes, with the same names, in the page view and in the column view. The column has a button that changes between Hidden (with Corners and Penalties) and Personality (with Ambition, Pressure, Professionalism, Sportsmanship and Temperament). Important Matches is called Big Matches everywhere (issue 301).
 - With hidden attributes off, the Goalkeeping group of attribute groups no longer shows Consistency and One On Ones (issue 301).
