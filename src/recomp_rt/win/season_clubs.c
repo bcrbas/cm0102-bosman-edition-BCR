@@ -7,6 +7,7 @@
 #include "season_closed.h"
 #include "season_closed_step.h"
 #include "season_clubs.h"
+#include "season_cut.h"
 #include "season_den_groups.h"
 #include "season_second_teams.h"
 #include "season_fin_first.h"
@@ -690,7 +691,7 @@ int season_clubs_in_spare(uint32_t club)
  * English Conference) sends the clubs that it does not keep out of that division. Its former clubs are the clubs
  * of the nation nearest to the division above, so they take its open places first, best first. The spare
  * divisions (A Lower Division, A Premier Division) hold the nation's small clubs in alphabetical order; the club
- * table trim 0x5267c0 keeps clubs by reputation (0x526afd..0x526b9e, inference), so a fill that took the first of
+ * table trim 0x5267c0 keeps clubs by reputation (0x526afd..0x526b9e), so a fill that took the first of
  * them lost the weakest at the trim. A 2025/26 start on data of 2002 (England, changing rules on) gave League Two
  * seven clubs of A Lower Division (Abbey Hey to Almondsbury Town). The trim then dropped four, League Two
  * played with 20 clubs, and the FA Cup and the League Cup filled 4 empty places each season. */
@@ -707,6 +708,20 @@ static int best_fill(const Club *club, int count, const Division *div, int ncomp
 }
 
 /* The moves of a season. */
+/* The clubs that the cut of a full division can take (season_cut.h). */
+typedef struct {
+    const Club *club;
+    uint32_t division;
+} CutScan;
+
+static int cut_reputation(int i, const void *ctx)
+{
+    const CutScan *s = ctx;
+    const Club *c = &s->club[i];
+    if (c->div != s->division || c->kept) return SEASON_CUT_STAYS;
+    return (int16_t)rd16(g_mem, c->at + CLUB_REPUTATION);
+}
+
 /* 0.7.3 slice 6 (issue 157, decision L7): the first edition of a closed league holds the clubs of its real season.
  * The list of season S names the clubs of the next real season of a league that plays in one calendar year (list 2024
  * holds San Diego FC, who first play in 2025), and a database can lack a club of the list. The plan of the season
@@ -1104,14 +1119,16 @@ static void move_clubs(int season)
         Division *d = order[o];
         int now = 0;
         for (int i = 0; i < count; i++) now += club[i].div == d->at;
-        /* Too many (a class that takes fewer than the database holds): the last clubs of the table leave, as the
-         * class would leave them out. */
-        for (int i = count - 1; i >= 0 && now > d->want; i--)
-            if (club[i].div == d->at && !club[i].kept) {
-                club[i].div = 0;
-                now--;
-                cut++;
-            }
+        /* Too many (a class that takes fewer than the database holds): the weakest clubs leave, the same rule
+         * as the table trim 0x5267c0 (season_cut.h). A lower division with open places takes them later. */
+        const CutScan scan = {club, d->at};
+        while (now > d->want) {
+            int pick = season_cut_pick(count, cut_reputation, &scan);
+            if (pick < 0) break;
+            club[pick].div = 0;
+            now--;
+            cut++;
+        }
         /* Too few. First the clubs that the database had there and that no list keeps. Then two kinds of place:
          * - the place of a real club of the list that the database lacks (Q359): below the top two tiers it takes
          *   one of the nation's clubs that the database has in no division (no national team, and no reserve or

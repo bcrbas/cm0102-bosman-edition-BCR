@@ -1,0 +1,21 @@
+/* Which club leaves a division that holds more clubs than its class takes (0.8.8): the lowest reputation (club
+ * +0x80). The same rule as the club table trim 0x5267c0, which keeps the clubs of highest reputation in a list per
+ * nation (compare 0x526b3c..0x526b4b). 0x5267c0 does not rank divisions, and the tie order here is our own. */
+#ifndef SEASON_CUT_H
+#define SEASON_CUT_H
+
+/* The index of the club that leaves, or -1. rep_of gives the reputation of club i, or SEASON_CUT_STAYS for a club
+ * that cannot leave (another division, or a club that a list keeps). On a tie the later club leaves. */
+#define SEASON_CUT_STAYS 0x10000
+
+static inline int season_cut_pick(int count, int (*rep_of)(int i, const void *ctx), const void *ctx)
+{
+    int pick = -1, low = 0;
+    for (int i = 0; i < count; i++) {
+        int rep = rep_of(i, ctx);
+        if (rep != SEASON_CUT_STAYS && (pick < 0 || rep <= low)) pick = i, low = rep;
+    }
+    return pick;
+}
+
+#endif
