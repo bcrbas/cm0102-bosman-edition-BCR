@@ -4625,6 +4625,18 @@
    "status": "fixed",
    "summary": "Six real new players listed at a youth or reserve side now join the first team, among them Antonio Silva at Benfica.",
    "version": "0.8.0"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
+   "id": "F538",
+   "issues": [
+    288
+   ],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "A saved game in another language than English stopped at \"index..cpp 5809\" when loaded after the 2002 rename of Yugoslavia. It loads now, also a save made before the fix.",
+   "version": "0.8.6"
   }
  ],
  "fixed_per_release": [
@@ -4713,7 +4725,7 @@
    "release": "0.8.7"
   },
   {
-   "fixed": 9,
+   "fixed": 10,
    "release": "0.8.9"
   },
   {
@@ -5166,8 +5178,8 @@
   }
  ],
  "totals": {
-  "fixed": 377,
-  "found": 388,
+  "fixed": 378,
+  "found": 389,
   "open": 11,
   "test_tool": 54,
   "turbo_only": 0
