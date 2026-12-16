@@ -4605,6 +4605,18 @@
    "status": "open",
    "summary": "A saved game whose league table had an empty row in place of one club is repaired when it loads, if the fixtures in the save give every played result of the table, so the season can end. The cause of the empty row is not known.",
    "version": "0.8.6"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
+   "id": "F538",
+   "issues": [
+    288
+   ],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "A saved game in another language than English stopped at \"index..cpp 5809\" when loaded after the 2002 rename of Yugoslavia. It loads now, also a save made before the fix.",
+   "version": "0.8.6"
   }
  ],
  "fixed_per_release": [
@@ -4693,7 +4705,7 @@
    "release": "0.8.7"
   },
   {
-   "fixed": 7,
+   "fixed": 8,
    "release": "0.8.9"
   },
   {
@@ -5146,8 +5158,8 @@
   }
  ],
  "totals": {
-  "fixed": 375,
-  "found": 386,
+  "fixed": 376,
+  "found": 387,
   "open": 11,
   "test_tool": 54,
   "turbo_only": 0

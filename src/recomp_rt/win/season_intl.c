@@ -1836,7 +1836,15 @@ void o_0060d810(void);
  * record is dead (dead_name: a record of a later name is in the data), is matched by that first name; the dead
  * record matches no key. So in the databases from 2015 the key nation Yugoslavia is Serbia, not the record
  * "Yugoslavia" with no players (O188: the original's default World Cup list of a 2022 start holds the key nation
- * Yugoslavia, 0x92f230 seeds it). The other caller (0x604081) passes names read from a file. */
+ * Yugoslavia, 0x92f230 seeds it).
+ *
+ * The other caller (0x604081) runs when the names of the data are in another language ([0x9b5984] not 0,
+ * 0x603c52): it passes the name of row index of CM3_TEMP\eng.lng (entries of 0x6d bytes, 0x60406b), which no
+ * rename changes, and the loop at 0x60421a does not run. A record that this code renamed holds the new English
+ * name, so the old name of its own row counted as a dead record beside it, the match was refused and a save of a
+ * Danish game after the rename of Yugoslavia (20 June 2002) stopped at the box "index..cpp 5809" (issue 288). The
+ * wrap now takes the record's English name (season_english_field) when the row's name is an earlier name of it,
+ * as the loop at 0x60421a would pass it. */
 static int dead_name(const char *name)
 {
     for (int i = 0; i < NATION_RENAMES; i++)
@@ -1852,6 +1860,11 @@ RT_WRAP(0060d810, match_nation_key)
         return;
     }
     const char *now = win_str(name), *first = NULL;
+    int32_t row = (int32_t)rt_arg(1);
+    if (row >= 0 && row < nation_count() && name != nation_at(row) + NATION_NAME) {
+        const char *own = season_english_field(nation_at(row), NATION_NAME);
+        if (strcasecmp(own, now) && earlier_name(now, own)) now = own;
+    }
     if (dead_name(now)) {
         rt_ret_cdecl(0);
         return;
