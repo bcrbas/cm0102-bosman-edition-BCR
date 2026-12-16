@@ -1,4 +1,4 @@
-/* The computer's choice of a sweeper tactic (0.8.8): sweeper_choice.c and sweeper_choice_rule.c. */
+/* The computer's choice of a sweeper tactic (0.8.9): sweeper_choice.c and sweeper_choice_rule.c. */
 #ifndef SWEEPER_CHOICE_H
 #define SWEEPER_CHOICE_H
 
