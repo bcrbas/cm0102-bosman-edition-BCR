@@ -33,7 +33,7 @@ is tools/seasons/make_format_table.py check_file. Both read the same format file
 - Version 2 (Bosman Editor G5): 5 control rows with na in the four foreign player columns (passed by both); nation
   rows of 7 nations with foreign player values, each also before a later start year (passed by both); 4 match squad
   numbers of a kind that the nation's rule does not hold (refused with "kind"); a nation whose rules the game does not
-  hold (refused with "nation"); and 10 forms the reader refuses (refused by both with "file" at the same line, one file with two faults among them).
+  hold (refused with "nation"); and 10 forms the reader refuses (refused by both with "file" at the same line, one file with two faults and one with two ids twice among them).
 
 In every file the two code sets must be equal. The one known difference: for a league of 1 to 5 clubs the tool reads
 an "either" play-off text with the row's clubs and also gives "shape" (docs/format-file.md). rows.tsv notes each.
@@ -46,6 +46,7 @@ Exit 0 when they agree on every row, 1 when not, 2 on a usage fault. --out write
 result, the codes of each side) and the files.
 """
 import os
+import re
 import random
 import subprocess
 import sys
@@ -257,6 +258,14 @@ def main(argv):
     na4 = dict.fromkeys(mft.FOREIGN_COLUMNS, "na")
     for i in sorted(controls)[:5]:
         runs.append(("v2-control", i, [dict(raw[i], **na4)], "good", by_id[i]["season"]))
+    # The kinds of the tool are those of the game (season_nation.c squad_kinds).
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "recomp_rt", "win",
+                            "season_nation.c"), encoding="utf-8").read()
+    kinds_c = dict(re.findall(r'\{"([^"]+)", SEASON_NATION_KIND_(NON_EU|FOREIGN)\}', src))
+    kinds_py = dict([(n, "NON_EU") for n in mft.SQUAD_NON_EU] + [(n, "FOREIGN") for n in mft.SQUAD_FOREIGN])
+    if not kinds_c or kinds_c != kinds_py:
+        print(f"format_check_agree: the squad kinds differ: C {sorted(kinds_c.items())} tool {sorted(kinds_py.items())}")
+        return 1
     nation_rows = {(r["nation"], r["season"]): r["id"] for r in rows
                    if r["comp_file"] == "na" and r["comp"] == mft.NATION_RULES}
     # (nation, the four values, expected): the match squad numbers must be of the kind the game's rule holds.
@@ -265,7 +274,7 @@ def main(argv):
                     ("France", ("0", "keep", "keep", "keep"), "good"), ("Croatia", ("6", "none", "keep", "keep"), "good"),
                     ("Portugal", ("20", "keep", "none", "keep"), "good"),
                     ("England", ("keep", "3", "keep", "keep"), "kind"), ("Wales", ("2", "keep", "keep", "keep"), "kind"),
-                    ("Croatia", ("6", "keep", "keep", "keep"), "kind"), ("Italy", ("keep", "4", "keep", "keep"), "kind")]
+                    ("Finland", ("3", "keep", "keep", "keep"), "kind"), ("Italy", ("keep", "4", "keep", "keep"), "kind")]
     for k, (nation, values, want) in enumerate(nation_cases):
         year = 2003 + k
         if (nation, year) not in nation_rows:
@@ -286,10 +295,13 @@ def main(argv):
     league = sorted(controls)[0]
     for change, extra in [({"squad_non_eu": "21"}, None), ({"sign_foreign": "51"}, None), ({"squad_foreign": "na"}, None),
                           ({"sign_non_eu": "-1"}, None), ({"comp": "Regionalliga Nord"}, None), ({"nation": ""}, None),
-                          ({}, "twice"), ({}, "league"), ({}, "twice+new")]:
+                          ({}, "twice"), ({}, "league"), ({}, "twice+new"), ({}, "ids")]:
         cells = [dict(raw[eng], **dict(keep4, **change))]
         if extra in ("twice", "twice+new"):
             cells.append(dict(cells[0], id=eng + "-b"))
+        if extra == "ids":                         # ids z, a, z, a: the first line whose id an earlier line holds
+            one = dict(raw[league], **na4)
+            cells = [dict(one, id=x) for x in ("z-g5", "a-g5", "z-g5", "a-g5")]
         if extra == "twice+new":                   # two faults: the second nation row, then a comp_file new row
             cells.append(dict(raw[league], **dict(na4, id=league + "-n", comp_file="new")))
         if extra == "league":                      # a competition row with a foreign player rule

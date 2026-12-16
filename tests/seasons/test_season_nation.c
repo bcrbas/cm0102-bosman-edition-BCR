@@ -98,10 +98,10 @@ static void format_checks(const char *path)
     season_nation_state("Germany", 2010, &s);
     CHECK(s.squad_non_eu == SEASON_NATION_NONE, "cleared: Germany 2010 has no limit");
 
-    /* Ireland after its calendar move (season_kind_nation.c): the table's rows count by the row season (the game
-     * season less one), the file's rows by the game season. With Y 2004 the table's rows are cut at row season 2003. */
-    SeasonNationState ire03, ire04;
-    season_nation_state_at("Republic of Ireland", 2003, 1, &ire03);
+    /* Ireland after its calendar move (season_kind_nation.c): the table's rows and the file's rows count by the row
+     * season (the game season less one). A file row of 2004 gives its values from game season 2005. (The table's Irish
+     * rows hold the same four values in every season, so this test cannot show where the table is cut.) */
+    SeasonNationState ire04;
     season_nation_state_at("Republic of Ireland", 2004, 1, &ire04);
     body[0] = 0;
     CHECK(nation_line(path, "Republic of Ireland", 2004, "f-i", "keep\t7\tkeep\t9", body, sizeof body) &&
@@ -109,13 +109,13 @@ static void format_checks(const char *path)
     snprintf(text, sizeof text, "#bosman-formats\t2\t2\n%s\tsquad_non_eu\tsquad_foreign\tsign_non_eu\tsign_foreign\n%s",
              columns, body);
     CHECK(season_rules_formats_apply(text, strlen(text), 2004, 1, why, sizeof why) == 2, "apply 2: %s", why);
-    season_nation_state_at("Republic of Ireland", 2003, 1, &s);
-    CHECK(!memcmp(&s, &ire03, sizeof s), "Ireland 2003 (row season 2002) is the table's");
     season_nation_state_at("Republic of Ireland", 2004, 1, &s);
-    CHECK(s.squad_foreign == 7 && s.sign_foreign == 9 && s.windows == ire04.windows,
-          "Ireland 2004: the file's values, the table's windows (%d %d)", s.squad_foreign, s.sign_foreign);
-    CHECK(s.squad_non_eu == ire03.squad_non_eu && s.sign_non_eu == ire03.sign_non_eu,
-          "Ireland 2004: the table's rows before the cut keep their values (%d %d)", s.squad_non_eu, s.sign_non_eu);
+    CHECK(!memcmp(&s, &ire04, sizeof s), "Ireland 2004 (row season 2003) has no file value (%d %d)", s.squad_foreign,
+          s.sign_foreign);
+    season_nation_state_at("Republic of Ireland", 2005, 1, &s);
+    CHECK(s.squad_foreign == 7 && s.sign_foreign == 9 && s.squad_non_eu == ire04.squad_non_eu &&
+          s.sign_non_eu == ire04.sign_non_eu, "Ireland 2005 (row season 2004): the file's values (%d %d %d %d)",
+          s.squad_non_eu, s.squad_foreign, s.sign_non_eu, s.sign_foreign);
     /* Poland: the compiled rule of 2015 to 2018 (season_nation_comp_squad) gives way to the file's rows. */
     for (int y = 2015; y <= 2018; y++) {
         season_nation_state("Poland", y, &s);

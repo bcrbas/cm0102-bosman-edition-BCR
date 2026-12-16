@@ -413,18 +413,18 @@ int season_format_check_applied(SeasonFormatFault fn, void *ctx)
                 fault(&o, line, r->id, "nation", "the game holds no foreign player rules for the nation %s", r->nation);
                 continue;
             }
-            /* A match squad number changes only a limit of the kind that the game's own rule of the nation sets, so a
-             * number of another kind would do nothing (season_nation_squad_kind). squad_non_eu with squad_foreign none
-             * turns a foreign limit into a non-EU limit (season_nation_squad_record). */
+            /* A match squad number changes only a limit of the kind that the game's own rule of the nation sets
+             * (season_nation_squad_kind), so the check refuses a number that the game never uses for the nation: a
+             * foreign limit where the rule holds none, a non-EU limit where the rule holds no limit at all. For a nation
+             * with a foreign limit, squad_non_eu counts in the seasons whose squad_foreign is none, in the table or the
+             * file (season_nation_squad_record); the check does not fold the seasons, so it takes the number. */
             int kind = season_nation_squad_kind(r->nation);
             if (r->squad_foreign >= 0 && kind != SEASON_NATION_KIND_FOREIGN)
                 fault(&o, line, r->id, "kind", "squad_foreign %d: the game's match squad rule of %s holds no foreign player "
                       "limit", r->squad_foreign, r->nation);
-            if (r->squad_non_eu >= 0 && kind != SEASON_NATION_KIND_NON_EU &&
-                !(kind == SEASON_NATION_KIND_FOREIGN && r->squad_foreign == SEASON_RULE_NONE))
-                fault(&o, line, r->id, "kind", "squad_non_eu %d: the game's match squad rule of %s holds no non-EU limit%s",
-                      r->squad_non_eu, r->nation,
-                      kind == SEASON_NATION_KIND_FOREIGN ? " (give squad_foreign none to make its foreign limit one)" : "");
+            if (r->squad_non_eu >= 0 && !kind)
+                fault(&o, line, r->id, "kind", "squad_non_eu %d: the game's match squad rule of %s holds no limit",
+                      r->squad_non_eu, r->nation);
             continue;
         }
         /* The rows of a competition and season are its stages, in order: the nth is checked against the nth row of

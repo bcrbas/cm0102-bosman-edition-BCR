@@ -328,7 +328,8 @@ int main(int argc, char **argv)
     /* Match squad numbers of a kind that the nation's rule does not hold. */
     nation_case("England", "keep\t3\tkeep\tkeep", "kind");
     nation_case("Wales", "2\tkeep\tkeep\tkeep", "kind");
-    nation_case("Croatia", "6\tkeep\tkeep\tkeep", "kind");
+    nation_case("Croatia", "6\tkeep\tkeep\tkeep", "");     /* counts in the seasons whose squad_foreign is none */
+    nation_case("Finland", "3\tkeep\tkeep\tkeep", "kind");
     nation_case("Croatia", "6\tnone\tkeep\tkeep", "");
     nation_case("Croatia", "keep\t3\tkeep\tkeep", "");
     nation_case("Wales", "none\tnone\t2\t5", "");

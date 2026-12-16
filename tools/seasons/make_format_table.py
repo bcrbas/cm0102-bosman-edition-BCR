@@ -824,10 +824,8 @@ def check_rows(frows, year, table, faults):
             if isinstance(r["squad_foreign"], int) and n not in SQUAD_FOREIGN:
                 faults.add(r["line"], r["id"], "kind", f"squad_foreign: the game's match squad rule of {n} holds no "
                            "foreign player limit")
-            if isinstance(r["squad_non_eu"], int) and n not in SQUAD_NON_EU and \
-                    not (n in SQUAD_FOREIGN and r["squad_foreign"] == "none"):
-                faults.add(r["line"], r["id"], "kind", f"squad_non_eu: the game's match squad rule of {n} holds no non-EU "
-                           "limit")
+            if isinstance(r["squad_non_eu"], int) and n not in SQUAD_NON_EU | SQUAD_FOREIGN:
+                faults.add(r["line"], r["id"], "kind", f"squad_non_eu: the game's match squad rule of {n} holds no limit")
             continue
         season = max(r["season"], year)
         # The rows of a competition and season are its stages: the nth against the nth row of the table's season.

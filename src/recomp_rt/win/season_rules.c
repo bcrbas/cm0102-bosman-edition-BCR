@@ -735,10 +735,19 @@ int season_rules_formats_apply(const char *data, size_t len, int year, int stric
         id_rows = fr;
         qsort(order, (size_t)nf, sizeof *order, cmp_id);
         id_rows = NULL;
-        for (int i = 1; i < nf; i++)
-            if (!strcmp(fr[order[i]].id, fr[order[i - 1]].id))
-                REFUSE(3 + (order[i] > order[i - 1] ? order[i] : order[i - 1]), "the id %s is in two rows",
-                       fr[order[i]].id);
+        /* As the tool's reader (make_format_table.py file_rows): the first line whose id an earlier line holds, the
+         * second line of each id's run in line order. */
+        int dup = -1;
+        for (int i = 0, k; i < nf; i = k) {
+            int first = order[i], second = -1;
+            for (k = i + 1; k < nf && !strcmp(fr[order[k]].id, fr[first].id); k++) {
+                int x = order[k];
+                if (x < first) second = first, first = x;
+                else if (second < 0 || x < second) second = x;
+            }
+            if (second >= 0 && (dup < 0 || second < dup)) dup = second;
+        }
+        if (dup >= 0) REFUSE(3 + dup, "the id %s is in two rows", fr[dup].id);
     }
     /* The keys of the table, then each row's competition: a key of the table. A new competition is named by its key
      * (new_tur_super) and takes the nation and comp of the table's rows, so every reader finds it as a table row. */
