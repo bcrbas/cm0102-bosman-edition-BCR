@@ -182,7 +182,7 @@ static void format_checks(const char *path, int n)
     /* Refusals: the table is unchanged. */
     season_rules_formats_clear();
     struct { const char *what; int col, col2; const char *value, *value2; int rows; const char *magic, *want; } bad[] = {
-        {"the magic of the rules table", ID, -1, "f-x", NULL, 1, "#bosman-rules", "format 1"},
+        {"the magic of the rules table", ID, -1, "f-x", NULL, 1, "#bosman-rules", "version 1 or 2"},
         {"comp_file na", FILE_, -1, "na", NULL, 1, NULL, "comp_file na"},
         {"no such competition", FILE_, -1, "xyz_prm", NULL, 1, NULL, "no competition xyz_prm"},
         {"a bad count", CLUBS, -1, "twenty", NULL, 1, NULL, "a bad count"},
@@ -262,6 +262,148 @@ static void format_checks(const char *path, int n)
     CHECK(season_rules_count() == n && !season_rules_formats_on(), "cleared at the end");
     free(eng03);
     free(eng05);
+}
+
+/* The id of the table's nation row (comp_file na, comp "nation rules") of the nation and season, or NULL. */
+static const char *nation_row_id(const char *nation, int season)
+{
+    for (int i = 0; i < season_rules_count(); i++) {
+        const SeasonRule *r = season_rules_row(i);
+        if (r->season == season && !strcmp(r->comp_file, "na") && !strcmp(r->comp, "nation rules") &&
+            !strcmp(r->nation, nation))
+            return r->id;
+    }
+    return NULL;
+}
+
+/* A row of version 2: the line with up to two fields set, and the four foreign player columns. */
+static void put_row2(char *out, size_t room, const char *line, int col, const char *value, int col2, const char *value2,
+                     const char *foreign4)
+{
+    size_t len = strlen(out);
+    put_row(out, room, line, col, value, col2, value2, -1, NULL);
+    size_t end = strlen(out);
+    if (end > len && out[end - 1] == '\n') out[end - 1] = 0;
+    snprintf(out + strlen(out), room - strlen(out), "\t%s\n", foreign4);
+}
+
+/* The format file of version 2 (Bosman Editor G5): the four foreign player columns, and the nation rows. */
+static void format_v2_checks(const char *path, int n)
+{
+    static char columns[8192], columns2[8300], body[65536], text[70000], why[256];
+    FILE *f = fopen(path, "rb");
+    if (!f || !fgets(columns, sizeof columns, f) || !fgets(columns, sizeof columns, f)) { failures++; return; }
+    fclose(f);
+    snprintf(columns2, sizeof columns2, "%.*s\tsquad_non_eu\tsquad_foreign\tsign_non_eu\tsign_foreign\n",
+             (int)strcspn(columns, "\r\n"), columns);
+    const int ID = 0, SEASON = 1, NATION = 2, CLUBS = 7;
+    const char *eng_id = nation_row_id("England", 2005), *ger_id = nation_row_id("Germany", 2005);
+    char *eng03 = line_of(path, "eng-48"), *nat = eng_id ? line_of(path, eng_id) : NULL;
+    char *ger = ger_id ? line_of(path, ger_id) : NULL;
+    CHECK(eng03 && nat && ger, "rows eng-48 and the nation rows of England and Germany 2005");
+    if (!eng03 || !nat || !ger) return;
+    CHECK(season_rules_find(2003, "eng_prm", 0)->squad_non_eu == SEASON_RULE_NA, "a table row has no foreign rule");
+
+    /* A competition row (na in the four columns) and a nation row of England. */
+    body[0] = 0;
+    put_row2(body, sizeof body, eng03, ID, "f-1", CLUBS, "18", "na\tna\tna\tna");
+    put_row2(body, sizeof body, nat, ID, "f-n", -1, NULL, "1\tkeep\tnone\t7");
+    snprintf(text, sizeof text, "#bosman-formats\t2\t2\n%s%s", columns2, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2005, 1, why, sizeof why) == 2 && !why[0], "v2: %s", why);
+    const SeasonRule *r = season_rules_row_of("eng_prm", 2006);
+    CHECK(r && r->clubs == 18 && r->squad_non_eu == SEASON_RULE_NA, "the competition row counts");
+    int view_nation = 0;
+    for (int i = 0; i < season_rules_count(); i++) view_nation += season_rules_is_format_row(season_rules_row(i)) &&
+                                                                   !strcmp(season_rules_row(i)->comp_file, "na");
+    CHECK(!view_nation, "no nation row of the file in the view");
+    CHECK(season_rules_formats_version() == 2, "version %d", season_rules_formats_version());
+    r = season_rules_formats_nation_row("England", 0);
+    CHECK(r && !strcmp(r->id, "f-n") && r->season == 2005 && r->squad_non_eu == 1 && r->squad_foreign == SEASON_RULE_KEEP &&
+          r->sign_non_eu == SEASON_RULE_NONE && r->sign_foreign == 7, "the nation row of England");
+    CHECK(!season_rules_formats_nation_row("England", 1) && !season_rules_formats_nation_row("Germany", 0),
+          "one nation row");
+    int line = 0, counts = 0;
+    CHECK(season_rules_formats_file_row(1, &line, &counts) && line == 4 && counts == 1, "the nation row counts");
+    CHECK(season_rules_find(2010, "na", 0) != NULL, "the table's nation rows stay in the view");
+
+    /* Nation rows before the year: the latest at or before it counts from it; rows of two nations. */
+    body[0] = 0;
+    put_row2(body, sizeof body, nat, ID, "f-a", SEASON, "2001", "2\tkeep\tkeep\tkeep");
+    put_row2(body, sizeof body, nat, ID, "f-b", SEASON, "2003", "3\tkeep\tkeep\tkeep");
+    put_row2(body, sizeof body, nat, ID, "f-c", SEASON, "2008", "4\tkeep\tkeep\tkeep");
+    put_row2(body, sizeof body, ger, ID, "f-g", -1, NULL, "keep\tkeep\tkeep\tkeep");
+    snprintf(text, sizeof text, "#bosman-formats\t2\t4\n%s%s", columns2, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2005, 1, why, sizeof why) == 3, "nation rows: %s", why);
+    r = season_rules_formats_nation_row("England", 0);
+    const SeasonRule *r2 = season_rules_formats_nation_row("England", 1);
+    CHECK(r && r2 && !strcmp(r->id, "f-b") && r->season == 2005 && !strcmp(r2->id, "f-c") && r2->season == 2008 &&
+          !season_rules_formats_nation_row("England", 2), "England: f-b from 2005, f-c from 2008");
+    CHECK(season_rules_formats_file_row(0, NULL, &counts) && !counts, "f-a does not count");
+    r = season_rules_formats_nation_row("Germany", 0);
+    CHECK(r && !strcmp(r->id, "f-g"), "Germany");
+    /* A save's file reads the same rows. */
+    CHECK(season_rules_formats_apply(text, strlen(text), 2005, 0, why, sizeof why) == 3, "nation rows, save: %s", why);
+
+    /* Version 1 stays: 30 columns, and a nation row refused. */
+    body[0] = 0;
+    put_row(body, sizeof body, eng03, ID, "f-1", CLUBS, "18", -1, NULL);
+    snprintf(text, sizeof text, "#bosman-formats\t1\t1\n%s%s", columns, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2005, 1, why, sizeof why) == 1 &&
+          season_rules_formats_version() == 1, "v1: %s", why);
+    body[0] = 0;
+    put_row(body, sizeof body, nat, ID, "f-n", -1, NULL, -1, NULL);
+    snprintf(text, sizeof text, "#bosman-formats\t1\t1\n%s%s", columns, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2005, 1, why, sizeof why) == -1 && strstr(why, "comp_file na") &&
+          strstr(why, "version 2"), "v1 nation row: %s", why);
+    season_rules_formats_clear();
+
+    /* Refusals of version 2. */
+    struct { const char *what, *version, *cols, *foreign4; const char *row; int col; const char *value, *want; } bad[] = {
+        {"v1 columns in v2", "2", columns, NULL, eng03, -1, NULL, "columns"},
+        {"v2 columns in v1", "1", columns2, "na\tna\tna\tna", eng03, -1, NULL, "columns"},
+        {"version 3", "3", columns2, "na\tna\tna\tna", eng03, -1, NULL, "line 1"},
+        {"a rule in a competition row", "2", columns2, "3\tna\tna\tna", eng03, -1, NULL, "competition row"},
+        {"keep in a competition row", "2", columns2, "keep\tna\tna\tna", eng03, -1, NULL, "competition row"},
+        {"na in a nation row", "2", columns2, "na\tkeep\tkeep\tkeep", nat, -1, NULL, "keep, none or a number"},
+        {"squad above 20", "2", columns2, "21\tkeep\tkeep\tkeep", nat, -1, NULL, "0 to 20"},
+        {"sign above 50", "2", columns2, "keep\tkeep\t51\tkeep", nat, -1, NULL, "0 to 50"},
+        {"a word", "2", columns2, "keep\tthree\tkeep\tkeep", nat, -1, NULL, "keep, none or a number"},
+        {"a sign", "2", columns2, "keep\t+3\tkeep\tkeep", nat, -1, NULL, "keep, none or a number"},
+        {"no nation", "2", columns2, "keep\tkeep\tkeep\tkeep", nat, NATION, "", "names no nation"},
+        {"another comp in a nation row", "2", columns2, "keep\tkeep\tkeep\tkeep", nat, 4, "Regionalliga Nord",
+         "nation rules"},
+        {"five columns", "2", columns2, "keep\tkeep\tkeep\tkeep\tkeep", nat, -1, NULL, "columns"},
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        body[0] = 0;
+        if (bad[i].foreign4) put_row2(body, sizeof body, bad[i].row, ID, "f-x", bad[i].col, bad[i].value, bad[i].foreign4);
+        else put_row(body, sizeof body, bad[i].row, ID, "f-x", bad[i].col, bad[i].value, -1, NULL);
+        snprintf(text, sizeof text, "#bosman-formats\t%s\t1\n%s%s", bad[i].version, bad[i].cols, body);
+        for (int strict = 1; strict >= 0; strict--) {
+            int got = season_rules_formats_apply(text, strlen(text), 2005, strict, why, sizeof why);
+            CHECK(got == -1 && strstr(why, bad[i].want) && !season_rules_formats_on() && season_rules_count() == n,
+                  "%s (strict %d): %d, %s", bad[i].what, strict, got, why);
+        }
+    }
+    /* Two nation rows of one nation and season. */
+    body[0] = 0;
+    put_row2(body, sizeof body, nat, ID, "f-x", -1, NULL, "1\tkeep\tkeep\tkeep");
+    put_row2(body, sizeof body, nat, ID, "f-y", -1, NULL, "2\tkeep\tkeep\tkeep");
+    snprintf(text, sizeof text, "#bosman-formats\t2\t2\n%s%s", columns2, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2005, 1, why, sizeof why) == -1 && strstr(why, "line 4") &&
+          strstr(why, "two nation rows"), "two nation rows: %s", why);
+    /* The limits themselves pass. */
+    body[0] = 0;
+    put_row2(body, sizeof body, nat, ID, "f-x", -1, NULL, "0\t20\t0\t50");
+    snprintf(text, sizeof text, "#bosman-formats\t2\t1\n%s%s", columns2, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2005, 1, why, sizeof why) == 1, "the limits: %s", why);
+    r = season_rules_formats_nation_row("England", 0);
+    CHECK(r && r->squad_non_eu == 0 && r->squad_foreign == 20 && r->sign_non_eu == 0 && r->sign_foreign == 50, "limits");
+    season_rules_formats_clear();
+    CHECK(!season_rules_formats_nation_row("England", 0) && season_rules_count() == n, "cleared");
+    free(eng03);
+    free(nat);
+    free(ger);
 }
 
 int main(int argc, char **argv)
@@ -406,6 +548,7 @@ int main(int argc, char **argv)
     CHECK(!season_rules_row(-1) && !season_rules_row(n), "rows out of range");
 
     format_checks(argv[1], n);
+    format_v2_checks(argv[1], n);
 
     /* The same file with Windows line ends reads the same rows, with no '\r' in the last field. */
     char path[1024];

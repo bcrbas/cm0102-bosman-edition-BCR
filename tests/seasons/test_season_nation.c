@@ -5,8 +5,12 @@
  * rules stay after the last row), the English windows of 2002/03 (two windows from the first season with FIFA
  * windows) and of 2023/24 (14 June to 1 September, 1 January to 1 February), the Brexit flag from 2020/21, the
  * German non-European limits of 2004 to 2006, the Turkish limits of 2001 and 2013, a nation with no windows
- * (Sweden to 2003), the nation lookup, the global of each nation, and that the table is in order. */
+ * (Sweden to 2003), the nation lookup, the global of each nation, and that the table is in order. With a rules table
+ * (argument 1), the foreign player rules of a format file of version 2 (Bosman Editor G5): from the start year on, the
+ * file's nation rows replace the table's four foreign player values of their nation, and the windows and the permit
+ * rule stay the table's. */
 #include "season_nation.h"
+#include "season_rules.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -23,7 +27,106 @@ static void window(const SeasonNationState *s, int i, int sd, int sm, int ed, in
           s->win[i].em, sd, sm, ed, em);
 }
 
-int main(void)
+/* The table's nation row (comp_file na, comp "nation rules") of the nation and season as a row of a format file of
+ * version 2 with the four foreign player values, appended to out. 0 when the table has no such row. */
+static int nation_line(const char *path, const char *nation, int season, const char *id, const char *four, char *out,
+                       size_t room)
+{
+    static char line[65536];
+    const char *rid = NULL;
+    for (int i = 0; i < season_rules_count() && !rid; i++) {
+        const SeasonRule *r = season_rules_row(i);
+        if (r->season == season && !strcmp(r->comp_file, "na") && !strcmp(r->comp, "nation rules") &&
+            !strcmp(r->nation, nation))
+            rid = r->id;
+    }
+    FILE *f = rid ? fopen(path, "rb") : NULL;
+    if (!f) return 0;
+    int got = 0;
+    size_t n = strlen(rid);
+    while (!got && fgets(line, sizeof line, f))
+        if (!strncmp(line, rid, n) && line[n] == '\t') got = 1;
+    fclose(f);
+    if (!got) return 0;
+    line[strcspn(line, "\r\n")] = 0;
+    size_t len = strlen(out);
+    snprintf(out + len, room - len, "%s\t%s\t%s\n", id, strchr(line, '\t') + 1, four);
+    return 1;
+}
+
+static void format_checks(const char *path)
+{
+    static char columns[8192], body[70000], text[80000], why[256];
+    FILE *f = fopen(path, "rb");
+    if (!f || !fgets(columns, sizeof columns, f) || !fgets(columns, sizeof columns, f)) { CHECK(0, "%s", path); return; }
+    fclose(f);
+    columns[strcspn(columns, "\r\n")] = 0;
+    body[0] = 0;
+    CHECK(nation_line(path, "Germany", 2004, "f-g", "keep\tkeep\tkeep\tkeep", body, sizeof body) &&
+          nation_line(path, "England", 2004, "f-e", "2\tkeep\t3\tnone", body, sizeof body), "the nation rows");
+    snprintf(text, sizeof text, "#bosman-formats\t2\t2\n%s\tsquad_non_eu\tsquad_foreign\tsign_non_eu\tsign_foreign\n%s",
+             columns, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2004, 1, why, sizeof why) == 2, "apply: %s", why);
+    SeasonNationState s;
+    /* Germany keeps the rules of 2003 from 2004 on: the table's rows of 2004 on give no foreign player value. */
+    season_nation_state("Germany", 2003, &s);
+    CHECK(s.squad_non_eu == 5 && s.sign_non_eu == SEASON_NATION_KEEP, "Germany 2003: %d %d", s.squad_non_eu, s.sign_non_eu);
+    season_nation_state("Germany", 2004, &s);
+    CHECK(s.squad_non_eu == 5 && s.sign_non_eu == SEASON_NATION_KEEP, "Germany 2004: %d %d", s.squad_non_eu, s.sign_non_eu);
+    season_nation_state("Germany", 2010, &s);
+    CHECK(s.squad_non_eu == 5 && s.squad_foreign == SEASON_NATION_KEEP && s.sign_non_eu == SEASON_NATION_KEEP &&
+          s.sign_foreign == SEASON_NATION_KEEP, "Germany 2010: %d %d %d %d", s.squad_non_eu, s.squad_foreign,
+          s.sign_non_eu, s.sign_foreign);
+    CHECK(s.windows == 2, "Germany 2010: the table's windows");
+    season_nation_state("Germany", 2020, &s);
+    CHECK(s.windows == 3, "Germany 2020: the table's windows (%d)", s.windows);
+    /* England: the file's values from 2004, the table's before. */
+    season_nation_state("England", 2003, &s);
+    CHECK(s.squad_non_eu == SEASON_NATION_NONE && s.sign_non_eu == SEASON_NATION_KEEP, "England 2003");
+    season_nation_state("England", 2004, &s);
+    CHECK(s.squad_non_eu == 2 && s.squad_foreign == SEASON_NATION_NONE && s.sign_non_eu == 3 &&
+          s.sign_foreign == SEASON_NATION_NONE, "England 2004: %d %d %d %d", s.squad_non_eu, s.squad_foreign,
+          s.sign_non_eu, s.sign_foreign);
+    season_nation_state("England", 2030, &s);
+    CHECK(s.squad_non_eu == 2 && s.sign_non_eu == 3 && s.brexit == 1 && s.windows == 2, "England 2030");
+    /* Another nation stays the table's. */
+    SeasonNationState t;
+    season_nation_state("Turkey", 2013, &t);
+    season_rules_formats_clear();
+    season_nation_state("Turkey", 2013, &s);
+    CHECK(!memcmp(&s, &t, sizeof s), "Turkey 2013 is the table's");
+    season_nation_state("Germany", 2010, &s);
+    CHECK(s.squad_non_eu == SEASON_NATION_NONE, "cleared: Germany 2010 has no limit");
+
+    /* Ireland after its calendar move (season_kind_nation.c): the table's rows and the file's rows count by the row
+     * season (the game season less one). A file row of 2004 gives its values from game season 2005. (The table's Irish
+     * rows hold the same four values in every season, so this test cannot show where the table is cut.) */
+    SeasonNationState ire04;
+    season_nation_state_at("Republic of Ireland", 2004, 1, &ire04);
+    body[0] = 0;
+    CHECK(nation_line(path, "Republic of Ireland", 2004, "f-i", "keep\t7\tkeep\t9", body, sizeof body) &&
+          nation_line(path, "Poland", 2015, "f-p", "keep\tkeep\tkeep\tkeep", body, sizeof body), "the nation rows");
+    snprintf(text, sizeof text, "#bosman-formats\t2\t2\n%s\tsquad_non_eu\tsquad_foreign\tsign_non_eu\tsign_foreign\n%s",
+             columns, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2004, 1, why, sizeof why) == 2, "apply 2: %s", why);
+    season_nation_state_at("Republic of Ireland", 2004, 1, &s);
+    CHECK(!memcmp(&s, &ire04, sizeof s), "Ireland 2004 (row season 2003) has no file value (%d %d)", s.squad_foreign,
+          s.sign_foreign);
+    season_nation_state_at("Republic of Ireland", 2005, 1, &s);
+    CHECK(s.squad_foreign == 7 && s.sign_foreign == 9 && s.squad_non_eu == ire04.squad_non_eu &&
+          s.sign_non_eu == ire04.sign_non_eu, "Ireland 2005 (row season 2004): the file's values (%d %d %d %d)",
+          s.squad_non_eu, s.squad_foreign, s.sign_non_eu, s.sign_foreign);
+    /* Poland: the compiled rule of 2015 to 2018 (season_nation_comp_squad) gives way to the file's rows. */
+    for (int y = 2015; y <= 2018; y++) {
+        season_nation_state("Poland", y, &s);
+        t = s;
+        CHECK(season_nation_comp_squad("Poland", "pol_second", y, &s, 0) == 0 && !memcmp(&s, &t, sizeof s),
+              "Poland %d: the file's rule, not the compiled one", y);
+    }
+    season_rules_formats_clear();
+}
+
+int main(int argc, char **argv)
 {
     SeasonNationState s;
 
@@ -227,6 +330,10 @@ int main(void)
           "Ireland 2010: 1 December to 22 February");
     season_nation_state("Republic of Ireland", season_nation_row_season("Republic of Ireland", 2023, 1), &ie);
     CHECK(ie.windows == 2 && ie.win[1].sd == 1 && ie.win[1].ed == 28 && ie.win[1].em == 7, "Ireland 2023: 1 to 28 July");
+    if (argc > 1) {
+        CHECK(season_rules_load(argv[1]) > 0, "the table %s loads", argv[1]);
+        format_checks(argv[1]);
+    }
     if (failures) {
         fprintf(stderr, "%d checks failed\n", failures);
         return 1;

@@ -105,12 +105,17 @@ static int lookup(const char *file, int season, int *used, int *bench)
         if (seen || nlogged >= (int)(sizeof logged / sizeof logged[0])) used_from = bench_from = rule_season;
         else logged[nlogged].file = file, logged[nlogged++].season = rule_season;
     }
+    /* From the start year of a format file that holds the competition, the count comes from the last row before the
+     * season (season_subs_rule_from): a row of the file, or the table's row before the year. */
+    const char *why = season_rules_formats_has(file) && rule_season >= season_rules_formats_year()
+                          ? "no row or unknown in its season of the format file"
+                          : "unknown in its row";
     if ((mask & SEASON_SUBS_USED) && used_from != rule_season)
-        fprintf(stderr, "recomp: season subs: %s %d/%02d used %d from %d/%02d (unknown in its row)\n", file,
-                rule_season, (rule_season + 1) % 100, *used, used_from, (used_from + 1) % 100);
+        fprintf(stderr, "recomp: season subs: %s %d/%02d used %d from %d/%02d (%s)\n", file, rule_season,
+                (rule_season + 1) % 100, *used, used_from, (used_from + 1) % 100, why);
     if ((mask & SEASON_SUBS_BENCH) && bench_from != rule_season)
-        fprintf(stderr, "recomp: season subs: %s %d/%02d bench %d from %d/%02d (unknown in its row)\n", file,
-                rule_season, (rule_season + 1) % 100, *bench, bench_from, (bench_from + 1) % 100);
+        fprintf(stderr, "recomp: season subs: %s %d/%02d bench %d from %d/%02d (%s)\n", file, rule_season,
+                (rule_season + 1) % 100, *bench, bench_from, (bench_from + 1) % 100, why);
     if (!(mask & SEASON_SUBS_USED)) *used = 0;
     if (!(mask & SEASON_SUBS_BENCH)) *bench = 0;
     if (cached < (int)(sizeof cache / sizeof cache[0]))

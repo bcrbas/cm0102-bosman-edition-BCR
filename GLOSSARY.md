@@ -327,7 +327,7 @@ The researched season rules of every league and competition, one row per season,
 _Avoid_: fact sheet
 
 **Format file**:
-The file `formats.tsv` in a database folder, in the shape of the rules table. Its rows replace the rules table rows of their competitions from the start year of a new game on (Q673). Bosman Editor writes it; a save keeps it. Contract: `docs/format-file.md`.
+The file `formats.tsv` in a database folder, in the shape of the rules table. Its rows replace the rules table rows of their competitions from the start year of a new game on (Q673). Version 2 adds nation rows, which replace a nation's foreign player limits of the nation rules from the same year on (G5). Bosman Editor writes it; a save keeps it. Contract: `docs/format-file.md`.
 _Avoid_: formats table, custom rules
 
 **Rules report**:
@@ -341,7 +341,7 @@ The rules table rows of every league, play-off, split, stage, cup and continenta
 _Avoid_: format list
 
 **Format check**:
-The check of a format file before a new game: the reader's checks, then the shape rules of the format table (a league keeps its tier, its shape and room for its places, and no more clubs than its class holds). A file that fails is refused with a message box, and the game plays the rules table. The command line `--check-formats` runs it for Bosman Editor (G4). Contract: `docs/format-file.md`.
+The check of a format file before a new game: the reader's checks, then the shape rules of the format table (a league keeps its tier, its shape and room for its places, and no more clubs than its class holds), and for a nation row that the game holds the nation's foreign player rules. A file that fails is refused with a message box, and the game plays the rules table. The command line `--check-formats` runs it for Bosman Editor (G4). Contract: `docs/format-file.md`.
 _Avoid_: format validation, the format-row check (that compares a played game with the format table)
 
 **Format-row check**:
@@ -433,7 +433,7 @@ The days of a year on which a club may sign players, kept by nation in the game'
 _Avoid_: registration period (a research text uses it for the same thing)
 
 **Nation rules**:
-The windows, foreign player limits and work permit rule of one nation in one season, as the encoder `tools/seasons/encode_rules.py` writes them.
+The windows, foreign player limits and work permit rule of one nation in one season, as the encoder `tools/seasons/encode_rules.py` writes them. A nation row of a format file replaces the foreign player limits (G5).
 _Avoid_: transfer rules (that is the game's own object)
 
 **Changing rules**:

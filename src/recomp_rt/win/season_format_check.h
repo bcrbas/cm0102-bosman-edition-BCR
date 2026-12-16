@@ -10,8 +10,11 @@
  * each season (season_format_texts, made by make_format_table.py --shapes-c). Cups and other competitions keep the forms of
  * their build-time tables, so for them only the tier counts.
  *
- * Each fault has a code word, stable for the editor: file, tier, size, cap, text, shape, places, zones, split. A file
- * fault (a fault of the reader) stops the check; the shape checks report every fault of every row.
+ * A nation row of version 2 (G5) gets only the codes nation (a nation whose foreign player rules the game does not hold)
+ * and kind (a match squad number of a kind that the game's rule of the nation does not hold).
+ *
+ * Each fault has a code word, stable for the editor: file, tier, size, cap, text, shape, places, zones, split, nation,
+ * kind. A file fault (a fault of the reader) stops the check; the shape checks report every fault of every row.
  *
  * A new game runs the check on the file of its database folder and refuses the whole file with a message box when a
  * fault is found (season_formats.c). The command line runs it too (season_format_report, main.c). It never stops the

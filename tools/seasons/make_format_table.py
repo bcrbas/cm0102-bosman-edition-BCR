@@ -53,6 +53,7 @@ import make_rules  # noqa: E402
 import make_bra_formats  # noqa: E402
 import encode_leagues  # noqa: E402
 import make_cups_table  # noqa: E402
+import encode_rules  # noqa: E402
 import make_new_cup_forms  # noqa: E402
 
 CUP_ROWS = make_cups_table.engine_rows()      # {file: [(season, rounds, entry, groups)]} of the cup table
@@ -471,7 +472,7 @@ def nation_of_rows(nations):
 # no promotion or relegation: the top half plays up), and C refuses texts that no row of the table holds ("text").
 
 SHAPE_SEP = "\x1f"
-CHECK_CODES = ("file", "tier", "size", "cap", "text", "shape", "places", "zones", "split")
+CHECK_CODES = ("file", "tier", "size", "cap", "text", "shape", "places", "zones", "split", "nation", "kind")
 LAST_SEASON = 2099
 
 
@@ -660,22 +661,62 @@ class Faults:
         self.items.append((line, rid, code, text))
 
 
+# Version 2 of the format file (Bosman Editor G5): the foreign player values of a nation row (season_rules.h).
+FOREIGN_COLUMNS = ["squad_non_eu", "squad_foreign", "sign_non_eu", "sign_foreign"]
+FOREIGN_MAX = {"squad_non_eu": 20, "squad_foreign": 20, "sign_non_eu": 50, "sign_foreign": 50}
+NATION_RULES = "nation rules"
+# season_nation.c season_nation_squad_kind: the kind of limit that the game's own match squad rule of a nation sets for
+# its first division (the fillers of 0x8cf6b0). Any other nation of encode_rules.KEY_NATIONS sets neither.
+SQUAD_NON_EU = {"Denmark", "England", "France", "Germany", "Greece", "Norway", "Portugal", "Spain", "Sweden"}
+SQUAD_FOREIGN = {"Argentina", "Australia", "Brazil", "Croatia", "Japan", "Poland", "South Korea", "Turkey",
+                 "United States"}
+
+
+def foreign_value(text):
+    """season_rules.c foreign_of: "na", "keep", "none", a number of 1 to 3 digits, or None."""
+    if text in ("na", "keep", "none"):
+        return text
+    if text and len(text) <= 3 and text.isascii() and text.isdigit():
+        return int(text)
+    return None
+
+
+def nation_fault(r):
+    """The reader's fault of a row of version 2 for its foreign player values, or None (season_rules.c)."""
+    if r["comp_file"] != "na":
+        if any(r[k] != "na" for k in FOREIGN_COLUMNS):
+            return "a competition row holds na in the four foreign player columns"
+        return None
+    if r["comp"] != NATION_RULES:
+        return "a row of comp_file na must be a nation rules row"
+    if not r["nation"]:
+        return "the nation row names no nation"
+    for k in FOREIGN_COLUMNS:
+        v = r[k]
+        if not (v in ("keep", "none") or isinstance(v, int) and v <= FOREIGN_MAX[k]):
+            return f"{k} of a nation row must be keep, none or a number from 0 to {FOREIGN_MAX[k]}"
+    return None
+
+
 def file_rows(text, faults):
     """The rows of a format file as rows of make_rules.read_rows, with their line numbers; None when the text is
-    damaged (one fault "file")."""
+    damaged (one fault "file"). Version 2 rows also hold the four foreign player values, and their reader rules
+    (season_rules.c: comp_file na only in version 2 and only as a nation rules row, one for a nation and season)."""
     lines = text.split("\n")
     if not text.endswith("\n"):
         faults.add(len(lines), "-", "file", "the last line has no line break")
         return None
     lines = [ln[:-1] if ln.endswith("\r") else ln for ln in lines[:-1]]
-    m = re.fullmatch(r"#bosman-formats\t1\t(\d+)", lines[0] if lines else "")
+    m = re.fullmatch(r"#bosman-formats\t([12])\t(\d+)", lines[0] if lines else "")
     if not m:
-        faults.add(1, "-", "file", "line 1 is not #bosman-formats, 1 and the row count")
+        faults.add(1, "-", "file", "line 1 is not #bosman-formats, the version 1 or 2 and the row count")
         return None
-    if len(lines) < 2 or lines[1].split("\t") != make_rules.OUT_COLUMNS:
-        faults.add(2, "-", "file", "line 2 is not the columns of the rules table")
+    version = int(m.group(1))
+    columns = make_rules.OUT_COLUMNS + (FOREIGN_COLUMNS if version == 2 else [])
+    if len(lines) < 2 or lines[1].split("\t") != columns:
+        faults.add(2, "-", "file", f"line 2 is not the columns of version {version}")
         return None
-    want = int(m.group(1))
+    want = int(m.group(2))
     out, at = [], {}
     for n, ln in enumerate(lines[2:], start=3):
         cells = ln.split("\t")
@@ -683,10 +724,10 @@ def file_rows(text, faults):
         if len(out) == want:
             faults.add(n, "-", "file", "more rows than line 1 says")
             return None
-        if len(cells) != len(make_rules.OUT_COLUMNS):
+        if len(cells) != len(columns):
             faults.add(n, "-", "file", "a wrong number of columns")
             return None
-        c = dict(zip(make_rules.OUT_COLUMNS, cells))
+        c = dict(zip(columns, cells))
         r = dict(c)
         season = count_value(c["season"])
         if not c["id"] or season is None or not make_rules.FIRST_SEASON <= season <= make_rules.LAST_SEASON:
@@ -702,6 +743,8 @@ def file_rows(text, faults):
         r["tier"] = int(c["tier"]) if c["tier"].isdigit() else c["tier"]
         for k in make_rules.COUNTS:
             r[k] = int(c[k]) if c[k].isdigit() else c[k]
+        for k in FOREIGN_COLUMNS:
+            r[k] = foreign_value(c[k]) if version == 2 else "na"
         r["line"] = n
         out.append(r)
     if len(out) != want:
@@ -712,6 +755,21 @@ def file_rows(text, faults):
             faults.add(r["line"], "-", "file", f"the id {r['id']} is in two rows")
             return None
         at[r["id"]] = r["line"]
+    seen = set()
+    for r in out:
+        if r["comp_file"] == "na" and version < 2:
+            faults.add(r["line"], "-", "file", "comp_file na (the rules of a nation) needs a format file of version 2")
+            return None
+        why = nation_fault(r)
+        if why:
+            faults.add(r["line"], "-", "file", why)
+            return None
+    for r in out:
+        if r["comp_file"] == "na":
+            if (r["nation"], r["season"]) in seen:
+                faults.add(r["line"], "-", "file", f"two nation rows of {r['nation']} in {r['season']}")
+                return None
+            seen.add((r["nation"], r["season"]))
     return out
 
 
@@ -744,7 +802,8 @@ def CAPS_OF():
 
 def check_rows(frows, year, table, faults):
     """The checks of G4 on the rows of a file (file_rows) for a game from year: see the comment above."""
-    comp_of = {r["line"]: ";".join(sorted(r["comp_file"].split(";"))) for r in frows}
+    comp_of = {r["line"]: "na:" + r["nation"] if r["comp_file"] == "na" else ";".join(sorted(r["comp_file"].split(";")))
+               for r in frows}
     counting = []
     for r in frows:
         # A row before the year counts from the year when it is the latest of its competition at or before the year.
@@ -754,6 +813,19 @@ def check_rows(frows, year, table, faults):
         counting.append(r)
     for k, r in enumerate(counting):
         if r["comp_file"].startswith("new_"):
+            continue
+        if r["comp_file"] == "na":
+            # A nation row (G5): the game holds foreign player rules for the nations of season_nation_table.c.
+            if r["nation"] not in encode_rules.KEY_NATIONS:
+                faults.add(r["line"], r["id"], "nation", f"the game holds no foreign player rules for the nation "
+                           f"{r['nation']}")
+                continue
+            n = r["nation"]
+            if isinstance(r["squad_foreign"], int) and n not in SQUAD_FOREIGN:
+                faults.add(r["line"], r["id"], "kind", f"squad_foreign: the game's match squad rule of {n} holds no "
+                           "foreign player limit")
+            if isinstance(r["squad_non_eu"], int) and n not in SQUAD_NON_EU | SQUAD_FOREIGN:
+                faults.add(r["line"], r["id"], "kind", f"squad_non_eu: the game's match squad rule of {n} holds no limit")
             continue
         season = max(r["season"], year)
         # The rows of a competition and season are its stages: the nth against the nth row of the table's season.
