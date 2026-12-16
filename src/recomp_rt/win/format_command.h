@@ -9,6 +9,10 @@
  * Seasons/rules.tsv). Call it before the program reads RECOMP_USER_DIR or any other test variable. */
 int format_command(int argc, char **argv, const char *game_dir);
 
+/* The program stops before format_command (no game folder): for a format command, writes the error report with text
+ * and returns 2; for any other argument -1. */
+int format_command_refuse(int argc, char **argv, const char *text);
+
 /* The click scripts of the test season (RECOMP_SCRIPT), for the test that compares them with the smoke tools. */
 extern const char *const format_play_steps_all;
 extern const char *const format_play_steps_england;

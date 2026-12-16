@@ -480,15 +480,16 @@ def text_playoff(text):
 
 
 def shape_texts(r):
-    """The values of a row that its shape key reads, other than its season and counts: the C checker finds a row of the
-    file in the table by them (season_format_shapes.c). r is a row of make_rules.read_rows."""
+    """The values of a row that its shape key reads, other than its season, its counts and its up and down texts: the C
+    checker finds a row of the file in the table by them (season_format_shapes.c). The up and down texts only add a
+    bare ladder or playout piece when they name a play-off (league_shape), so the table holds a key for each of the
+    four readings (text_keys) and the C checker picks one. r is a row of make_rules.read_rows."""
     held = 0 if r["clubs"] == "not_held" or r["format"] == "not_held" else 1
     unknown = 1 if r["playoffs"] == "unknown" or (r["up"] == "unknown" and r["down"] == "unknown") else 0
     return SHAPE_SEP.join([r["comp_file"], str(r["playoffs"]), r["playoffs_text"], str(r["split"]), r["split_text"],
                            encode_leagues.encode_calendar(r), str(held),
                            "1" if NOT_PLAYED in (r.get("notes") or "") else "0", str(unknown),
-                           "1" if r["clubs"] == "unknown" else "0", str(text_playoff(r["up_text"])),
-                           str(text_playoff(r["down_text"]))])
+                           "1" if r["clubs"] == "unknown" else "0"])
 
 
 def shape_hash(r):
@@ -580,9 +581,14 @@ class Table:
             return BRA_KEYS[r["id"]][0]
         return league_shape(e, rr)
 
+    # The up and down texts of the four readings of text_keys: no play-off named, and a play-off named.
+    PLAYOFF_READINGS = ((0, 0), (1, 0), (0, 1), (1, 1))
+
     def text_keys(self):
-        """[(file, hash, first season, last season, key)]: for each set of shape texts of a league row of the table
-        (the first row that holds it), the key of row_key in each season, as ranges."""
+        """[(file, hash, first season, last season, (key, key, key, key))]: for each set of shape texts of a league row
+        of the table (the first row that holds it), the key of row_key in each season, as ranges. The four keys are
+        those for up and down texts that name no play-off or a play-off, in the order of PLAYOFF_READINGS; the up and
+        down texts are not in the hash (shape_texts)."""
         out, seen = [], set()
         for r in self.rows:
             if r["id"] not in self.facts:
@@ -591,9 +597,12 @@ class Table:
             if (r["comp_file"], h) in seen:
                 continue
             seen.add((r["comp_file"], h))
+            readings = [dict(r, up_text="play-off" if u else "", down_text="play-off" if d else "")
+                        for u, d in self.PLAYOFF_READINGS]
             run = None
             for y in range(make_rules.FIRST_SEASON, LAST_SEASON + 1):
-                k = self.row_key(r, r["comp_file"], y)
+                k = tuple(self.row_key(x, r["comp_file"], y) for x in readings)
+                k = None if None in k else k
                 if run and run[1] == k:
                     run[0][1] = y
                 else:
@@ -629,7 +638,7 @@ def shapes_c(rows=None):
               "const SeasonFormatTexts season_format_texts[] = {"]
     keys = t.text_keys()
     for f, h, a, b, k in sorted(keys, key=lambda x: (x[0].encode("utf-8"), x[1], x[2])):
-        lines.append(f"    {{{c_string(f)}, 0x{h:016x}ull, {a}, {b}, {c_string(k)}}},")
+        lines.append(f"    {{{c_string(f)}, 0x{h:016x}ull, {a}, {b}, {{{', '.join(c_string(x) for x in k)}}}}},")
     lines += ["};", f"const int season_format_text_count = {len(keys)};", "",
               "const SeasonFormatCap season_format_caps[] = {"]
     caps = sorted(league_sizes.CAPS.items())
@@ -666,28 +675,60 @@ def file_rows(text, faults):
     if len(lines) < 2 or lines[1].split("\t") != make_rules.OUT_COLUMNS:
         faults.add(2, "-", "file", "line 2 is not the columns of the rules table")
         return None
-    out = []
+    want = int(m.group(1))
+    out, at = [], {}
     for n, ln in enumerate(lines[2:], start=3):
         cells = ln.split("\t")
+        # The rules and the line numbers of the game's reader (season_rules.c parse and season_rules_formats_apply).
+        if len(out) == want:
+            faults.add(n, "-", "file", "more rows than line 1 says")
+            return None
         if len(cells) != len(make_rules.OUT_COLUMNS):
-            faults.add(n, "-", "file", f"{len(cells)} fields")
+            faults.add(n, "-", "file", "a wrong number of columns")
             return None
         c = dict(zip(make_rules.OUT_COLUMNS, cells))
         r = dict(c)
-        try:
-            r["season"] = int(c["season"])
-            r["tier"] = int(c["tier"]) if c["tier"].isdigit() else c["tier"]
-            for k in make_rules.COUNTS:
-                r[k] = int(c[k]) if c[k].isdigit() else c[k]
-        except ValueError:
-            faults.add(n, c["id"], "file", "a bad value")
+        season = count_value(c["season"])
+        if not c["id"] or season is None or not make_rules.FIRST_SEASON <= season <= make_rules.LAST_SEASON:
+            faults.add(n, "-", "file", "a bad id or season")
             return None
+        if not (c["tier"][:1].isdigit() and count_value(c["tier"]) is not None) and c["tier"] not in TIER_WORDS:
+            faults.add(n, "-", "file", "a bad tier")
+            return None
+        if any(count_value(c[k]) is None for k in make_rules.COUNTS):
+            faults.add(n, "-", "file", "a bad count")
+            return None
+        r["season"] = season
+        r["tier"] = int(c["tier"]) if c["tier"].isdigit() else c["tier"]
+        for k in make_rules.COUNTS:
+            r[k] = int(c[k]) if c[k].isdigit() else c[k]
         r["line"] = n
         out.append(r)
-    if len(out) != int(m.group(1)):
-        faults.add(0, "-", "file", "the row count is not that of line 1")
+    if len(out) != want:
+        faults.add(3 + len(out), "-", "file", "fewer rows than line 1 says")
         return None
+    for r in out:
+        if r["id"] in at:
+            faults.add(r["line"], "-", "file", f"the id {r['id']} is in two rows")
+            return None
+        at[r["id"]] = r["line"]
     return out
+
+
+# season_rules.c count_of and tier_of: the words of a count, and the words of a tier other than a number.
+COUNT_WORDS = ("na", "unknown", "not_held", "see_each", "as_cl", "text")
+TIER_WORDS = ("cup", "super_cup", "na", "state_1", "international", "national_teams", "world", "nation")
+MAX_COUNT = 100000
+
+
+def count_value(text):
+    """The value of a count as season_rules.c count_of reads it: a number from 0 to MAX_COUNT, -1 for a count word, or
+    None for a bad count."""
+    if text[:1].isdigit():
+        if not text.isascii() or not text.isdigit() or int(text) > MAX_COUNT:
+            return None
+        return int(text)
+    return -1 if text in COUNT_WORDS else None
 
 
 _CAPS = []
@@ -730,9 +771,9 @@ def check_rows(frows, year, table, faults):
             clubs = r["clubs"]
             cap = CAPS_OF().get(f, 0)
             if isinstance(clubs, int) and clubs < 2:
-                faults.add(r["line"], r["id"], "size", f"{clubs} clubs: a league needs 2 or more")
+                faults.add(r["line"], r["id"], "size", f"{clubs} club{'' if clubs == 1 else 's'}: a league needs 2 or more")
             if isinstance(clubs, int) and cap and clubs > cap:
-                faults.add(r["line"], r["id"], "cap", f"{clubs} clubs, more than the {cap} that {f} holds")
+                faults.add(r["line"], r["id"], "cap", f"{clubs} club{'' if clubs == 1 else 's'}, more than the {cap} that {f} holds")
             key = table.row_key(r, f, season)
             if key is None:
                 faults.add(r["line"], r["id"], "text", f"the play-off text of {f} is not one that the game reads")
@@ -743,12 +784,12 @@ def check_rows(frows, year, table, faults):
                 direct = sum(v for v in (r["up"], r["down"]) if isinstance(v, int))
                 if direct > clubs or tf["up_last"] > clubs or \
                         (tf["exact"] and direct + tf["up_n"] + tf["down_n"] > clubs):
-                    faults.add(r["line"], r["id"], "places", f"{clubs} clubs cannot hold the promotion and relegation "
+                    faults.add(r["line"], r["id"], "places", f"{clubs} club{'' if clubs == 1 else 's'} cannot hold the promotion and relegation "
                                f"places of {f}")
                 if tf["zones"] and clubs != tf["zones"]:
-                    faults.add(r["line"], r["id"], "zones", f"{clubs} clubs, but {f} plays zones of {tf['zones']}")
+                    faults.add(r["line"], r["id"], "zones", f"{clubs} club{'' if clubs == 1 else 's'}, but {f} plays zones of {tf['zones']}")
                 if tf["split"] and clubs > tf["split"]:
-                    faults.add(r["line"], r["id"], "split", f"{clubs} clubs, but the split of {f} holds {tf['split']}")
+                    faults.add(r["line"], r["id"], "split", f"{clubs} club{'' if clubs == 1 else 's'}, but the split of {f} holds {tf['split']}")
 
 
 def check_file(text, year, table=None):

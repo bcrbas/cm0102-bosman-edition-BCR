@@ -44,7 +44,9 @@ typedef struct {
     const char *file;
     uint64_t hash;               /* season_format_shape_hash of the texts */
     int first, last;
-    const char *key;
+    /* The key when the up and down texts name a play-off or not (season_format_text_playoff): index up + 2 * down.
+     * The up and down texts are not in the hash. */
+    const char *key[4];
 } SeasonFormatTexts;
 extern const SeasonFormatTexts season_format_texts[];
 extern const int season_format_text_count;
@@ -76,7 +78,7 @@ int season_format_check_applied(SeasonFormatFault fn, void *ctx);
  * (season_format_calendar). */
 uint64_t season_format_shape_hash(const char *comp_file, const char *playoffs, const char *playoffs_text,
                                   const char *split, const char *split_text, const char *calendar, int held,
-                                  int not_played, int unknown, int clubs_unknown, int up_playoff, int down_playoff);
+                                  int not_played, int unknown, int clubs_unknown);
 /* "calendar", "split" or "transition": the calendar of a row by its id and real season (encode_leagues.py
  * encode_calendar). */
 const char *season_format_calendar(const char *id, const char *real_season);

@@ -97,15 +97,15 @@ The format check (G4, `season_format_check.c`) has the shape rules of the build-
 | `zones` | the league plays zones and the clubs are not the clubs of its zones |
 | `split` | the league splits its table and the clubs are more than its sections hold |
 
-A league is a file of the format table of kind league. Cups and other competitions keep the forms of their build-time tables, so only `tier` counts for them. A new competition (`new_conference_league`) and a row of two or more files get no league checks. The texts that set a league's shape are `playoffs`, `playoffs_text`, `split`, `split_text`, `real_season` (as its calendar: one year, two years or a transition), whether `up_text` or `down_text` names a play-off, and the codes `not_held` and `unknown`. So Bosman Editor may change a league's clubs, `up` and `down` and their texts, and its names, as long as it keeps those texts of a rules table row of the league. The shape that a set of texts gives can depend on the season (a play-off form of one season), and the check uses the season of the row.
+A league is a file of the format table of kind league. Cups and other competitions keep the forms of their build-time tables, so only `tier` counts for them. A new competition (`new_conference_league`) and a row of two or more files get no league checks. The texts that set a league's shape are `playoffs`, `playoffs_text`, `split`, `split_text`, `real_season` (as its calendar: one year, two years or a transition), whether `up_text` or `down_text` names a play-off, and the codes `not_held` and `unknown`. So Bosman Editor may change a league's clubs, `up` and `down` and their texts, and its names, as long as it keeps those texts of a rules table row of the league. The shape that a set of texts gives can depend on the season (a play-off form of one season), and the check uses the season of the row. The calendar also reads the row's id: a few rows are a transition season by their id (`SHORT_TRANSITIONS` in `tools/seasons/encode_leagues.py`), so a row with a new id in their place can get another calendar and another shape.
 
-Where the two checkers can differ: the build-time tool reads some play-off texts with the row's own clubs (a text that names no direction: the top half plays up), and the C checker reads them with the clubs of the table's row. For a row of 1 to 5 clubs the tool then also gives `shape`; both refuse the row. The tool reads a new play-off text that it knows, where the C checker refuses any text that the table does not hold (`text`).
+Where the two checkers can differ: the build-time tool reads some play-off texts with the row's own clubs (a text that names no direction: the top half plays up), and the C checker reads them with the clubs of the table's row. For a row of 1 to 5 clubs the tool then also gives `shape`; both refuse the row. The tool reads a new play-off text that it knows, where the C checker refuses any text that the table does not hold (`text`). The tool's `--check-file` has the reader's rules for values, the row count and repeated ids, with the same line numbers, but not the reader's rules for competitions (an unknown competition, `comp_file` na or new, the files of a joined row). The game's report is the contract.
 
 The check never stops the load of a save.
 
 ## The command line
 
-Bosman Editor calls the game's program (Q638: it holds no copy of the game's code). The program runs a command and opens no window. `--game <folder>` comes first when the game folder is not the default. The game folder must hold `Seasons/rules.tsv` (the download has it).
+Bosman Editor calls the game's program (Q638: it holds no copy of the game's code). The program runs a command and opens no window. `--game <folder>` comes first when the game folder is not the default. The game folder must hold `cm0102.exe` and `Seasons/rules.tsv` (the download has both).
 
 `cm0102_recomp [--game <folder>] --check-formats <formats.tsv> --year <Y> [--out <report>]` checks a file for a new game from the start year Y. The report goes to `--out`, else to the standard output. Use `--out` on Windows, where the program has no console. The report is UTF-8 text with tabs, one line each:
 
@@ -115,9 +115,9 @@ fault	<line>	<id>	<code>	<text>
 result	pass|refused	<number of faults>
 ```
 
-`<line>` is the line of the file (0 for the whole file), `<id>` the row's id (`-` for none). The text is for a person and may change; the code does not.
+`<line>` is the line of the file (0 for the whole file; for a wrong row count, the line where the rows end), `<id>` the row's id (`-` for none and for every `file` fault). The text is for a person and may change; the code does not.
 
-`cm0102_recomp [--game <folder>] --play-formats <database folder> --work <folder> [--nations all|england] [--out <report>]` plays a test season: a new game (Arsenal, changing rules on) on a copy of the database folder with its format file, with all nations (the default) or England, on holiday at the test turbo with the daily checks on for 400 game days from the first day, through the season change, and then a save. The work folder must be new or empty. It gets the game's user folder (`user/`) and its log (`game.log`). All nations take some 20 to 40 minutes on a Mac, England a few minutes. The report:
+`cm0102_recomp [--game <folder>] --play-formats <database folder> --work <folder> [--nations all|england] [--out <report>]` plays a test season: a new game (Arsenal, changing rules on) on a copy of the database folder with its format file, with all nations (the default) or England, on holiday at the test turbo with the daily checks on for 400 game days from the first day, through the season change, and then a save. The work folder must be new or empty. It gets the game's user folder (`user/`) and its log (`game.log`). On a busy Mac all nations took 35 minutes and England 4 minutes. The report:
 
 ```
 #bosman-format-play	1
@@ -127,7 +127,7 @@ check	<a line of the daily checks>
 result	pass|fail	<boxes>	<check lines>	saved|nosave
 ```
 
-It passes when the game saved and showed no box and no check line. A refused format file shows its box, so the season fails.
+It passes when the game saved and showed no box and no check line. A refused format file shows its box before the game starts, and the test season fails and ends there. Until the test season ends, the file at `--out` holds an `error` report. A game that crashes or stops in a check leaves that report, and its exit code is then any code. So a reader takes every exit code other than 0 as no pass, and a report with no `result` line as a fail.
 
 Each command ends with exit code 0 for pass, 1 for refused or fail, and 2 when it cannot run (a missing file or folder, a bad argument, no rules table). With 2 the report holds a line `error<TAB><text>` and then `result<TAB>error<TAB>0`. A later version of a report keeps these lines and may add lines of other first words; a reader skips lines it does not know. A change in what a line means gets a new number on line 1.
 

@@ -104,6 +104,7 @@ int main(int argc, char **argv)
         || !host_realpath(exe_path, win_exe_path, sizeof win_exe_path)) {
         fprintf(stderr, "cm0102_recomp: cannot find cm0102.exe in the folder %s. "
                         "Give the folder of the original game with --game <folder>.\n", game);
+        format_command_refuse(argc - first, argv + first, "cannot find cm0102.exe in the game folder");
         return 2;
     }
     /* The command line of the format check (Bosman Editor G4, format_command.c): --check-formats ends here,

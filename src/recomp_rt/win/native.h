@@ -38,6 +38,7 @@
 #pragma STDC FP_CONTRACT OFF
 
 extern int native_mode;                 /* 0 off, 1 on, 2 check */
+void native_off(void);                  /* native code off after start up (native_check.c) */
 extern int native_in_child;             /* the child of a check: all recompiled */
 extern int native_depth;                /* > 0 while native code of a root runs */
 

@@ -1,10 +1,9 @@
 /* The format check of a format file (Bosman Editor slice G4): season_format_check.h. The rules are those of
- * tools/seasons/make_format_table.py check_rows, the reference that tests/seasons/format_check_agree.py compares this
+ * tools/seasons/make_format_table.py check_file, the reference that tests/seasons/format_check_agree.py compares this
  * code with; a change to one is a change to both. */
 #include "season_format_check.h"
 #include "season_rules.h"
 
-#include <stdarg.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,16 +19,16 @@ static uint64_t fnv(uint64_t h, const char *s)
 
 uint64_t season_format_shape_hash(const char *comp_file, const char *playoffs, const char *playoffs_text,
                                   const char *split, const char *split_text, const char *calendar, int held,
-                                  int not_played, int unknown, int clubs_unknown, int up_playoff, int down_playoff)
+                                  int not_played, int unknown, int clubs_unknown)
 {
     const char *texts[] = {comp_file, playoffs, playoffs_text, split, split_text, calendar};
-    const int flags[] = {held, not_played, unknown, clubs_unknown, up_playoff, down_playoff};
+    const int flags[] = {held, not_played, unknown, clubs_unknown};
     uint64_t h = 0xcbf29ce484222325ull;
     for (int i = 0; i < 6; i++) {
         if (i) h = (h ^ 0x1f) * 0x100000001b3ull;
         h = fnv(h, texts[i] ? texts[i] : "");
     }
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 4; i++) {
         h = (h ^ 0x1f) * 0x100000001b3ull;
         h = (h ^ (unsigned char)(flags[i] ? '1' : '0')) * 0x100000001b3ull;
     }
@@ -76,13 +75,14 @@ int season_format_text_playoff(const char *text)
 
 #define MAX_PIECES 24
 typedef struct {
-    char word[24];
+    const char *word;   /* points into Key.buf */
     int has;            /* 1: a value */
     int num;            /* the count, for a word other than form */
-    char text[200];     /* the value of form */
+    const char *text;   /* the value of form, into Key.buf; no length limit, as the 1of: forms run to some 700 bytes */
 } Piece;
 typedef struct {
-    char structure[64];
+    char *buf;          /* the key's own copy, cut into words; free with key_free */
+    const char *structure;
     Piece p[MAX_PIECES];
     int n;
 } Key;
@@ -111,20 +111,35 @@ static void drop(Key *k, const char *word)
         }
 }
 
-static void parse_key(const char *text, Key *k)
+static void key_free(Key *k)
+{
+    free(k->buf);
+    k->buf = NULL;
+}
+
+/* 0 when out of memory. */
+static int parse_key(const char *text, Key *k)
 {
     memset(k, 0, sizeof *k);
+    size_t len = strlen(text);
+    k->buf = malloc(len + 1);
+    if (!k->buf) return 0;
+    memcpy(k->buf, text, len + 1);
+    k->structure = "";
     int first = 1;
-    for (const char *p = text; *p; ) {
+    for (char *p = k->buf; *p; ) {
         while (*p == ' ') p++;
         if (!*p) break;
-        const char *e = strchr(p, ' ');
-        size_t len = e ? (size_t)(e - p) : strlen(p);
-        char w[260];
-        snprintf(w, sizeof w, "%.*s", (int)len, p);
-        p += len;
+        char *w = p;
+        char *e = strchr(p, ' ');
+        if (e) {
+            *e = 0;
+            p = e + 1;
+        } else {
+            p += strlen(p);
+        }
         if (first) {
-            snprintf(k->structure, sizeof k->structure, "%s", w);
+            k->structure = w;
             first = 0;
             continue;
         }
@@ -137,15 +152,17 @@ static void parse_key(const char *text, Key *k)
             q = &k->p[k->n++];
         }
         memset(q, 0, sizeof *q);
-        snprintf(q->word, sizeof q->word, "%s", w);
+        q->word = w;
+        q->text = "";
         if (!strcmp(w, "form")) {
             q->has = *val != 0;
-            snprintf(q->text, sizeof q->text, "%s", val);
+            q->text = val;
         } else if (all_digits(val)) {
             q->has = 1;
             q->num = atoi(val);
         }
     }
+    return 1;
 }
 
 static int is_playoff_word(const char *w)
@@ -157,10 +174,9 @@ static int is_playoff_word(const char *w)
     return 0;
 }
 
-/* 1 when the "|" list a holds the item s. */
-static int in_list(const char *list, const char *s, char sep)
+/* 1 when the sep list holds the item s of n bytes. */
+static int in_list_n(const char *list, const char *s, size_t n, char sep)
 {
-    size_t n = strlen(s);
     for (const char *p = list; ; ) {
         const char *e = strchr(p, sep);
         size_t len = e ? (size_t)(e - p) : strlen(p);
@@ -170,15 +186,15 @@ static int in_list(const char *list, const char *s, char sep)
     }
 }
 
+static int in_list(const char *list, const char *s, char sep) { return in_list_n(list, s, strlen(s), sep); }
+
 /* Each item of the "|" list a is in b. */
 static int list_within(const char *a, const char *b)
 {
-    char item[200];
     for (const char *p = a; ; ) {
         const char *e = strchr(p, '|');
         size_t len = e ? (size_t)(e - p) : strlen(p);
-        snprintf(item, sizeof item, "%.*s", (int)len, p);
-        if (!in_list(b, item, '|')) return 0;
+        if (!in_list_n(b, p, len, '|')) return 0;
         if (!e) return 1;
         p = e + 1;
     }
@@ -190,26 +206,44 @@ static int same_form(const char *table, const char *game)
     return list_within(game, table) && list_within(table, game);
 }
 
-/* The form without the items that start with "q:" (drop_q 1) or that are "q:real" (drop_q 2). */
-static void form_without(const char *form, int drop_q, char *out, size_t room)
+/* A copy of the form without the items that start with "q:" (drop_q 1) or that are "q:real" (drop_q 2). NULL when
+ * out of memory; free it. */
+static char *form_without(const char *form, int drop_q)
 {
+    char *out = malloc(strlen(form) + 1);
+    if (!out) return NULL;
     size_t len = 0;
     out[0] = 0;
     for (const char *p = form; ; ) {
         const char *e = strchr(p, '|');
         size_t n = e ? (size_t)(e - p) : strlen(p);
         int skip = drop_q == 1 ? !strncmp(p, "q:", 2) : (n == 6 && !strncmp(p, "q:real", 6));
-        if (!skip && len + n + 2 < room) len += (size_t)snprintf(out + len, room - len, "%s%.*s", len ? "|" : "", (int)n, p);
+        if (!skip) {
+            if (len) out[len++] = '|';
+            memcpy(out + len, p, n);
+            len += n;
+            out[len] = 0;
+        }
         if (!e) break;
         p = e + 1;
     }
+    return out;
 }
+
+static int same_keys(Key *t, Key *g);
 
 int season_format_same(const char *table, const char *game)
 {
-    Key t, g;
-    parse_key(table, &t);
-    parse_key(game, &g);
+    Key t = {0}, g = {0};
+    int ok = parse_key(table, &t) && parse_key(game, &g) ? same_keys(&t, &g) : 0;
+    key_free(&t);
+    key_free(&g);
+    return ok;
+}
+
+static int same_keys(Key *tk, Key *gk)
+{
+    Key t = *tk, g = *gk;       /* the pieces point into the bufs that the caller frees */
     if (!strcmp(t.structure, "cup") || !strcmp(t.structure, "comp")) {
         drop(&g, "ladder");
         drop(&g, "playout");
@@ -229,10 +263,11 @@ int season_format_same(const char *table, const char *game)
     if (gf && gf->has && !strcmp(gf->text, "late:cancelled") && tf && tf->has && !strncmp(tf->text, "late:", 5))
         return 1;
     if (gf && gf->has && in_list(gf->text, "q:real", '|') && tf && tf->has && strstr(tf->text, "q:")) {
-        char a[200], b[200];
-        form_without(tf->text, 1, a, sizeof a);
-        form_without(gf->text, 2, b, sizeof b);
-        return same_form(a, b);
+        char *a = form_without(tf->text, 1), *b = form_without(gf->text, 2);
+        int ok = a && b && same_form(a, b);
+        free(a);
+        free(b);
+        return ok;
     }
     for (int i = 0; i < t.n; i++) {
         const Piece *x = &t.p[i], *y = piece(&g, x->word);
@@ -269,9 +304,9 @@ static int cap_of(const char *file)
     return 0;
 }
 
-/* The key of the shape texts (by their hash) of a league row of file in season, or NULL when no league row of the
- * table holds those texts. */
-static const char *key_of_texts(const char *file, uint64_t hash, int season)
+/* The key of the shape texts (by their hash) of a league row of file in season, for up and down texts that name a
+ * play-off or not (reading: up + 2 * down), or NULL when no league row of the table holds those texts. */
+static const char *key_of_texts(const char *file, uint64_t hash, int season, int reading)
 {
     int lo = 0, hi = season_format_text_count;
     while (lo < hi) {                       /* the first entry of the file and hash */
@@ -284,7 +319,7 @@ static const char *key_of_texts(const char *file, uint64_t hash, int season)
     for (int i = lo; i < season_format_text_count; i++) {
         const SeasonFormatTexts *t = &season_format_texts[i];
         if (t->hash != hash || strcmp(t->file, file)) break;
-        if (t->first <= season && season <= t->last) return t->key;
+        if (t->first <= season && season <= t->last) return t->key[reading];
     }
     return NULL;
 }
@@ -329,9 +364,10 @@ static void check_file_of_row(Out *o, const SeasonRule *r, int line, const char 
     const SeasonFormatShape *tf = shape_of_id(t->id);
     if (files > 1 || !tf) return;
     int clubs = r->clubs, cap = cap_of(file);
-    if (clubs >= 0 && clubs < 2) fault(o, line, r->id, "size", "%d clubs: a league needs 2 or more", clubs);
+    const char *plural = clubs == 1 ? "" : "s";
+    if (clubs >= 0 && clubs < 2) fault(o, line, r->id, "size", "%d club%s: a league needs 2 or more", clubs, plural);
     if (clubs >= 0 && cap && clubs > cap)
-        fault(o, line, r->id, "cap", "%d clubs, more than the %d that %s holds", clubs, cap, file);
+        fault(o, line, r->id, "cap", "%d club%s, more than the %d that %s holds", clubs, plural, cap, file);
     /* The shape key of the row (make_format_table.py file_row_shape): not_held and not_played first, else that of the
      * table's league row of the file with the same shape texts. */
     int held = !(r->clubs == SEASON_RULE_NOT_HELD || !strcmp(r->format, "not_held"));
@@ -341,9 +377,9 @@ static void check_file_of_row(Out *o, const SeasonRule *r, int line, const char 
                                           held, not_played,
                                           !strcmp(r->playoffs, "unknown") ||
                                               (r->up == SEASON_RULE_UNKNOWN && r->down == SEASON_RULE_UNKNOWN),
-                                          r->clubs == SEASON_RULE_UNKNOWN, season_format_text_playoff(r->up_text),
-                                          season_format_text_playoff(r->down_text));
-    const char *key = !held ? "not_held" : not_played ? "not_played" : key_of_texts(file, h, r->season);
+                                          r->clubs == SEASON_RULE_UNKNOWN);
+    int reading = season_format_text_playoff(r->up_text) + 2 * season_format_text_playoff(r->down_text);
+    const char *key = !held ? "not_held" : not_played ? "not_played" : key_of_texts(file, h, r->season, reading);
     if (!key)
         fault(o, line, r->id, "text", "the play-off, split and season texts of %s are those of no row of the rules "
               "table: the game does not know the shape they ask for", file);
@@ -353,11 +389,12 @@ static void check_file_of_row(Out *o, const SeasonRule *r, int line, const char 
     if (clubs < 0) return;
     int direct = count_of(r->up) + count_of(r->down);
     if (direct > clubs || tf->up_last > clubs || (tf->exact && direct + tf->up_n + tf->down_n > clubs))
-        fault(o, line, r->id, "places", "%d clubs cannot hold the promotion and relegation places of %s", clubs, file);
+        fault(o, line, r->id, "places", "%d club%s cannot hold the promotion and relegation places of %s", clubs, plural,
+              file);
     if (tf->zones && clubs != tf->zones)
-        fault(o, line, r->id, "zones", "%d clubs, but %s plays zones of %d", clubs, file, tf->zones);
+        fault(o, line, r->id, "zones", "%d club%s, but %s plays zones of %d", clubs, plural, file, tf->zones);
     if (tf->split && clubs > tf->split)
-        fault(o, line, r->id, "split", "%d clubs, but the split of %s holds %d", clubs, file, tf->split);
+        fault(o, line, r->id, "split", "%d club%s, but the split of %s holds %d", clubs, plural, file, tf->split);
 }
 
 int season_format_check_applied(SeasonFormatFault fn, void *ctx)

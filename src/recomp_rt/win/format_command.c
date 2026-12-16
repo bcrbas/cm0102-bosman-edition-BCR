@@ -19,6 +19,7 @@
  * argument, no rules table); then the report holds "result<TAB>error<TAB>0" after the line "error<TAB>text". */
 #include "win.h"
 #include "format_command.h"
+#include "native.h"
 #include "season_format_check.h"
 #include "season_rules.h"
 #include "../host.h"
@@ -27,6 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
+#include <fcntl.h>
 #include <io.h>
 #else
 #include <unistd.h>
@@ -129,7 +131,7 @@ static int check_formats(int argc, char **argv, const char *game_dir)
 
 /* ---- the test season ---- */
 
-static char play_work[1100], play_log[1200], play_out[1100], play_user[1200];
+static char play_work[1100], play_log[1200], play_out[2300], play_user[1200];
 static int play_on;
 
 static void put_env(const char *name, const char *value)
@@ -212,7 +214,11 @@ static void play_report(void)
     FILE *log = host_fopen(play_log, "rb");
     int boxes = 0, checks = 0;
     char line[2048];
+    int at_start = 1;                       /* the chunk starts a line: a line longer than line counts once */
     while (log && fgets(line, sizeof line, log)) {
+        int start = at_start;
+        at_start = strchr(line, '\n') != NULL;
+        if (!start) continue;
         const char *p;
         if ((p = strstr(line, "recomp: format file"))) put_text(out, "format", p + 8);
         else if ((p = strstr(line, "recomp: message box from"))) { boxes++; put_text(out, "box", p + 8); }
@@ -275,8 +281,12 @@ static int play_formats(int argc, char **argv)
     fclose(s);
     if (out_path) {
         /* the report goes to a file: a path of the caller's current folder, before the game changes folder */
+        /* Until the test season ends, the report says error: a game that crashes or stops without the exit handler
+         * (an abort of a check, a fault) leaves this report, never an empty file. */
         FILE *probe = host_fopen(out_path, "wb");
         if (!probe) return error(NULL, head, "cannot write the report");
+        fprintf(probe, "%s\t1\nerror\tthe game ended before the test season finished: game.log in the work folder "
+                "says why\nresult\terror\t0\n", head);
         fclose(probe);
         const char *slash = NULL;
         for (const char *c = out_path; *c; c++)
@@ -286,7 +296,8 @@ static int play_formats(int argc, char **argv)
         else snprintf(dir, sizeof dir, ".");
         char real[1100];
         if (!host_realpath(dir, real, sizeof real)) return error(NULL, head, "cannot find the folder of the report");
-        snprintf(play_out, sizeof play_out, "%s/%s", real, slash ? slash + 1 : out_path);
+        if (snprintf(play_out, sizeof play_out, "%s/%s", real, slash ? slash + 1 : out_path) >= (int)sizeof play_out)
+            return error(NULL, head, "the report path is too long");
     }
     /* The log: stderr of the game goes to work/game.log. */
     snprintf(play_log, sizeof play_log, "%s/game.log", play_work);
@@ -294,11 +305,15 @@ static int play_formats(int argc, char **argv)
     if (!log) return error(report_to(out_path), head, "cannot write the log");
     fflush(stderr);
 #ifdef _WIN32
-    if (_dup2(_fileno(log), 2)) return error(report_to(out_path), head, "cannot write the log");
+    /* The game is a GUI program: started with no standard handles, its stderr has no file descriptor, and a _dup2 to
+     * 2 would not reach the stream. So the stream itself opens the log, and descriptor 2 follows it. */
+    fclose(log);
+    if (!host_freopen(play_log, "ab", stderr)) return error(report_to(out_path), head, "cannot write the log");
+    if (_fileno(stderr) != 2) _dup2(_fileno(stderr), 2);
 #else
     if (dup2(fileno(log), 2) < 0) return error(report_to(out_path), head, "cannot write the log");
-#endif
     fclose(log);
+#endif
     setvbuf(stderr, NULL, _IONBF, 0);
     char days[16];
     snprintf(days, sizeof days, "%d", PLAY_DAYS);
@@ -310,6 +325,7 @@ static int play_formats(int argc, char **argv)
     put_env("RECOMP_NO_BOX", "1");
     put_env("RECOMP_SCREEN_LOG", "1");
     put_env("RECOMP_TURBO", "6");
+    native_off();   /* native_init ran before main and saw no RECOMP_TURBO; the turbo wraps need the recompiled code */
     put_env("RECOMP_CHECKS", "1");
     put_env("RECOMP_SAVE_AFTER_DAYS", days);
     /* The steps, then a quit two hours after the holiday starts: a game that never reaches the save ends unsaved. */
@@ -323,10 +339,25 @@ static int play_formats(int argc, char **argv)
     return -2;
 }
 
+int format_command_refuse(int argc, char **argv, const char *text)
+{
+    if (argc < 1 || (strcmp(argv[0], "--check-formats") && strcmp(argv[0], "--play-formats"))) return -1;
+#ifdef _WIN32
+    if (_fileno(stdout) >= 0) _setmode(_fileno(stdout), _O_BINARY);
+#endif
+    const char *head = !strcmp(argv[0], "--check-formats") ? "#bosman-format-check" : "#bosman-format-play";
+    return error(report_to(arg_of(argc, argv, "--out")), head, text);
+}
+
 int format_command(int argc, char **argv, const char *game_dir)
 {
     if (argc < 1) return -1;
     if (!strcmp(argv[0], "--check-formats") || !strcmp(argv[0], "--play-formats")) {
+#ifdef _WIN32
+        /* a report on stdout has LF line ends, as one in a file; a GUI program started with no handles has no stdout
+         * descriptor, and _setmode of -2 calls the invalid parameter handler */
+        if (_fileno(stdout) >= 0) _setmode(_fileno(stdout), _O_BINARY);
+#endif
         if (argc < 2 || argv[1][0] == '-') {
             const char *head = !strcmp(argv[0], "--check-formats") ? "#bosman-format-check" : "#bosman-format-play";
             return error(report_to(arg_of(argc, argv, "--out")), head, "the command needs a file or folder");

@@ -6,7 +6,7 @@ Usage:
     python3 -I tests/seasons/format_check_agree.py <season_format_check_test> <rules.tsv> [--out <folder>]
 
 The C side is the report of season_format_check_test --file (the code of the game's command line); the build-time side
-is tools/seasons/make_format_table.py check_file. Both read a one-row format file at the year of the row.
+is tools/seasons/make_format_table.py check_file. Both read the same format file at the same year.
 
 - 50 planted bad rows, made from league rows of the rules table with a fixed seed, 5 of each kind:
     cap       more clubs than the league's class holds
@@ -21,10 +21,22 @@ is tools/seasons/make_format_table.py check_file. Both read a one-row format fil
     zones     a league of zones with other clubs
     split     a league with a split, with more clubs than its sections
   Each must be refused by both, each with the fault code of its kind (ladder: places, unread: text, season and
-  not_held: shape). Other codes may differ: the tool reads a play-off text's places with the row's clubs (a league
-  of 1 club also gets "shape" there). rows.tsv notes each such row.
+  not_held: shape).
 - 20 edits that the game plays (a league of 2 to 4 clubs fewer, within its places), each passed by both.
 - The control: each row that a plant was made from passes both.
+- Each of the above also at a later year (1 to 6 seasons on): the row then counts before the year.
+- Up and down texts of 25 control rows that name a play-off or no longer name one (the C checker reads these texts
+  itself; they are not in its table's hash).
+- 5 files with a bad count, and 5 with an id in two rows: refused by both with "file" (the reader's rules).
+- 10 seasons of stages: a file with every league row of a competition and season (passed by both), and the same
+  file with 1 club in its second row (refused by both with "size").
+
+In every file the two code sets must be equal. The one known difference: for a league of 1 to 5 clubs the tool reads
+an "either" play-off text with the row's clubs and also gives "shape" (docs/format-file.md). rows.tsv notes each.
+
+The season and not_held plants and the zones, split and places plants read the facts that also make the C tables, so
+they check the C code against the tool, not the tables against the research. The shipped rows passing the C checker
+(season_format_file_check) is the check of the tables.
 
 Exit 0 when they agree on every row, 1 when not, 2 on a usage fault. --out writes rows.tsv (each file, the expected
 result, the codes of each side) and the files.
@@ -42,9 +54,11 @@ import make_rules  # noqa: E402
 
 SEED = 4
 KIND_CODE = {"cap": "cap", "size": "size", "tier": "tier", "places": "places", "ladder": "places", "unread": "text",
-             "season": "shape", "not_held": "shape", "zones": "zones", "split": "split"}
+             "season": "shape", "not_held": "shape", "zones": "zones", "split": "split", "file": "file"}
 PER_KIND = 5
 GOOD = 20
+STAGES = 10
+TEXTS = 25
 
 
 def arg(argv, name):
@@ -69,8 +83,20 @@ def raw_rows(path):
     return cols, out
 
 
-def file_text(cols, cells):
-    return f"#bosman-formats\t1\t1\n" + "\t".join(cols) + "\n" + "\t".join(cells[c] for c in cols) + "\n"
+def file_text(cols, *rows):
+    return (f"#bosman-formats\t1\t{len(rows)}\n" + "\t".join(cols) + "\n"
+            + "".join("\t".join(cells[c] for c in cols) + "\n" for cells in rows))
+
+
+def codes_agree(cc, pc, rows):
+    """The two code sets are equal, or differ only by the one known difference: for a league of 1 to 5 clubs the tool
+    reads an "either" play-off text with the row's clubs and also gives "shape" (docs/format-file.md)."""
+    if cc is None:
+        return False
+    if cc == pc:
+        return True
+    small = any(r["clubs"].isdigit() and 1 <= int(r["clubs"]) <= 5 for r in rows)
+    return small and set(cc) <= set(pc) and set(pc) - set(cc) == {"shape"}
 
 
 def c_codes(tool, rules, path, year):
@@ -177,31 +203,66 @@ def main(argv):
     by_id = {r["id"]: r for r in rows}
     report, bad = [], 0
     controls = sorted({c[1] for c in cases})
-    for n, (kind, base, change, want) in enumerate([("control", i, {}, "good") for i in controls] + cases):
+    # Each run: (kind, base id, the rows of the file, expected "bad", "good" or "same", year).
+    runs = []
+    for kind, base, change, want in [("control", i, {}, "good") for i in controls] + cases:
         cells = dict(raw[base])
         cells.update(change)            # the id stays the base row's: the tool reads some tables by id
-        text = file_text(cols, cells)
+        runs.append((kind, base, [cells], want, by_id[base]["season"]))
+        # The same file at a later year: the file's row then counts before the year, against the structure row of a
+        # later season. Both checkers must give the same codes.
+        later = by_id[base]["season"] + rnd.randint(1, 6)
+        if later <= make_rules.LAST_SEASON:
+            runs.append((kind + "+later", base, [cells], "same", later))
+    # Up and down texts that name a play-off, or no longer name one: not in the hash of the C checker, which reads
+    # them itself (season_format_text_playoff). Both checkers must give the same codes.
+    for i in sorted(controls)[:TEXTS]:
+        for col, text in (("up_text", "the 3rd to the 6th play a play-off"), ("down_text", "the 17th plays a play-out"),
+                          ("up_text", "2"), ("down_text", "3")):
+            cells = dict(raw[i], **{col: text})
+            runs.append((col, i, [cells], "same", by_id[i]["season"]))
+    # Faults of the reader: a bad count and an id in two rows.
+    for i in sorted(controls)[:5]:
+        runs.append(("file", i, [dict(raw[i], clubs="x")], "bad", by_id[i]["season"]))
+        runs.append(("file", i, [dict(raw[i]), dict(raw[i])], "bad", by_id[i]["season"]))
+    # Seasons of stages: a file with every league row of one competition and season, each matched to the nth row.
+    stage_seasons = {}
+    for i, f in facts.items():
+        stage_seasons.setdefault((f["comp_file"], f["season"]), []).append(i)
+    multi = sorted((k, v) for k, v in stage_seasons.items()
+                   if len(v) > 1 and all(isinstance(by_id[i]["clubs"], int) for i in v)
+                   and len({r["id"] for r in rows if (r["comp_file"], r["season"]) == k}) == len(v))
+    rnd.shuffle(multi)
+    for (f, season), ids in multi[:STAGES]:
+        ids = [r["id"] for r in rows if r["id"] in ids]     # in the table's order, which nth follows
+        whole = [dict(raw[i]) for i in ids]
+        runs.append(("stages", ids[0], whole, "good", season))
+        hurt = [dict(c) for c in whole]
+        hurt[1]["clubs"] = "1"
+        runs.append(("stages-size", ids[1], hurt, "bad", season))
+    for n, (kind, base, cells, want, year) in enumerate(runs):
+        text = file_text(cols, *cells)
         path = os.path.join(work, f"case-{n:03d}-{kind}.tsv")
         with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(text)
-        year = by_id[base]["season"]
         cc, ct = c_codes(tool, rules, path, year)
         pc, pt = py_codes(text, year, table)
-        # They agree when both refuse a planted row, each with the fault code of its kind, and both pass a good one.
-        # Other codes may differ: the tool reads the play-off places of a text with the row's clubs, the C checker
-        # takes the shape of the table's row with the same texts (format_check_agree notes it).
-        need = KIND_CODE.get(kind)
+        # They agree when the code sets are equal (codes_agree), a planted row gets the code of its kind on both sides,
+        # and a good row passes both.
+        need = KIND_CODE.get(kind.split("+")[0], "size")
+        ok = codes_agree(cc, pc, cells)
         if want == "bad":
-            ok = cc is not None and need in cc and need in pc
-        else:
-            ok = cc == [] and pc == []
+            ok = ok and need in cc and need in pc
+        elif want == "good":
+            ok = ok and cc == [] and pc == []
         bad += not ok
         note = "" if cc == pc else "codes differ"
-        report.append((n, kind, base, year, ";".join(f"{k}={v[:40]}" for k, v in change.items()), want,
+        change = {k: v for k, v in cells[0].items() if raw[base].get(k) != v} if len(cells) == 1 else {"rows": len(cells)}
+        report.append((n, kind, base, year, ";".join(f"{k}={str(v)[:40]}" for k, v in change.items()), want,
                        ",".join(cc) if cc else ("pass" if cc == [] else "?"), ",".join(pc) or "pass",
                        ("ok" if ok else "DIFFER") + (f" ({note})" if note else ""), ct[:200], pt[:200]))
         if not ok:
-            print(f"DIFFER case {n} {kind} {base} {change}: C {cc} ({ct[:160]}) tool {pc} ({pt[:160]})")
+            print(f"DIFFER case {n} {kind} {base} {year} {change}: C {cc} ({ct[:160]}) tool {pc} ({pt[:160]})")
     kinds = {}
     for r in report:
         kinds.setdefault(r[1], [0, 0])
@@ -213,7 +274,8 @@ def main(argv):
             f.write("\t".join(str(x).replace("\t", " ") for x in r) + "\n")
     planted = sum(1 for c in cases if c[3] == "bad")
     print("format_check_agree: " + ", ".join(f"{k} {v[1]}/{v[0]}" for k, v in kinds.items()))
-    print(f"format_check_agree: {planted} planted bad rows, {len(cases) - planted} good edits, {len(controls)} controls:"
+    print(f"format_check_agree: {planted} planted bad rows, {len(cases) - planted} good edits, {len(controls)} controls,"
+          f" each also at a later year, {len(multi[:STAGES])} seasons of stages: {len(runs)} files,"
           f" {'all agree' if not bad else f'{bad} differ'}")
     if planted != 50:
         print(f"format_check_agree: {planted} planted rows, want 50")

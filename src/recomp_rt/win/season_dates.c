@@ -728,6 +728,7 @@ void o_00524d50(void);
 RT_WRAP(00524d50, database_load_files)
 {
     if (season_code_on()) season_formats_data_load(win_data_set_dir(), season_start_year(), season_next_rules());   /* Bosman Editor G3 */
+    if (rt_unwinding) return;              /* G4: the format file's box runs the game's message box, which can unwind */
     season_records_before_load(win_data_set_dir(), season_start_year());   /* slice 15b: the merged files */
     name_rows_load_files(1);               /* 0.8.0 slice 32: the name rows of real new players */
     o_00524d50();

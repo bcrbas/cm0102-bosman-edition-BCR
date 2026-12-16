@@ -57,8 +57,6 @@ void season_formats_forget(void)
  * (2001/02 with changing rules off) plays the original's formats and reads no row. */
 static int season_game(int year, int changing_rules) { return year != SEASON_FIRST_YEAR || changing_rules; }
 
-/* Applies text from year; on success it becomes the active text (a copy). 1 applied, 0 refused (logged). strict 0 for
- * the text of a save (season_rules_formats_apply). */
 static char refused_path[1200];   /* the file and year that a new game refused, so its box shows once */
 static int refused_year;
 
@@ -96,6 +94,8 @@ static void refuse_box(const Faults *f, int year)
     season_message_box("Competition Formats", text);
 }
 
+/* Applies text from year; on success it becomes the active text (a copy). 1 applied, 0 refused (logged). strict 0 for
+ * the text of a save (season_rules_formats_apply). */
 static int apply(const char *text, size_t len, int year, int strict, const char *from)
 {
     char why[256];
@@ -118,8 +118,8 @@ static int apply(const char *text, size_t len, int year, int strict, const char 
     }
     /* A new game: the shape checks of G4 (season_format_check.h). A save's file is never checked so. */
     if (strict && season_format_check_applied(log_fault, &faults) > 0) {
-        fprintf(stderr, "recomp: format file %s refused, %d faults of the format check. The game plays the rules "
-                "table.\n", from, faults.n);
+        fprintf(stderr, "recomp: format file %s refused, %d fault%s of the format check. The game plays the rules "
+                "table.\n", from, faults.n, faults.n == 1 ? "" : "s");
         season_formats_reset();
         refuse_box(&faults, year);
         return 0;

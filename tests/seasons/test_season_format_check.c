@@ -308,6 +308,23 @@ int main(int argc, char **argv)
     CHECK(!season_format_same("table", "split:6+6"), "another structure");
     CHECK(season_format_same("gap ladder:2", "split:6+6 ladder:2"), "gap matches any structure");
     CHECK(season_format_same("table unread", "table ladder:2"), "unread drops the play-off pieces");
+    /* A 1of: form of some 700 bytes (nir_prm 2025/26, from the generated table): the last alternative matches, a
+     * near one does not. A fixed 200-byte buffer once cut this list (review of G4). */
+    {
+        static const char *const long_key =
+        "split:6+6 europe form:1of:1v2.1a|2v3.1a,1vW1.1a|1v4.1a,2v3.1a,W1vW2.1h|4v5.1a,1vW1.1a,2v3.1a,W2vW3.1"
+        "h|3v6.1a,4v5.1a,1vB12.1a,2vH12.1a,W3vW4.1h|2v3.1a,W1v1.1h|1v3.1a,W1v2.1h|1v2.1a,W1v3.1h|3v4.1a,2vW1."
+        "1a,W2v1.1h|3v4.1a,1vW1.1a,W2v2.1h|2v4.1a,1vW1.1a,W2v3.1h|2v3.1a,1vW1.1a,W2v4.1h|2v5.1a,3v4.1a,W1vW2."
+        "1h,W3v1.1h|1v5.1a,3v4.1a,W1vW2.1h,W3v2.1h|1v5.1a,2v4.1a,W1vW2.1h,W3v3.1h|1v5.1a,2v3.1a,W1vW2.1h,W3v4"
+        ".1h|1v4.1a,2v3.1a,W1vW2.1h,W3v5.1h|5v6.1a,2vW1.1a,3v4.1a,W2vW3.1h,W4v1.1h|5v6.1a,1vW1.1a,3v4.1a,W2vW"
+        "3.1h,W4v2.1h|5v6.1a,1vW1.1a,2v4.1a,W2vW3.1h,W4v3.1h|5v6.1a,1vW1.1a,2v3.1a,W2vW3.1h,W4v4.1h|4v6.1a,1v"
+        "W1.1a,2v3.1a,W2vW3.1h,W4v5.1h|4v5.1a,1vW1.1a,2v3.1a,W2vW3.1h,W4v6.1h|3v6.1a,4v5.1a,1vB12.1a,2vH12.1a"
+        ",W3vW4.1h,W5v7.1h playout:1";
+        CHECK(season_format_same(long_key, "split:6+6 europe form:3v6.1a,4v5.1a,1vB12.1a,2vH12.1a,W3vW4.1h,W5v7.1h "
+                                           "playout:1"), "the last alternative of a long 1of: form");
+        CHECK(!season_format_same(long_key, "split:6+6 europe form:3v6.1a,4v5.1a,1vB12.1a,2vH12.1a,W3vW4.1h,W5v8.1h "
+                                            "playout:1"), "a form that is no alternative of a long 1of: form");
+    }
     CHECK(season_format_text_playoff("3rd plays a Play-Off") && !season_format_text_playoff("3 relegated"),
           "play-off text");
 

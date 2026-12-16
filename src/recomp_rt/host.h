@@ -34,6 +34,7 @@ int host_close(int fd);
 
 /* fopen for a UTF-8 host path. */
 FILE *host_fopen(const char *utf8_path, const char *mode);
+FILE *host_freopen(const char *utf8_path, const char *mode, FILE *stream);   /* freopen with a UTF-8 path */
 
 /* mtime_ns and ctime_ns: 0 to 999999999. dev, ino and the ctime are 0 on Windows (the folder cache does not
  * run there: HOST_FOLDS_CASE). */
