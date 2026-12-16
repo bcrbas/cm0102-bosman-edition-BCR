@@ -22,18 +22,59 @@ static void take(int *to, int v)
     if (v != SEASON_NATION_KEEP) *to = v;
 }
 
+/* season_nation.h. The fillers, each read at its address (the first division's slot): */
+static const struct { const char *nation; int kind; } squad_kinds[] = {
+    {"Argentina", SEASON_NATION_KIND_FOREIGN},      /* 0x40aa10: +2 = 4 */
+    {"Australia", SEASON_NATION_KIND_FOREIGN},      /* 0x412db0: +2 = 6 */
+    {"Brazil", SEASON_NATION_KIND_FOREIGN},         /* 0x43f2a0: +2 = 2, none for the reserve competition */
+    {"Croatia", SEASON_NATION_KIND_FOREIGN},        /* 0x518620: +0 = 4 */
+    {"Denmark", SEASON_NATION_KIND_NON_EU},         /* 0x579c50: +5 = 3 */
+    {"England", SEASON_NATION_KIND_NON_EU},         /* 0x579c50: +5 = 3 */
+    {"France", SEASON_NATION_KIND_NON_EU},          /* 0x5c1a30: +5 = 5 or 3 */
+    {"Germany", SEASON_NATION_KIND_NON_EU},         /* 0x5e02d0: +5 = 3 or 5 */
+    {"Greece", SEASON_NATION_KIND_NON_EU},          /* 0x5ed020: +5 = 5 or 4 */
+    {"Japan", SEASON_NATION_KIND_FOREIGN},          /* 0x667090: +2 = 3 */
+    {"Norway", SEASON_NATION_KIND_NON_EU},          /* 0x794740: +5 = 2 */
+    {"Poland", SEASON_NATION_KIND_FOREIGN},         /* 0x7cd960: +2 = 5 */
+    {"Portugal", SEASON_NATION_KIND_NON_EU},        /* 0x7d43c0: +3 = 3 or 4 */
+    {"South Korea", SEASON_NATION_KIND_FOREIGN},    /* 0x66e750: +0 = 3 */
+    {"Spain", SEASON_NATION_KIND_NON_EU},           /* 0x859570: +5 = 2, 3 or 4 */
+    {"Sweden", SEASON_NATION_KIND_NON_EU},          /* 0x579c50: +5 = 3 */
+    {"Turkey", SEASON_NATION_KIND_FOREIGN},         /* 0x9021d0: +2 = 6 */
+    {"United States", SEASON_NATION_KIND_FOREIGN},  /* 0x90ba60: +2 = 4, none for the MLS All-Stars */
+};
+
+int season_nation_squad_kind(const char *nation)
+{
+    for (size_t i = 0; nation && i < sizeof squad_kinds / sizeof squad_kinds[0]; i++)
+        if (!strcmp(squad_kinds[i].nation, nation)) return squad_kinds[i].kind;
+    return 0;
+}
+
 int season_nation_state(const char *nation, int season, SeasonNationState *out)
 {
-    int found = 0;
+    return season_nation_state_at(nation, season, 0, out);
+}
+
+/* 1 when a format file's nation rows of the nation count in the game season (Bosman Editor G5). */
+static int file_counts(const char *nation, int season)
+{
+    return nation && season_rules_formats_nation_row(nation, 0) && season >= season_rules_formats_year();
+}
+
+int season_nation_state_at(const char *nation, int season, int moved, SeasonNationState *out)
+{
+    int found = 0, row = season_nation_row_season(nation, season, moved);
     memset(out, 0, sizeof *out);
     out->windows = out->squad_non_eu = out->squad_foreign = out->sign_non_eu = out->sign_foreign = SEASON_NATION_KEEP;
-    /* A format file of version 2 with a nation row of this nation (Bosman Editor G5, Q673): from its start year on, the
-     * table's rows give no foreign player value, and the file's rows give them. The windows and the permit rule stay
-     * the table's. */
-    int from = nation && season_rules_formats_nation_row(nation, 0) ? season_rules_formats_year() : 0;
+    /* A format file of version 2 with a nation row of this nation (Bosman Editor G5, Q673): from its start year Y on,
+     * the table's rows give no foreign player value, and the file's rows give them. The table's rows are cut at the row
+     * season of Y (Ireland after its move: Y - 1), the file's rows count by the game season. The windows and the permit
+     * rule stay the table's. */
+    int from = file_counts(nation, season) ? season_nation_row_season(nation, season_rules_formats_year(), moved) : 0;
     for (int i = 0; nation && i < season_nation_rule_count; i++) {
         const SeasonNationRule *r = &season_nation_rules[i];
-        if (r->season > season || strcmp(r->nation, nation)) continue;
+        if (r->season > row || strcmp(r->nation, nation)) continue;
         found = 1;
         if (r->windows != SEASON_NATION_KEEP) {
             out->windows = r->windows;
@@ -82,7 +123,10 @@ int season_nation_squad_record(uint8_t rec[6], const SeasonNationState *st, int 
 
 int season_nation_comp_squad(const char *nation, const char *file, int season, SeasonNationState *st, int top)
 {
-    if (top || !nation || !file || strcmp(nation, "Poland") || season < 2015 || season > 2018) return top;
+    /* The rule below is a compiled rule of the nation rules: a format file's nation row of Poland replaces it (G5). */
+    if (top || !nation || !file || strcmp(nation, "Poland") || season < 2015 || season > 2018 ||
+        file_counts(nation, season))
+        return top;
     if (!strcmp(file, "pol_second")) st->squad_non_eu = 1;
     return 1;
 }

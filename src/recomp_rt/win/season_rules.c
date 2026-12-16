@@ -24,6 +24,7 @@ static const char *const COLUMNS[] = {
 };
 #define NCOL_MAX ((int)(sizeof COLUMNS / sizeof COLUMNS[0]))
 #define NCOL 30                    /* the rules table and version 1 of the format file */
+_Static_assert(sizeof COLUMNS / sizeof COLUMNS[0] == NCOL + 4, "version 2 adds four columns to the 30 of version 1");
 
 static char *text;                 /* the file, with a NUL at the end of each field */
 static SeasonRule *base;           /* the rows of the rules table */
@@ -733,6 +734,7 @@ int season_rules_formats_apply(const char *data, size_t len, int year, int stric
         for (int i = 0; i < nf; i++) order[i] = i;
         id_rows = fr;
         qsort(order, (size_t)nf, sizeof *order, cmp_id);
+        id_rows = NULL;
         for (int i = 1; i < nf; i++)
             if (!strcmp(fr[order[i]].id, fr[order[i - 1]].id))
                 REFUSE(3 + (order[i] > order[i - 1] ? order[i] : order[i - 1]), "the id %s is in two rows",
@@ -746,11 +748,12 @@ int season_rules_formats_apply(const char *data, size_t len, int year, int stric
     if (!(keep = calloc((size_t)nf + 1, 1)) || !(cid = calloc((size_t)nf + 1, sizeof *cid)) ||
         !(isnat = calloc((size_t)nf + 1, 1)))
         REFUSE(0, "no memory");
+    /* Version 2 (G5) first, in the order of the tool's reader (make_format_table.py file_rows): each row's foreign
+     * player values in line order, then one nation row of a nation in a season. A nation row gives the nation's
+     * foreign player rules. Its competition key is "na:" and the nation, for the seasons below; it is no row of the
+     * view. */
     for (int i = 0; i < nf; i++) {
         SeasonRule *r = &fr[i];
-        keep[i] = 1;
-        /* Version 2 (G5): a nation row gives the nation's foreign player rules. Its competition key is "na:" and the
-         * nation, for the seasons below; it is no row of the view. */
         if (!strcmp(r->comp_file, "na")) {
             char vb[120];
             const char *bad;
@@ -761,16 +764,26 @@ int season_rules_formats_apply(const char *data, size_t len, int year, int stric
             if (!*r->nation) REFUSE(3 + i, "the nation row names no nation");
             if ((bad = nation_values(r, vb, sizeof vb))) REFUSE(3 + i, "%s", bad);
             isnat[i] = 1;
+        } else if (r->squad_non_eu != SEASON_RULE_NA || r->squad_foreign != SEASON_RULE_NA ||
+                   r->sign_non_eu != SEASON_RULE_NA || r->sign_foreign != SEASON_RULE_NA) {
+            REFUSE(3 + i, "a competition row holds na in squad_non_eu, squad_foreign, sign_non_eu and sign_foreign: "
+                          "a foreign player rule goes in the nation's row (comp_file na)");
+        }
+    }
+    for (int i = 0; i < nf; i++)
+        for (int j = 0; isnat[i] && j < i; j++)
+            if (isnat[j] && fr[j].season == fr[i].season && !strcmp(fr[j].nation, fr[i].nation))
+                REFUSE(3 + i, "two nation rows of %s in %d", fr[i].nation, fr[i].season);
+    for (int i = 0; i < nf; i++) {
+        SeasonRule *r = &fr[i];
+        keep[i] = 1;
+        if (isnat[i]) {
             size_t nl = strlen(r->nation);
             if (!(cid[i] = malloc(nl + 4))) REFUSE(0, "no memory");
             memcpy(cid[i], "na:", 3);
             memcpy(cid[i] + 3, r->nation, nl + 1);
             continue;
         }
-        if (r->squad_non_eu != SEASON_RULE_NA || r->squad_foreign != SEASON_RULE_NA || r->sign_non_eu != SEASON_RULE_NA ||
-            r->sign_foreign != SEASON_RULE_NA)
-            REFUSE(3 + i, "a competition row holds na in squad_non_eu, squad_foreign, sign_non_eu and sign_foreign: "
-                          "a foreign player rule goes in the nation's row (comp_file na)");
         if (!strcmp(r->comp_file, "new"))
             REFUSE(3 + i, "comp_file new: name a new competition by its key, such as new_conference_league");
         keys_free(&one);
@@ -807,11 +820,6 @@ int season_rules_formats_apply(const char *data, size_t len, int year, int stric
         if (!(cid[i] = comp_id(r))) REFUSE(0, "no memory");
     }
     keys_sort(&fkeys);
-    /* One nation row of a nation in a season. */
-    for (int i = 0; i < nf; i++)
-        for (int j = 0; isnat[i] && j < i; j++)
-            if (isnat[j] && fr[j].season == fr[i].season && !strcmp(fr[j].nation, fr[i].nation))
-                REFUSE(3 + i, "two nation rows of %s in %d", fr[i].nation, fr[i].season);
     /* A row of the table from the year on that the file replaces holds only competitions of the file: else a
      * competition that the file does not name would lose its row. A save's file is not checked so (a later table may
      * join two files in one row); the other file then plays its last row before the year. */
@@ -866,6 +874,7 @@ int season_rules_formats_apply(const char *data, size_t len, int year, int stric
     }
     id_rows = fr;
     if (nnat > 1) qsort(nat, (size_t)nnat, sizeof *nat, cmp_nation);
+    id_rows = NULL;
     /* The new view. */
     drop_index();
     drop_formats();
@@ -933,8 +942,15 @@ int season_rules_formats_version(void) { return fversion; }
 
 const SeasonRule *season_rules_formats_nation_row(const char *nation, int n)
 {
-    for (int i = 0; nation && i < nfnation; i++)
-        if (!strcmp(frows[fnation[i]].nation, nation) && n-- == 0) return &frows[fnation[i]];
+    if (!nation || n < 0) return NULL;
+    /* fnation is sorted by nation (cmp_nation): find the nation's first row, then step n rows. */
+    int lo = 0, hi = nfnation;
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (strcmp(frows[fnation[mid]].nation, nation) < 0) lo = mid + 1;
+        else hi = mid;
+    }
+    if (lo + n < nfnation && !strcmp(frows[fnation[lo + n]].nation, nation)) return &frows[fnation[lo + n]];
     return NULL;
 }
 int season_rules_generation(void) { return generation; }

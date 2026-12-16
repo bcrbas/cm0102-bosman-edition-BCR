@@ -472,7 +472,7 @@ def nation_of_rows(nations):
 # no promotion or relegation: the top half plays up), and C refuses texts that no row of the table holds ("text").
 
 SHAPE_SEP = "\x1f"
-CHECK_CODES = ("file", "tier", "size", "cap", "text", "shape", "places", "zones", "split", "nation")
+CHECK_CODES = ("file", "tier", "size", "cap", "text", "shape", "places", "zones", "split", "nation", "kind")
 LAST_SEASON = 2099
 
 
@@ -665,6 +665,11 @@ class Faults:
 FOREIGN_COLUMNS = ["squad_non_eu", "squad_foreign", "sign_non_eu", "sign_foreign"]
 FOREIGN_MAX = {"squad_non_eu": 20, "squad_foreign": 20, "sign_non_eu": 50, "sign_foreign": 50}
 NATION_RULES = "nation rules"
+# season_nation.c season_nation_squad_kind: the kind of limit that the game's own match squad rule of a nation sets for
+# its first division (the fillers of 0x8cf6b0). Any other nation of encode_rules.KEY_NATIONS sets neither.
+SQUAD_NON_EU = {"Denmark", "England", "France", "Germany", "Greece", "Norway", "Portugal", "Spain", "Sweden"}
+SQUAD_FOREIGN = {"Argentina", "Australia", "Brazil", "Croatia", "Japan", "Poland", "South Korea", "Turkey",
+                 "United States"}
 
 
 def foreign_value(text):
@@ -814,6 +819,15 @@ def check_rows(frows, year, table, faults):
             if r["nation"] not in encode_rules.KEY_NATIONS:
                 faults.add(r["line"], r["id"], "nation", f"the game holds no foreign player rules for the nation "
                            f"{r['nation']}")
+                continue
+            n = r["nation"]
+            if isinstance(r["squad_foreign"], int) and n not in SQUAD_FOREIGN:
+                faults.add(r["line"], r["id"], "kind", f"squad_foreign: the game's match squad rule of {n} holds no "
+                           "foreign player limit")
+            if isinstance(r["squad_non_eu"], int) and n not in SQUAD_NON_EU and \
+                    not (n in SQUAD_FOREIGN and r["squad_foreign"] == "none"):
+                faults.add(r["line"], r["id"], "kind", f"squad_non_eu: the game's match squad rule of {n} holds no non-EU "
+                           "limit")
             continue
         season = max(r["season"], year)
         # The rows of a competition and season are its stages: the nth against the nth row of the table's season.

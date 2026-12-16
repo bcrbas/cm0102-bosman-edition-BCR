@@ -31,8 +31,9 @@ is tools/seasons/make_format_table.py check_file. Both read the same format file
 - 10 seasons of stages: a file with every league row of a competition and season (passed by both), and the same
   file with 1 club in its second row (refused by both with "size").
 - Version 2 (Bosman Editor G5): 5 control rows with na in the four foreign player columns (passed by both); nation
-  rows of 7 nations with foreign player values, each also before a later start year (passed by both); a nation whose
-  rules the game does not hold (refused with "nation"); and 9 forms the reader refuses (refused by both with "file").
+  rows of 7 nations with foreign player values, each also before a later start year (passed by both); 4 match squad
+  numbers of a kind that the nation's rule does not hold (refused with "kind"); a nation whose rules the game does not
+  hold (refused with "nation"); and 10 forms the reader refuses (refused by both with "file" at the same line, one file with two faults among them).
 
 In every file the two code sets must be equal. The one known difference: for a league of 1 to 5 clubs the tool reads
 an "either" play-off text with the row's clubs and also gives "shape" (docs/format-file.md). rows.tsv notes each.
@@ -58,7 +59,7 @@ import make_rules  # noqa: E402
 SEED = 4
 KIND_CODE = {"cap": "cap", "size": "size", "tier": "tier", "places": "places", "ladder": "places", "unread": "text",
              "season": "shape", "not_held": "shape", "zones": "zones", "split": "split", "file": "file",
-             "v2-file": "file", "v2-nation": "nation"}
+             "v2-file": "file", "v2-nation": "nation", "v2-kind": "kind"}
 PER_KIND = 5
 GOOD = 20
 STAGES = 10
@@ -114,14 +115,15 @@ def c_codes(tool, rules, path, year):
     p = subprocess.run([tool, rules, "--file", path, "--year", str(year)], capture_output=True, text=True)
     lines = p.stdout.splitlines()
     if not lines or lines[0] != "#bosman-format-check\t1" or not lines[-1].startswith("result\t"):
-        return None, p.stdout + p.stderr
-    codes = sorted({ln.split("\t")[3] for ln in lines if ln.startswith("fault\t")})
-    return codes, "; ".join(ln.split("\t", 4)[-1] for ln in lines if ln.startswith("fault\t"))
+        return None, p.stdout + p.stderr, None
+    faults = [ln.split("\t", 4) for ln in lines if ln.startswith("fault\t")]
+    codes = sorted({f[3] for f in faults})
+    return codes, "; ".join(f[-1] for f in faults), sorted({int(f[1]) for f in faults if f[3] == "file"})
 
 
 def py_codes(text, year, table):
     faults = mft.check_file(text, year, table)
-    return sorted({f[2] for f in faults}), "; ".join(f[3] for f in faults)
+    return sorted({f[2] for f in faults}), "; ".join(f[3] for f in faults), sorted({f[0] for f in faults if f[2] == "file"})
 
 
 def plants(rows, table, raw, rnd):
@@ -257,17 +259,26 @@ def main(argv):
         runs.append(("v2-control", i, [dict(raw[i], **na4)], "good", by_id[i]["season"]))
     nation_rows = {(r["nation"], r["season"]): r["id"] for r in rows
                    if r["comp_file"] == "na" and r["comp"] == mft.NATION_RULES}
-    values = [("2", "keep", "3", "none"), ("keep", "none", "0", "50"), ("0", "20", "keep", "keep"),
-              ("none", "none", "none", "none")]
-    for k, nation in enumerate(["England", "Germany", "Italy", "Turkey", "France", "Wales", "Portugal"]):
+    # (nation, the four values, expected): the match squad numbers must be of the kind the game's rule holds.
+    nation_cases = [("England", ("2", "keep", "3", "none"), "good"), ("Germany", ("keep", "none", "0", "50"), "good"),
+                    ("Italy", ("none", "none", "20", "keep"), "good"), ("Turkey", ("keep", "4", "none", "none"), "good"),
+                    ("France", ("0", "keep", "keep", "keep"), "good"), ("Croatia", ("6", "none", "keep", "keep"), "good"),
+                    ("Portugal", ("20", "keep", "none", "keep"), "good"),
+                    ("England", ("keep", "3", "keep", "keep"), "kind"), ("Wales", ("2", "keep", "keep", "keep"), "kind"),
+                    ("Croatia", ("6", "keep", "keep", "keep"), "kind"), ("Italy", ("keep", "4", "keep", "keep"), "kind")]
+    for k, (nation, values, want) in enumerate(nation_cases):
         year = 2003 + k
         if (nation, year) not in nation_rows:
-            continue
+            print(f"format_check_agree: no nation rules row of {nation} {year}")
+            return 1
         i = nation_rows[(nation, year)]
-        four = dict(zip(mft.FOREIGN_COLUMNS, values[k % len(values)]))
-        runs.append(("v2-good", i, [dict(raw[i], **four)], "good", year))
-        # The same row before a later start year: it counts from the year.
-        runs.append(("v2-good+later", i, [dict(raw[i], **four)], "good", year + 3))
+        four = dict(zip(mft.FOREIGN_COLUMNS, values))
+        if want == "good":
+            runs.append(("v2-good", i, [dict(raw[i], **four)], "good", year))
+            # The same row before a later start year: it counts from the year.
+            runs.append(("v2-good+later", i, [dict(raw[i], **four)], "good", year + 3))
+        else:
+            runs.append(("v2-kind", i, [dict(raw[i], **four)], "bad", year))
     eng, keep4 = nation_rows[("England", 2005)], dict.fromkeys(mft.FOREIGN_COLUMNS, "keep")
     if ("World (FIFA)", 2005) in nation_rows:
         w = nation_rows[("World (FIFA)", 2005)]
@@ -275,10 +286,12 @@ def main(argv):
     league = sorted(controls)[0]
     for change, extra in [({"squad_non_eu": "21"}, None), ({"sign_foreign": "51"}, None), ({"squad_foreign": "na"}, None),
                           ({"sign_non_eu": "-1"}, None), ({"comp": "Regionalliga Nord"}, None), ({"nation": ""}, None),
-                          ({}, "twice"), ({}, "league")]:
+                          ({}, "twice"), ({}, "league"), ({}, "twice+new")]:
         cells = [dict(raw[eng], **dict(keep4, **change))]
-        if extra == "twice":
+        if extra in ("twice", "twice+new"):
             cells.append(dict(cells[0], id=eng + "-b"))
+        if extra == "twice+new":                   # two faults: the second nation row, then a comp_file new row
+            cells.append(dict(raw[league], **dict(na4, id=league + "-n", comp_file="new")))
         if extra == "league":                      # a competition row with a foreign player rule
             cells = [dict(raw[league], **dict(na4, squad_non_eu="3"))]
         runs.append(("v2-file", eng, cells, "bad", 2005))
@@ -289,18 +302,19 @@ def main(argv):
         path = os.path.join(work, f"case-{n:03d}-{kind}.tsv")
         with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(text)
-        cc, ct = c_codes(tool, rules, path, year)
-        pc, pt = py_codes(text, year, table)
+        cc, ct, cl = c_codes(tool, rules, path, year)
+        pc, pt, pl = py_codes(text, year, table)
         # They agree when the code sets are equal (codes_agree), a planted row gets the code of its kind on both sides,
         # and a good row passes both.
         need = KIND_CODE.get(kind.split("+")[0], "size")
-        ok = codes_agree(cc, pc, cells)
+        # A file that the reader refuses: both refuse it at the same line.
+        ok = codes_agree(cc, pc, cells) and cl == pl
         if want == "bad":
             ok = ok and need in cc and need in pc
         elif want == "good":
             ok = ok and cc == [] and pc == []
         bad += not ok
-        note = "" if cc == pc else "codes differ"
+        note = "" if cc == pc and cl == pl else "codes or lines differ"
         change = {k: v for k, v in cells[0].items() if raw[base].get(k) != v} if len(cells) == 1 else {"rows": len(cells)}
         report.append((n, kind, base, year, ";".join(f"{k}={str(v)[:40]}" for k, v in change.items()), want,
                        ",".join(cc) if cc else ("pass" if cc == [] else "?"), ",".join(pc) or "pass",

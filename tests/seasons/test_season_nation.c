@@ -97,6 +97,33 @@ static void format_checks(const char *path)
     CHECK(!memcmp(&s, &t, sizeof s), "Turkey 2013 is the table's");
     season_nation_state("Germany", 2010, &s);
     CHECK(s.squad_non_eu == SEASON_NATION_NONE, "cleared: Germany 2010 has no limit");
+
+    /* Ireland after its calendar move (season_kind_nation.c): the table's rows count by the row season (the game
+     * season less one), the file's rows by the game season. With Y 2004 the table's rows are cut at row season 2003. */
+    SeasonNationState ire03, ire04;
+    season_nation_state_at("Republic of Ireland", 2003, 1, &ire03);
+    season_nation_state_at("Republic of Ireland", 2004, 1, &ire04);
+    body[0] = 0;
+    CHECK(nation_line(path, "Republic of Ireland", 2004, "f-i", "keep\t7\tkeep\t9", body, sizeof body) &&
+          nation_line(path, "Poland", 2015, "f-p", "keep\tkeep\tkeep\tkeep", body, sizeof body), "the nation rows");
+    snprintf(text, sizeof text, "#bosman-formats\t2\t2\n%s\tsquad_non_eu\tsquad_foreign\tsign_non_eu\tsign_foreign\n%s",
+             columns, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2004, 1, why, sizeof why) == 2, "apply 2: %s", why);
+    season_nation_state_at("Republic of Ireland", 2003, 1, &s);
+    CHECK(!memcmp(&s, &ire03, sizeof s), "Ireland 2003 (row season 2002) is the table's");
+    season_nation_state_at("Republic of Ireland", 2004, 1, &s);
+    CHECK(s.squad_foreign == 7 && s.sign_foreign == 9 && s.windows == ire04.windows,
+          "Ireland 2004: the file's values, the table's windows (%d %d)", s.squad_foreign, s.sign_foreign);
+    CHECK(s.squad_non_eu == ire03.squad_non_eu && s.sign_non_eu == ire03.sign_non_eu,
+          "Ireland 2004: the table's rows before the cut keep their values (%d %d)", s.squad_non_eu, s.sign_non_eu);
+    /* Poland: the compiled rule of 2015 to 2018 (season_nation_comp_squad) gives way to the file's rows. */
+    for (int y = 2015; y <= 2018; y++) {
+        season_nation_state("Poland", y, &s);
+        t = s;
+        CHECK(season_nation_comp_squad("Poland", "pol_second", y, &s, 0) == 0 && !memcmp(&s, &t, sizeof s),
+              "Poland %d: the file's rule, not the compiled one", y);
+    }
+    season_rules_formats_clear();
 }
 
 int main(int argc, char **argv)

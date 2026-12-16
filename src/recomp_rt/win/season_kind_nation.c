@@ -75,7 +75,7 @@
  * (season_nation_row_season, open item 258). */
 static int state_in(const char *nation, int season, SeasonNationState *out)
 {
-    return season_nation_state(nation, season_nation_row_season(nation, season, season_rules_moved("ire_prm")), out);
+    return season_nation_state_at(nation, season, season_rules_moved("ire_prm"), out);
 }
 
 static int readable(uint32_t p) { return p >= 0x10000u && p < 0xfff00000u; }

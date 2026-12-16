@@ -325,6 +325,13 @@ int main(int argc, char **argv)
     nation_case("Germany", "keep\tnone\t0\t50", "");
     nation_case("World (FIFA)", "2\tkeep\tkeep\tkeep", "nation");
     nation_case("England", "21\tkeep\tkeep\tkeep", "file");
+    /* Match squad numbers of a kind that the nation's rule does not hold. */
+    nation_case("England", "keep\t3\tkeep\tkeep", "kind");
+    nation_case("Wales", "2\tkeep\tkeep\tkeep", "kind");
+    nation_case("Croatia", "6\tkeep\tkeep\tkeep", "kind");
+    nation_case("Croatia", "6\tnone\tkeep\tkeep", "");
+    nation_case("Croatia", "keep\t3\tkeep\tkeep", "");
+    nation_case("Wales", "none\tnone\t2\t5", "");
     /* A damaged file: one fault "file". */
     {
         Got g = {0};

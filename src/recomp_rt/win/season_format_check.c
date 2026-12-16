@@ -409,8 +409,22 @@ int season_format_check_applied(SeasonFormatFault fn, void *ctx)
         /* A nation row (version 2, G5): the reader checked its values; the game holds foreign player rules for the
          * nations of season_nation_table.c only (the rules objects of TRANSFER_MANAGER, season_kind_nation.c). */
         if (!strcmp(r->comp_file, "na")) {
-            if (!season_nation_find(r->nation))
+            if (!season_nation_find(r->nation)) {
                 fault(&o, line, r->id, "nation", "the game holds no foreign player rules for the nation %s", r->nation);
+                continue;
+            }
+            /* A match squad number changes only a limit of the kind that the game's own rule of the nation sets, so a
+             * number of another kind would do nothing (season_nation_squad_kind). squad_non_eu with squad_foreign none
+             * turns a foreign limit into a non-EU limit (season_nation_squad_record). */
+            int kind = season_nation_squad_kind(r->nation);
+            if (r->squad_foreign >= 0 && kind != SEASON_NATION_KIND_FOREIGN)
+                fault(&o, line, r->id, "kind", "squad_foreign %d: the game's match squad rule of %s holds no foreign player "
+                      "limit", r->squad_foreign, r->nation);
+            if (r->squad_non_eu >= 0 && kind != SEASON_NATION_KIND_NON_EU &&
+                !(kind == SEASON_NATION_KIND_FOREIGN && r->squad_foreign == SEASON_RULE_NONE))
+                fault(&o, line, r->id, "kind", "squad_non_eu %d: the game's match squad rule of %s holds no non-EU limit%s",
+                      r->squad_non_eu, r->nation,
+                      kind == SEASON_NATION_KIND_FOREIGN ? " (give squad_foreign none to make its foreign limit one)" : "");
             continue;
         }
         /* The rows of a competition and season are its stages, in order: the nth is checked against the nth row of
