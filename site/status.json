@@ -4575,6 +4575,16 @@
    "status": "fixed",
    "summary": "Computer clubs could stop signing players after a change of manager, and their squads shrank to a few players.",
    "version": "0.8.7"
+  },
+  {
+   "fixed_in": "0.8.8",
+   "found": "2026-12-16",
+   "id": "F533",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "News showed \"ERROR: No league fate yet\" when a club qualified from a Europa League or Conference League group or league phase.",
+   "version": "0.8.7"
   }
  ],
  "fixed_per_release": [
@@ -4663,7 +4673,7 @@
    "release": "0.8.7"
   },
   {
-   "fixed": 5,
+   "fixed": 6,
    "release": "0.8.8"
   },
   {
@@ -5116,8 +5126,8 @@
   }
  ],
  "totals": {
-  "fixed": 373,
-  "found": 383,
+  "fixed": 374,
+  "found": 384,
   "open": 10,
   "test_tool": 54,
   "turbo_only": 0

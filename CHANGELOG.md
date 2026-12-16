@@ -12,6 +12,7 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 - Computer clubs could stop signing players after they appointed a new manager, and their squads shrank to a few players. A bid that was open at the change never counted as ended, so the club waited for it for ever. The club now sees the end of the bid and shops again, in new games and in saved games. This fixes one cause only, and some squads can still shrink in long games (issue 290, F528).
 - A new game with the May 2026 database no longer stops at "comp_stats..CPP 1664" when the Coppa Italia is drawn (F529).
 - A 2010 start on the October 2026 database no longer stops at "bel_third..cpp 758": both groups of the Belgian third division get 16 clubs (F530).
+- News: a club that goes through from a Europa League or Conference League group or league phase no longer gets "ERROR: No league fate yet". The news now says that the club qualified, and in a league phase it names the League Phase, also in the Champions League. Saved games show the right text too (F533).
 
 ## 0.8.7 (pre-release)
 

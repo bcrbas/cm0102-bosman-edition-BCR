@@ -58,6 +58,17 @@ static int rules_season(uint32_t obj)
     return (int16_t)rd16(g_mem, obj + 0x40);
 }
 
+/* For a call that writes about a competition outside the screens below (comp_fate.c, season_uefa.c): sets the
+ * competition of the names and returns the one before, which the caller puts back. */
+uint32_t season_round_name_enter(uint32_t comp)
+{
+    uint32_t saved = context;
+    context = comp_of(comp);
+    return saved;
+}
+
+void season_round_name_leave(uint32_t saved) { context = saved; }
+
 void o_004b4850(void);
 
 /* The round name function. */

@@ -84,7 +84,7 @@ def main(argv):
     check("(OFC) Semi Final" not in log, "the finals of 31 March are not named semi-finals")
     check("(OFC) Final\n" in log and "Final Final" not in log, "the headline names the final once")
     check("have won the FIFA World Cup qualification" not in log, "a final of the tournament does not win the section")
-    check("nations league: group news of fate 7" in log, "the Nations League item has the group news")
+    check("news: group text of status 7" in log, "the Nations League item has the group news")
     check(all(os.path.exists(p) for p in pictures) and open(pictures[0], "rb").read() != open(pictures[1], "rb").read(),
           "the filter changes the list")
     print("PASS" if not failed else "FAIL")
