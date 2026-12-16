@@ -1,5 +1,5 @@
 /* Researched style marks (src/recomp_rt/win/style_marks.c, issue 289 slice 1).
- * Usage: style_marks_test <scratch folder> [<Data folder of the 3.9.68 database>]
+ * Usage: style_marks_test <scratch folder, with an empty folder "set"> [<Data folder of the 3.9.68 database>]
  * With the Data folder, the marks of its non-player table must equal its non-blank style values, with the blank
  * counts of run-logs/087-drift3/FINDINGS.md (27,441 of 30,865 blank Attacking). */
 #include "style_marks.h"
@@ -202,7 +202,7 @@ static void test_db(const char *dir)
 {
     char why[200] = "";
     make_db(dir);
-    StyleDb *db = style_db_read(dir, why, sizeof why);
+    StyleDb *db = style_db_read(dir, NULL, why, sizeof why);
     CHECK(db != NULL);
     if (!db) { printf("no database: %s\n", why); return; }
     CHECK(style_db_people(db) == NON_PLAYERS);                      /* Zed Nobody has no non-player record */
@@ -216,15 +216,47 @@ static void test_db(const char *dir)
     CHECK(marks_of(db, "John", "Collin", 30, &found) == 0 && found == 0);
     CHECK(marks_of(db, "Jo", "Collins", 30, &found) == 0 && found == 0);
     style_db_free(db);
-    /* A table that runs past its file, and a folder with no index.dat: no database. */
-    uint8_t index[8 + 0x43];
-    memset(index, 0, sizeof index);
-    strcpy((char *)index + 8, "staff.dat");
-    put32(index + 8 + 0x33, 9); put32(index + 8 + 0x37, 1000000); put32(index + 8 + 0x3b, 0); put32(index + 8 + 0x3f, 2);
+    /* A folder that lacks a file takes it from the base folder, as the game takes a data set's files. */
+    char sub[1200];
+    snprintf(sub, sizeof sub, "%s/set", dir);                /* made by CMakeLists.txt */
+    FILE *f = fopen(in(dir, "second_names.dat"), "rb");
+    static uint8_t names[NAMES * 0x3c];
+    size_t got = fread(names, 1, sizeof names, f);
+    fclose(f);
+    memset(names, 0, sizeof names);
+    strcpy((char *)names, "Kollins");                   /* the set's own file wins */
+    write_file(sub, "second_names.dat", names, got);
+    CHECK(style_db_read(sub, NULL, why, sizeof why) == NULL && strstr(why, "index.dat"));
+    db = style_db_read(sub, dir, why, sizeof why);
+    CHECK(db && style_db_people(db) == NON_PLAYERS);
+    CHECK(marks_of(db, "John", "Kollins", 218, &found) == STYLE_ALL && found == 2);
+    CHECK(marks_of(db, "John", "Collins", 218, &found) == 0 && found == 0);
+    style_db_free(db);
+    remove(in(sub, "second_names.dat"));
+    /* A table that runs past its file: the staff table, the non-player table, a name table. No database. */
+    uint8_t index[8 + 3 * 0x43];
+    for (int t = 0; t < 3; t++) {
+        memset(index, 0, sizeof index);
+        strcpy((char *)index + 8, "staff.dat");
+        put32(index + 8 + 0x33, 6); put32(index + 8 + 0x37, t == 0 ? 1000 : PEOPLE); put32(index + 8 + 0x3b, 0x20);
+        put32(index + 8 + 0x3f, 1);
+        strcpy((char *)index + 8 + 0x43, "staff.dat");
+        put32(index + 8 + 0x43 + 0x33, 9); put32(index + 8 + 0x43 + 0x37, t == 1 ? 1000 : NON_PLAYERS);
+        put32(index + 8 + 0x43 + 0x3b, 0x20 + PEOPLE * 0x9d); put32(index + 8 + 0x43 + 0x3f, 2);
+        strcpy((char *)index + 8 + 2 * 0x43, "first_names.dat");
+        put32(index + 8 + 2 * 0x43 + 0x33, 13); put32(index + 8 + 2 * 0x43 + 0x37, t == 2 ? 1000 : NAMES);
+        put32(index + 8 + 2 * 0x43 + 0x3f, 1);
+        write_file(dir, "index.dat", index, sizeof index);
+        why[0] = 0;
+        CHECK(style_db_read(dir, NULL, why, sizeof why) == NULL && strstr(why, "runs past"));
+    }
+    put32(index + 8 + 2 * 0x43 + 0x37, NAMES);              /* the same index with fitting tables reads */
     write_file(dir, "index.dat", index, sizeof index);
-    CHECK(style_db_read(dir, why, sizeof why) == NULL && why[0]);
+    db = style_db_read(dir, NULL, why, sizeof why);
+    CHECK(db && style_db_people(db) == NON_PLAYERS);
+    style_db_free(db);
     remove(in(dir, "index.dat"));
-    CHECK(style_db_read(dir, why, sizeof why) == NULL);
+    CHECK(style_db_read(dir, NULL, why, sizeof why) == NULL);
     remove(in(dir, "First_Names.dat"));
     remove(in(dir, "second_names.dat"));
     remove(in(dir, "staff.dat"));
@@ -234,7 +266,7 @@ static void test_db(const char *dir)
 static void test_real(const char *data)
 {
     char why[200] = "";
-    StyleDb *db = style_db_read(data, why, sizeof why);
+    StyleDb *db = style_db_read(data, NULL, why, sizeof why);
     if (!db) {
         printf("skip: no database in %s (%s)\n", data, why);
         return;
@@ -257,7 +289,8 @@ static void test_real(const char *data)
             wrong += researched != ((style_marks_get(i) >> b) & 1);
         }
     CHECK(wrong == 0);
-    CHECK(blank[0] == 27441 && style_marks_total(0) == 30865 - 27441);
+    /* The blank counts of the 3.9.68 files, counted apart by run-logs/088-style-marks/dbcheck.py. */
+    CHECK(blank[0] == 27441 && blank[1] == 28393 && blank[2] == 26974 && blank[3] == 28566);
     for (int b = 0; b < STYLE_ATTRS; b++) CHECK(style_marks_total(b) == 30865 - blank[b]);
     printf("3.9.68: blank Attacking %u, Directness %u, Motivating %u, Pressing %u of 30865\n", blank[0], blank[1],
            blank[2], blank[3]);

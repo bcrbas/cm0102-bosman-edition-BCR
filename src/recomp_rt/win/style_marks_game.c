@@ -14,6 +14,9 @@
  * 0x7a6e30) take the first record of the list and remove it with remove_spare_non_player_record 0x7a82b0. The record
  * keeps the style values of its last person: in a season from start.sav, Kahn took Rehhagel's record. So a record
  * removed from the list loses its marks.
+ * A shared record: Shortlist_Manager::value_player_for_club 0x840d80 gives a club manager with no record a random
+ * record of the table, which another person keeps too. The marks stay: they are the other
+ * person's, and a record holds one set of style values for both.
  *
  * A load: the part of the save (season.c), else the database files. The load of the database files renumbers the
  * staff and non-player rows (database_trim_staff_tables 0x524d70 drops the people of nations that are not loaded), so
@@ -121,11 +124,11 @@ void style_marks_spare_taken(uint32_t id)
 /* The marks of a loaded game without a fitting part: from the database files of the data set. */
 static void from_database(const char *why)
 {
-    char dir[1100], reason[200] = "";
+    char data[1100], reason[200] = "";
     const char *set = win_data_set_dir();
-    if (set && set[0]) snprintf(dir, sizeof dir, "%s", set);
-    else snprintf(dir, sizeof dir, "%s/Data", win_game_dir);
-    StyleDb *db = style_db_read(dir, reason, sizeof reason);
+    snprintf(data, sizeof data, "%s/Data", win_game_dir);
+    StyleDb *db = set && set[0] ? style_db_read(set, data, reason, sizeof reason) : style_db_read(data, NULL, reason,
+                                                                                                    sizeof reason);
     if (!db) {
         style_marks_reset();
         fprintf(stderr, "recomp: style marks: %s, and the database files cannot be read (%s); the game has no "

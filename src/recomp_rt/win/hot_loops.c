@@ -509,8 +509,8 @@ void o_007a8050(void);
 RT_WRAP(007a8050, regen_writer_007a8050) { ridx.valid = 0; o_007a8050(); ridx.valid = 0; }
 void o_007a82b0(void); /* remove_spare_non_player_record */
 /* thiscall (PLAYER_REGEN, id): every taker of a spare non-player record (process_retirements 0x7a59e0, process_regen_queue
- * 0x7a65d0, take_spare_non_player_record 0x7a6e30) gives it to a new person and then removes it here, so the record
- * loses its researched style marks (style_marks.h, issue 289). */
+ * 0x7a65d0, take_spare_non_player_record 0x7a6e30) removes it here, to give it to a new person or to hold it for a
+ * contract offer. A spare record has no person, so it loses its researched style marks (style_marks.h, issue 289). */
 RT_WRAP(007a82b0, regen_writer_007a82b0)
 {
     uint32_t id = rt_arg(0);

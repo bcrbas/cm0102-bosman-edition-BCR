@@ -189,11 +189,11 @@ static int part_needed(void)
 
 static int add_part(const char *host);
 /* The parts of the runtime in a save, each only when it is needed: the season part, the rule options part (rules.c),
- * the part of the real new players (real_players.c), the player log (player_log.c), the cup ages and the researched
- * style marks (style_marks.c, 0.8.9: a failure is logged, not returned); then, in every
+ * the part of the real new players (real_players.c), the player log (player_log.c) and the cup ages; then, in every
  * save from 0.8.4 and also with the season code off, the schema mark and the edited part of Bosman Editor
  * (editor_parts.c). They come last, so a container near its 999 parts (save_part.c) gives its last rows to the parts
- * that the game needs to load, as before 0.8.4.
+ * that the game needs to load, as before 0.8.4. Then the researched style marks (style_marks.c, issue 289), whose
+ * failure is only logged.
  * 0 on success, 1 when the season part could not be added, 2 when the rule options part could not, 3 when the part
  * of the real new players could not, 4 when the player log could not, 5 when the cup ages could not (0.8.3), 6 when the
  * schema mark could not (0.8.4), 7 when the edited part could not. */
@@ -205,12 +205,13 @@ static int add_parts(const char *host)
         if (real_players_part_needed() && real_players_write(host)) return 3;
         if (player_log_needed() && player_log_write(host)) return 4;
         if (season_cup_ages_needed() && season_cup_ages_write(host)) return 5;     /* 0.8.3 */
-        /* Issue 289: the researched style marks. The save is whole without them: its load takes the marks from the
-         * database files. So a failure is only logged and the parts after it go in. */
-        if (style_marks_needed() && style_marks_write(host))
-            fprintf(stderr, "cm0102_recomp: the researched style marks could not be added to the save %s.\n", host);
     }
     int mark = editor_parts_write(host);
+    /* Issue 289: the researched style marks, after the parts of Bosman Editor, so a container near its 999 parts gives
+     * them its last row. The save is whole without them: its load takes the marks from the database files. So a
+     * failure is only logged. */
+    if (season_code_on() && style_marks_needed() && style_marks_write(host))
+        fprintf(stderr, "cm0102_recomp: the researched style marks could not be added to the save %s.\n", host);
     return mark == 2 ? 7 : mark ? 6 : 0;
 }
 

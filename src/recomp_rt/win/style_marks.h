@@ -52,8 +52,9 @@ int style_marks_read(const char *host);
 /* The people of the database files, for a save without the part: each person with a non-player record, by first
  * and second name, with the day of birth and the marks of the record. */
 typedef struct StyleDb StyleDb;
-/* NULL with a reason in why when the folder lacks a file or a table runs past its file. */
-StyleDb *style_db_read(const char *dir, char *why, size_t room);
+/* Each file comes from dir, else from base (NULL: no other folder). NULL with a reason in why when a file is
+ * missing or a table runs past its file. */
+StyleDb *style_db_read(const char *dir, const char *base, char *why, size_t room);
 uint32_t style_db_people(const StyleDb *db);
 /* The marks of the person (names of STYLE_NAME bytes, text up to the first 0). One person of the names: his marks.
  * Several: the one born on the day of the year, else the marks of any of them (a researched value is kept). *found

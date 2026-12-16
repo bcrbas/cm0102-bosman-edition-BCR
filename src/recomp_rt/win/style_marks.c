@@ -178,6 +178,14 @@ static uint8_t *read_file(const char *dir, const char *name, long *size)
     return buf;
 }
 
+/* The file from the folder, else from base (NULL: none), as the game takes a file of the data set folder only when
+ * the folder has it (data_dir_swap, files.c). */
+static uint8_t *read_either(const char *dir, const char *base, const char *name, long *size)
+{
+    uint8_t *data = read_file(dir, name, size);
+    return data || !base ? data : read_file(base, name, size);
+}
+
 static uint64_t fnv(uint64_t h, const uint8_t *s, int n)
 {
     for (int i = 0; i < n && s[i]; i++) h = (h ^ s[i]) * 0x100000001b3ull;
@@ -194,10 +202,10 @@ static int same_name(const uint8_t *a, const uint8_t *b) { return !strncmp((cons
 typedef struct { int32_t count, off, format; char file[52]; } Entry;
 
 /* The rows of a name table: its index entry, else the whole file. */
-static uint8_t *name_rows(const char *dir, const Entry *e, const char *file, uint32_t *n, char *why, size_t room)
+static uint8_t *name_rows(const char *dir, const char *base, const Entry *e, const char *file, uint32_t *n, char *why, size_t room)
 {
     long size = 0;
-    uint8_t *data = read_file(dir, e->file[0] ? e->file : file, &size);
+    uint8_t *data = read_either(dir, base, e->file[0] ? e->file : file, &size);
     if (!data) { snprintf(why, room, "no %s", e->file[0] ? e->file : file); return NULL; }
     int64_t off = e->file[0] ? e->off : 0, count = e->file[0] ? e->count : size / NAME_ROW;
     if (off < 0 || count < 0 || off + count * NAME_ROW > (int64_t)size) {
@@ -220,10 +228,10 @@ void style_db_free(StyleDb *db)
     free(db);
 }
 
-StyleDb *style_db_read(const char *dir, char *why, size_t room)
+StyleDb *style_db_read(const char *dir, const char *base, char *why, size_t room)
 {
     long n_index = 0;
-    uint8_t *index = read_file(dir, "index.dat", &n_index);
+    uint8_t *index = read_either(dir, base, "index.dat", &n_index);
     if (!index) { snprintf(why, room, "no index.dat"); return NULL; }
     Entry e[T_SECOND + 1];
     memset(e, 0, sizeof e);
@@ -244,8 +252,8 @@ StyleDb *style_db_read(const char *dir, char *why, size_t room)
     if (!db) { snprintf(why, room, "no memory"); return NULL; }
     if (!e[T_STAFF].file[0] || !e[T_NON_PLAYER].file[0]) { snprintf(why, room, "no staff or non-player table"); goto fail; }
     int64_t size = e[T_STAFF].format == 1 ? STAFF_FORMAT1 : STAFF_FORMAT2;
-    staff = read_file(dir, e[T_STAFF].file, &n_staff);
-    np = !strcasecmp(e[T_NON_PLAYER].file, e[T_STAFF].file) ? NULL : read_file(dir, e[T_NON_PLAYER].file, &n_np);
+    staff = read_either(dir, base, e[T_STAFF].file, &n_staff);
+    np = !strcasecmp(e[T_NON_PLAYER].file, e[T_STAFF].file) ? NULL : read_either(dir, base, e[T_NON_PLAYER].file, &n_np);
     const uint8_t *np_data = np ? np : staff;
     int64_t np_size = np ? n_np : n_staff;
     if (!staff || !np_data) { snprintf(why, room, "no %s", staff ? e[T_NON_PLAYER].file : e[T_STAFF].file); goto fail; }
@@ -255,8 +263,8 @@ StyleDb *style_db_read(const char *dir, char *why, size_t room)
         snprintf(why, room, "a table runs past its file");
         goto fail;
     }
-    if (!(db->first = name_rows(dir, &e[T_FIRST], "first_names.dat", &db->n_first, why, room)) ||
-        !(db->second = name_rows(dir, &e[T_SECOND], "second_names.dat", &db->n_second, why, room)))
+    if (!(db->first = name_rows(dir, base, &e[T_FIRST], "first_names.dat", &db->n_first, why, room)) ||
+        !(db->second = name_rows(dir, base, &e[T_SECOND], "second_names.dat", &db->n_second, why, room)))
         goto fail;
     uint32_t people = 0, n_np_rows = (uint32_t)e[T_NON_PLAYER].count;
     db->people = malloc(((size_t)e[T_STAFF].count + 1) * sizeof *db->people);

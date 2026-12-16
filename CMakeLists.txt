@@ -266,7 +266,7 @@ if(NOT WIN32)
     add_executable(style_marks_test tests/rules/test_style_marks.c src/recomp_rt/win/style_marks.c
         src/recomp_rt/win/save_part.c src/recomp_rt/host/posix.c)
     target_include_directories(style_marks_test PRIVATE src/recomp_rt/win)
-    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/style-marks-test")
+    file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/style-marks-test/set")
     get_filename_component(STYLE_MARKS_GAME_DIR "${CM0102_EXE}" DIRECTORY)
     add_test(NAME style_marks COMMAND style_marks_test "${CMAKE_BINARY_DIR}/style-marks-test" "${STYLE_MARKS_GAME_DIR}/Data")
     # The sums of the transfer, contract and loan rule options (0.8.0 slices 26 and 27).
