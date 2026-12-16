@@ -36,8 +36,9 @@
  * as the table. So the original counts the points, the home and away blocks and the totals (0x686452..0x6864b1), and
  * the other rows, which hold the result already, stay as they are. Mark 0 leaves the bytes +0x3d and +0x3e of the
  * copy alone. Then the league's update_positions_and_status (vtable +0x94, League 0x684cd0) sorts the table
- * (0x6827d0) and sets the statuses that are still 0xff (0x685209, 0x685321): the club's own, and no other club's
- * status or news a second time. The club's history of positions (+9, +0xa7 bytes) gets its final place for each game
+ * (0x6827d0) and sets the statuses again from the best and worst places: the club's own (its row starts from the
+ * values of init_table_row), and for another club only a status that its place now makes sure, with its news once
+ * (see the note at the call). The club's history of positions (+9, +0xa7 bytes) gets its final place for each game
  * played. On an unwind the table goes back as it was.
  *
  * A healthy save has no blank row, so the repair only reads its tables, and its game stays the same.
@@ -292,11 +293,30 @@ static int repair(uint32_t league)
         memcpy(g_mem + table, keep, ROW * (uint32_t)rows);
         return 0;
     }
-    /* The statuses stay: update_positions_and_status sets only a status of 0xff (0x685209, 0x685321), so the club
-     * gets its own and no other club's news comes again. */
+    /* The row starts from the values of init_table_row 0x687430 (status 0xff, +0x38 0, best place +0x39 1, worst
+     * place +0x3a the count): the blank row's own values are not the club's. update_positions_and_status 0x684cd0
+     * then gives the club its best and worst place (0x684f07..0x6850dc) and its status.
+     * The other rows keep theirs, and no status of theirs is wrong. A row's best and worst place count every row
+     * that can still end above or below it, by the points it can still win ((+0xa7 - +0x11) x +0xc2 + +0x19,
+     * 0x684f3c..0x684f5b). The blank row had played no game, so it could still end anywhere: no other row's range
+     * left it out, and the club's real result falls inside every range. A status comes from that range: 0x685149
+     * (5) from the worst place, 0x6851a5, 0x6851c8, 0x6851ef and 0x685213 (0, 7, 6, 1) from the zone of the worst
+     * place, 0x68525e and 0x685281 (3, 2) from the zone of the best place, 0x685327 (0xfe) when every place of the
+     * range is in no zone. So each status still holds, and the update moves a status on where the club's place makes
+     * it sure (2 or 0xfc to 3 at 0x685252..0x68525e, 0xfe to 2 at 0x685277..0x685281, 1 to 0, 7 or 6 at 0x685176), with its news once. A row
+     * whose best and worst place were equal was sure of its place with the blank row anywhere, and keeps it
+     * (0x684f24). The reported table: Troyes (16th, worst 17th) had 2, Le Havre 3; with Angers 6th they end 17th and
+     * 18th, and the update gives Troyes 3 and Strasbourg 2. */
+    g_mem[row + 0x37u] = 0xff;
+    g_mem[row + 0x38u] = 0;
+    g_mem[row + 0x39u] = 1;
+    g_mem[row + 0x3au] = (uint8_t)rows;
     cpu.ecx = league;
     rt_callback(fn, 0, NULL);
-    if (rt_unwinding) return 0;
+    if (rt_unwinding) {
+        memcpy(g_mem + table, keep, ROW * (uint32_t)rows);
+        return 0;
+    }
     cpu = saved;
     int place = row_of(table, rows, missing);
     uint32_t hist = place >= 0 ? rd32(g_mem, table + ROW * (uint32_t)place + 9u) : 0;
