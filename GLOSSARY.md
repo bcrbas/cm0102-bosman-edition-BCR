@@ -224,6 +224,10 @@ _Avoid_: schema (alone), format file, data map
 A record of the schema file, `<record>_names_<n>`, with the same bytes as another record and names for some of its unknown bytes. The key `named_records` lists them, so new names stay within one schema version.
 _Avoid_: v2 record, detail record
 
+**Needed name**:
+A name of a club, nation, competition, award, continent or colour that the game finds a record by when it loads a database. With no row of that name the load shows the box index.cpp 5809. The key `needed_names` of the schema file lists them as hashes, and Bosman Editor refuses a delete that removes the last row of one.
+_Avoid_: protected name, reserved name, hard-coded club
+
 **Link field**:
 A field of a record in the schema file that holds the row of a record in another table, or -1 for none. The game turns it into a pointer when it loads.
 _Avoid_: pointer (in a file), reference, foreign key

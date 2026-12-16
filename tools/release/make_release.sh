@@ -206,7 +206,7 @@ done
 # The schema file of Bosman Editor (GLOSSARY.md "Schema file", tools/schema/make_schema.c): in the game folder of all
 # three downloads. It must match the record tables of this checkout and keep the promises of its version.
 cmake --build "$REPO/build" --target make_schema >/dev/null
-"$REPO/build/make_schema" --check "$REPO/packaging/schema.json" ||
+"$REPO/build/make_schema" --exe "$GAME/cm0102.exe" --check "$REPO/packaging/schema.json" ||
     { echo "make_release.sh: packaging/schema.json differs from the record tables (target schema_update)." >&2; exit 1; }
 python3 -I "$REPO/tests/schema/version_check.py" "$REPO/packaging/schema.json" ||
     { echo "make_release.sh: packaging/schema.json breaks its schema version (above)." >&2; exit 1; }
