@@ -3,7 +3,7 @@
  * A club's shortlist entry is 9 bytes at [mgr + 0xdc] + club id * 9: +0 the 40 slots of 0x25 bytes, +4 the state.
  * A slot with a bid holds the person at +0xf and the number of the offer at +0x17, the index in the offer list of
  * the transfer manager [0xde1f54] (+0 the pointers, +4 the size; the offer holds the person at +0xc). Player and
- * staff slots use the same list (0x84a9c2). A club that appoints a new manager gets state 2 (0x694cd2) and takes a
+ * staff slots use the same list (0x84a9c2). The offer holds the id of the club that made it at +8. A club that appoints a new manager gets state 2 (0x694cd2) and takes a
  * fresh look at its squad only when no slot holds a bid (0x83cc35). In state 2 it gets no transfer budget.
  *
  * The fault. When a bid ends, the transfer manager calls clear_bid_markers_for_player 0x84aeb0, which clears the
@@ -12,7 +12,11 @@
  *
  * shortlist_marks_bid_ended does the work of 0x84aeb0 for a club in state 2 (the source of the fault).
  * shortlist_marks_drop repairs a saved game: in a club in state 2 it clears each slot whose number names no offer
- * for the slot's person, before count_slots_with_bids 0x844540. */
+ * of this club for the slot's person (a free number can go to another club's bid), before count_slots_with_bids
+ * 0x844540.
+ *
+ * Both work for computer clubs only. The original repairs a human club's slots itself, 20 days after the new
+ * manager (0x844591), so the callers ask 0x600a50 first (shortlist_marks_hook.c). */
 #include "shortlist_marks.h"
 
 #include <string.h>
@@ -24,6 +28,11 @@ static uint32_t get32(const uint8_t *mem, uint32_t at)
     uint32_t v;
     memcpy(&v, mem + at, 4);
     return v;
+}
+
+int shortlist_marks_waiting(const uint8_t *mem, uint32_t mgr, uint32_t club)
+{
+    return mem[get32(mem, mgr + 0xdcu) + 9u * get32(mem, club) + 4u] == 2;
 }
 
 void shortlist_marks_drop(uint8_t *mem, uint32_t mgr, uint32_t club)
@@ -38,7 +47,8 @@ void shortlist_marks_drop(uint8_t *mem, uint32_t mgr, uint32_t club)
         int32_t player = (int32_t)get32(mem, s + 0xfu), mark = (int32_t)get32(mem, s + 0x17u);
         if (player < 0 || mark < 0) continue;
         uint32_t offer = (uint32_t)mark < count ? get32(mem, list + 4u * (uint32_t)mark) : 0;
-        if (offer && get32(mem, offer + 0xcu) == (uint32_t)player) continue;
+        if (offer && get32(mem, offer + 0xcu) == (uint32_t)player && get32(mem, offer + 8u) == get32(mem, club))
+            continue;
         memset(mem + s + 0xfu, 0xff, 4);
         memset(mem + s + 0x17u, 0xff, 4);
     }

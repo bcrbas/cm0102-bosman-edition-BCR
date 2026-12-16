@@ -37,6 +37,7 @@ static void set_up(uint8_t state)
     put(OFFERS + 4, 2);                  /* offers 0 and 1; 1 is empty */
     put(LIST, OFFER);
     put(OFFER + 0xc, 700);               /* offer 0 is for player 700 */
+    put(OFFER + 8, 3);                   /* made by this club */
     slot(0, 0xb, 700, 0);                /* a live bid */
     slot(1, 0xb, 701, 0);                /* the number names another player's offer */
     slot(2, 0xb, 702, 1);                /* the number is free */
@@ -52,6 +53,11 @@ int main(void)
     set_up(2);
     shortlist_marks_drop(mem, MGR, CLUB);
     bad += !kept(0) + kept(1) + kept(2) + kept(3) + kept(4);
+    set_up(2);
+    put(OFFER + 8, 4);                   /* the number went to another club's bid for the same player */
+    shortlist_marks_drop(mem, MGR, CLUB);
+    bad += kept(0);
+    bad += !shortlist_marks_waiting(mem, MGR, CLUB);
     enum { PERSON = 0x300 };
     set_up(2);
     put(PERSON, 700);
