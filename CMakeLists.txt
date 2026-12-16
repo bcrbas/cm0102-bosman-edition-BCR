@@ -131,6 +131,20 @@ add_executable(port_driver
 target_include_directories(port_driver PRIVATE include ${SDL2_INCLUDE_DIRS})
 target_link_libraries(port_driver PRIVATE ${SDL2_LIBRARIES})
 
+# The recompiled original (docs/specs/2026-10-14-recompile-spec.md). tools/recomp translates the
+# player's own cm0102.exe into C in the build folder; that C is a build product and stays out of git.
+# By default the first cm0102.exe in a folder above the repo (a git worktree sits deeper).
+set(CM0102_EXE_DEFAULT "${CMAKE_SOURCE_DIR}/../cm0102.exe")
+set(dir "${CMAKE_SOURCE_DIR}")
+foreach(level RANGE 6)
+    get_filename_component(dir "${dir}" DIRECTORY)
+    if(EXISTS "${dir}/cm0102.exe")
+        set(CM0102_EXE_DEFAULT "${dir}/cm0102.exe")
+        break()
+    endif()
+endforeach()
+set(CM0102_EXE "${CM0102_EXE_DEFAULT}" CACHE FILEPATH "The player's cm0102.exe")
+
 # The schema file of Bosman Editor (tools/schema/make_schema.c, GLOSSARY.md "Schema file"): made from the record
 # tables of the hand port's database.c, with the hand port's code. The build writes build/schema.json. The shipped
 # copy is packaging/schema.json, which the release puts in the game folder of each download: the test schema_file
@@ -143,19 +157,28 @@ if(NOT CMAKE_CROSSCOMPILING)
     add_executable(make_schema tools/schema/make_schema.c ${MAKE_SCHEMA_SOURCES})
     target_include_directories(make_schema PRIVATE include ${SDL2_INCLUDE_DIRS})
     target_link_libraries(make_schema PRIVATE ${SDL2_LIBRARIES})
-    add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/schema.json"
-        COMMAND make_schema --out "${CMAKE_BINARY_DIR}/schema.json"
-        DEPENDS make_schema
-        COMMENT "Writing schema.json"
-        VERBATIM)
-    add_custom_target(schema ALL DEPENDS "${CMAKE_BINARY_DIR}/schema.json")
+    # needed_names (editor slice G8) reads names from the player's cm0102.exe: without it the build writes no
+    # schema.json and schema_file checks all but needed_names.
+    if(EXISTS "${CM0102_EXE}")
+        add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/schema.json"
+            COMMAND make_schema --exe "${CM0102_EXE}" --out "${CMAKE_BINARY_DIR}/schema.json"
+            DEPENDS make_schema
+            COMMENT "Writing schema.json"
+            VERBATIM)
+        add_custom_target(schema ALL DEPENDS "${CMAKE_BINARY_DIR}/schema.json")
+    endif()
     add_custom_target(schema_update
-        COMMAND make_schema --out "${CMAKE_SOURCE_DIR}/packaging/schema.json"
+        COMMAND make_schema --exe "${CM0102_EXE}" --out "${CMAKE_SOURCE_DIR}/packaging/schema.json"
         COMMENT "Writing packaging/schema.json: review the diff, it is a one-way door for released apps"
         VERBATIM)
     enable_testing()
     add_test(NAME schema_layouts COMMAND make_schema --self-test)
-    add_test(NAME schema_file COMMAND make_schema --check "${CMAKE_SOURCE_DIR}/packaging/schema.json")
+    if(EXISTS "${CM0102_EXE}")
+        add_test(NAME schema_file COMMAND make_schema --exe "${CM0102_EXE}"
+            --check "${CMAKE_SOURCE_DIR}/packaging/schema.json")
+    else()
+        add_test(NAME schema_file COMMAND make_schema --check "${CMAKE_SOURCE_DIR}/packaging/schema.json")
+    endif()
     add_test(NAME schema_version COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/schema/version_check.py")
 endif()
 
@@ -1101,19 +1124,7 @@ if(NOT WIN32)
 endif()
 
 
-# The recompiled original (docs/specs/2026-10-14-recompile-spec.md). tools/recomp translates the
-# player's own cm0102.exe into C in the build folder; that C is a build product and stays out of git.
-# By default the first cm0102.exe in a folder above the repo (a git worktree sits deeper).
-set(CM0102_EXE_DEFAULT "${CMAKE_SOURCE_DIR}/../cm0102.exe")
-set(dir "${CMAKE_SOURCE_DIR}")
-foreach(level RANGE 6)
-    get_filename_component(dir "${dir}" DIRECTORY)
-    if(EXISTS "${dir}/cm0102.exe")
-        set(CM0102_EXE_DEFAULT "${dir}/cm0102.exe")
-        break()
-    endif()
-endforeach()
-set(CM0102_EXE "${CM0102_EXE_DEFAULT}" CACHE FILEPATH "The player's cm0102.exe")
+# The recompiled original: CM0102_EXE is set above the schema file (make_schema reads names from it).
 if(TARGET make_schema)                  # schema_database (see make_schema above): the data sets of the game folder
     get_filename_component(SCHEMA_GAME_DIR "${CM0102_EXE}" DIRECTORY)
     add_test(NAME schema_database COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/schema/database_check.py"
@@ -1141,6 +1152,14 @@ if(TARGET make_schema)
         "${SCHEMA_FORMATS_DBS}/September 2012" "${SCHEMA_FORMATS_DBS}/October 2026/October 2026 Data Update"
         "${SCHEMA_GAME_DIR}/Data")
     set_tests_properties(schema_formats PROPERTIES SKIP_RETURN_CODE 77)
+    # schema_needed (editor slice G8): needed_names against the code of the exe and the original's load in the
+    # emulator of tests/diff (RECOMP_PYTHON), and every shipped data set has a row for each entry
+    add_test(NAME schema_needed COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tests/schema/needed_names_check.py"
+        "${CM0102_EXE}" "${SCHEMA_GAME_DIR}/Data" "${SCHEMA_GAME_DIR}/Data-3.9.60" "${SCHEMA_GAME_DIR}/Data-3.9.65"
+        "${CMAKE_SOURCE_DIR}/../data-3960" "${CMAKE_SOURCE_DIR}/../data-3965"
+        "${CMAKE_SOURCE_DIR}/../test-fixtures/databases/October 2026/October 2026 Data Update"
+        "${CMAKE_SOURCE_DIR}/../test-fixtures/databases/September 2012")
+    set_tests_properties(schema_needed PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 # Competition history between 2001 and the start season (0.6.0 slice 11c): the C table matches plan.tsv and
 # every row is valid. A Python test, so it runs on every platform.

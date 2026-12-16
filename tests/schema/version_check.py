@@ -14,9 +14,9 @@ has the version of a released file, everything in the released file must be in i
 with all its fields in order, each table, each table id, each part and each section. That is growth within a version:
 new keys (a record, a table, a save part, a sectioned part, the save key of a table whose layout became known), table
 ids and parts at the end of a list, a named record at the end of a list of named_records, an entry at the end of
-database_formats; only the top level, save, records, tables, types, sectioned_parts, named_records, text_files,
-player_setup.cfg and its line_types gain keys (and its injury lists gain items),
-and a table gains only its database or save key. Free text may change: the keys "note", "about" and "*_note". Each
+database_formats, an entry at the end of a table's list in needed_names; only the top level, save, records, tables,
+types, sectioned_parts, named_records, text_files, player_setup.cfg and its line_types, needed_names, its tables and
+its reasons gain keys (and its injury lists gain items), and a table gains only its database or save key. Free text may change: the keys "note", "about" and "*_note". Each
 save part and table id belongs to one table. A changed or removed promise
 is a break and needs SCHEMA_VERSION + 1 in make_schema.c and a new file in tests/schema/released/ when that version
 ships. A version below the highest released one fails. The file holds no null: a table or part whose layout is not
@@ -231,6 +231,7 @@ def consistent(schema):
             problems.append(f"database entry of table id {e.get('table_id')} names table {e.get('table')}, the "
                             f"tables say {ids.get(e.get('table_id'))}")
     problems += database_formats(schema, ids)
+    problems += needed_names(schema)
     return problems
 
 
@@ -273,6 +274,47 @@ def database_formats(schema, ids):
         if (tid, fmt) in seen:
             problems.append(f"database_formats: table id {tid} format {fmt} is listed twice")
         seen.add((tid, fmt))
+    return problems
+
+
+# needed_names (editor slice G8, make_schema.c put_needed_names): for a table, the key ids of the game that need a row
+# of one of their names. A table's list grows at its end, a table or a reason may be added; an entry keeps its keys.
+GROWING += ("schema.needed_names.tables.*",)
+GROWING_OBJECTS += ("schema.needed_names", "schema.needed_names.tables", "schema.needed_names.reasons")
+
+
+def needed_names(schema):
+    """needed_names has a hash text, reasons (text by name) and tables: each table of it is a table of the schema,
+    and each entry has exactly the keys key, names and why; its key ("0x" hex) is in no other entry; names is a list
+    of at least one hash of 16 lowercase hex digits; why is a list of at least one reason of reasons."""
+    nn = schema.get("needed_names")
+    if nn is None:
+        return []
+    if not isinstance(nn, dict) or not isinstance(nn.get("tables"), dict) or not isinstance(nn.get("reasons"), dict) \
+            or not isinstance(nn.get("hash"), str):
+        return ["needed_names needs the keys hash (text), reasons and tables (objects)"]
+    problems, keys = [], set()
+    for table, entries in nn["tables"].items():
+        if table not in schema.get("tables", {}):
+            problems.append(f"needed_names lists table {table}, which is not a table")
+        if not isinstance(entries, list):
+            problems.append(f"needed_names.tables.{table} is not a list")
+            continue
+        for e in entries:
+            if not isinstance(e, dict) or set(e) != {"key", "names", "why"}:
+                problems.append(f"needed_names.tables.{table}: entry {e} does not have exactly key, names and why")
+                continue
+            key = e["key"]
+            if not isinstance(key, str) or not key.startswith("0x") or key in keys:
+                problems.append(f"needed_names.tables.{table}: key {key!r} is not hex or is listed twice")
+            keys.add(key)
+            names = e["names"]
+            if not isinstance(names, list) or not names or len(set(names)) != len(names) or not all(
+                    isinstance(n, str) and len(n) == 16 and all(c in "0123456789abcdef" for c in n) for n in names):
+                problems.append(f"needed_names.tables.{table}: key {key} has names {names!r}")
+            why = e["why"]
+            if not isinstance(why, list) or not why or not all(w in nn["reasons"] for w in why):
+                problems.append(f"needed_names.tables.{table}: key {key} has the reasons {why!r}")
     return problems
 
 
