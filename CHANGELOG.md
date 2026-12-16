@@ -2,6 +2,10 @@
 
 CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes bugs. A minor release (0.2.0) adds features. A major release (1.0.0 and later) can break saved games or settings. Releases below 1.0.0 are test releases.
 
+## 0.8.8 (pre-release)
+
+- Computer clubs could stop signing players after they appointed a new manager, and their squads shrank to a few players. A bid that was open at the change never counted as ended, so the club waited for it for ever. The club now sees the end of the bid and shops again, in new games and in saved games (issue 290, F528).
+
 ## 0.8.7 (pre-release)
 
 This release adds saved teams, team picking on the tactics screen, multi-select on the training screen and four holiday options, and every option now says what it does.
