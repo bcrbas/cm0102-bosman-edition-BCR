@@ -466,7 +466,7 @@ if(NOT WIN32)
         src/recomp_rt/win/season_nl_table.c)
     target_include_directories(season_nl_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_nl COMMAND season_nl_test)
-    # The group news of the base fate text (0.8.8).
+    # The group news of the base fate text (0.8.9).
     add_executable(comp_fate_test tests/recomp/comp_fate_test.c src/recomp_rt/win/comp_fate.c)
     target_include_directories(comp_fate_test PRIVATE src/recomp_rt src/recomp_rt/win)
     add_test(NAME comp_fate COMMAND comp_fate_test)

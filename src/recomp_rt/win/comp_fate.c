@@ -1,4 +1,4 @@
-/* The news of a group place (CM 01/02 Bosman Edition 0.8.8).
+/* The news of a group place (CM 01/02 Bosman Edition 0.8.9).
  *
  * League::update_positions_and_status 0x684cd0 gives a club a status while the table runs, and
  * League::announce_team_status 0x686670 posts a news item of type 12 for it (0x686720). NewsItem::write_text
