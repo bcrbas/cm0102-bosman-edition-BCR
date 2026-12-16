@@ -291,7 +291,13 @@ static int play_with_handles(int *code)
         return -1;
     }
     if (job) AssignProcessToJobObject(job, pi.hProcess);    /* a refusal (a job with no breakaway) still plays */
-    ResumeThread(pi.hThread);
+    if (ResumeThread(pi.hThread) == (DWORD)-1) {     /* a child that stays suspended would never end */
+        TerminateProcess(pi.hProcess, 2);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        if (job) CloseHandle(job);
+        return -1;
+    }
     WaitForSingleObject(pi.hProcess, INFINITE);
     DWORD rc = 2;
     GetExitCodeProcess(pi.hProcess, &rc);
