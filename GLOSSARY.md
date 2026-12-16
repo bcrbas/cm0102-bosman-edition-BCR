@@ -220,6 +220,10 @@ _Avoid_: loading screen
 The file `schema.json` in the game folder of each download from 0.8.3. It lists every record and save part that the game describes, with field names, offsets, sizes, types, the table that each link points to, and a schema version. tools/schema/make_schema.c makes it from the record tables of the hand port, and the ctest schema_file fails when the shipped copy `packaging/schema.json` differs.
 _Avoid_: schema (alone), format file, data map
 
+**Named record**:
+A record of the schema file, `<record>_names_<n>`, with the same bytes as another record and names for some of its unknown bytes. The key `named_records` lists them, so new names stay within one schema version.
+_Avoid_: v2 record, detail record
+
 **Link field**:
 A field of a record in the schema file that holds the row of a record in another table, or -1 for none. The game turns it into a pointer when it loads.
 _Avoid_: pointer (in a file), reference, foreign key

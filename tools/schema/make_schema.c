@@ -25,7 +25,8 @@
  * change to anything that a released file of the same version holds (a
  * field's name, offset, size, type, count or target, a table, a part, a rule)
  * needs SCHEMA_VERSION + 1, and naming unknown bytes is such a change: it
- * removes an unknown_* field. New keys, records, tables, table ids, parts at
+ * removes an unknown_* field (so new names go into a named record, see
+ * named_records below). New keys, records, tables, table ids, parts at
  * the end of a table and save parts keep the version, and so do notes. So a
  * table or part whose layout is not known leaves its key out (never null):
  * a later layout is then a new key (VERSION_RULE below, in the file's about
@@ -46,7 +47,8 @@
 #define VERSION_RULE                                                                       \
     "Version rule: an app of schema_version n reads every file of version n and ignores keys it does "  \
     "not know. Within one version a later game release only adds: keys at the top level and in save, "   \
-    "records, tables, types, sectioned parts, table ids and parts at the end of a table's lists, and the " \
+    "records, tables, types, sectioned parts, table ids and parts at the end of a table's lists, named "    \
+    "records at the end of a list of named_records, and the " \
     "database or save key of a table whose layout became known. A table, part or record whose layout is " \
     "not known has no key, never null, so a later layout is an addition. Notes (note, *_note) and this "  \
     "text may be reworded but say the same about the bytes. Any other change (a key in a record, field, "  \
@@ -311,6 +313,259 @@ static void put_record(s32 r, bool last)
     put("      ]\n    }%s\n", last ? "" : ",");
 }
 
+/*
+ * Named records (Bosman Editor full spec, slice G1, 15 December 2026). A
+ * name for bytes that a record calls unknown_* is a change of that record,
+ * so it would need SCHEMA_VERSION + 1. Instead the names go into a new
+ * record, <record>_names_<n>, of the same size: the fields of the record,
+ * with each unknown_* field split into the named fields inside it and the
+ * bytes still not known (unknown_<offset>). Every other field stays as it
+ * is. The top-level key named_records lists, for each record, its named
+ * records, the last the most complete; a later release adds a record at
+ * the end of the list. An app that knows named_records reads a table's
+ * rows with the last record of the list, the same bytes. The names come
+ * from the readers of the original (cm0102.exe 3.9.68), and the research
+ * of slice G1 cites them (docs/research/2026-12-15-named-bytes.md).
+ */
+typedef struct {
+    const char *name;
+    s32 offset, size;
+    s32 type;                 /* enum db_type */
+    s32 count;
+    const char *target;       /* a link's table */
+    const char *note;
+} named_field_t;
+
+#define NF(n, o, s, t, c) {n, o, s, DB_TYPE_##t, c, NULL, NULL}
+#define NFN(n, o, s, t, c, note) {n, o, s, DB_TYPE_##t, c, NULL, note}
+#define NL(n, o, target) {n, o, 4, DB_TYPE_LINK, 1, target, NULL}
+
+static const named_field_t staff_history_names[] = {
+    NFN("year", 0x08, 2, S16, 1, "the year the season starts: 2000 is 2000/01 on the player's History screen "
+        "(0x7bfd50 reads it as s16 and keeps the rows before the game's start year)"),
+    NFN("on_loan", 0x0e, 1, U8, 1, "not 0: the History screen shows Loan on the row (0x7bfd50); the data holds 0 "
+        "or 255"),
+    NFN("apps", 0x0f, 1, U8, 1, "league appearances (Apps on the History screen; 0x7bfd50 sums them per club)"),
+    NFN("goals", 0x10, 1, U8, 1, "league goals (Gls on the History screen; 0x7bfd50 clears it when apps is 0)"),
+};
+
+static const named_field_t staff_comp_history_names[] = {
+    {"award", 0x04, 4, DB_TYPE_LINK, 1, "staff_comp", "the award (staff comp) of the row"},
+    NF("year", 0x08, 2, S16, 1),
+    NL("winner_first_name", 0x0a, "first_name"),
+    NL("winner_second_name", 0x0e, "second_name"),
+    NL("winner", 0x12, "staff"),
+    NFN("winner_points", 0x16, 4, S32, 1, "votes or goals, 0 when the award has none"),
+    NL("runner_up_first_name", 0x1a, "first_name"),
+    NL("runner_up_second_name", 0x1e, "second_name"),
+    NL("runner_up", 0x22, "staff"),
+    NF("runner_up_points", 0x26, 4, S32, 1),
+    NL("third_first_name", 0x2a, "first_name"),
+    NL("third_second_name", 0x2e, "second_name"),
+    NL("third", 0x32, "staff"),
+    NF("third_points", 0x36, 4, S32, 1),
+};
+
+static const named_field_t comp_history_names[] = {
+    NFN("year", 0x08, 2, S16, 1, "the year on the competition's History screen: for a club competition "
+        "the year the season ends (2002 is 2001/02), for a nation competition the year of the tournament"),
+};
+
+static const named_field_t nation_names[] = {
+    NFN("sub_region", 0x075, 1, S8, 1, "an area number, 1 to 24 in the data (0 for old nations): 6 Caribbean, 7 "
+        "Central America (the CONCACAF entrants of 0x916250), 24 Spain; friendlies, tours and scouts compare it "
+        "(0x5c4cb0, 0x83f3a0)"),
+    NFN("region", 0x076, 1, S8, 1, "0 to 14, the region names of 0x616f20 (14 UK & Ireland)"),
+    NFN("language_1", 0x077, 1, S8, 1, "a language number (0x7c6830)"),
+    NF("language_2", 0x078, 1, S8, 1),
+    NF("language_3", 0x079, 1, S8, 1),
+    NFN("state_of_development", 0x07e, 1, S8, 1, "1 developed, 2 developing, 3 poor, 0 not set (player value "
+        "0x4d0c60)"),
+    NFN("eu_membership", 0x07f, 1, S8, 1, "2: EU or EEA for the game, its people are EU nationals for the non-EU "
+        "rules and work permits (0x53d740); 1: not; 0: not set. Andorra, San Marino and the Faroe Islands hold 2 "
+        "in the data. 0x53d740 also counts Switzerland as EU by its id, whatever this byte holds"),
+    NFN("game_importance", 0x084, 1, S8, 1, "1 for the top nations to 4 for minor ones in the data, 0 not set; "
+        "the code only sends tours to nations below 3 (0x5c4680)"),
+    NFN("league_standard", 0x085, 1, S8, 1, "1 to 20, 0 not set (player value 0x4d0c60)"),
+    NFN("number_of_clubs", 0x086, 2, S16, 1, "the clubs of the nation in the database"),
+    NFN("number_of_staff", 0x088, 4, S32, 1, "the staff of the nation in the database"),
+    NFN("reputation", 0x08e, 2, S16, 1, "0 to 10000"),
+    NFN("fifa_ranking_points", 0x0a8, 8, F64, 1, "the points at the start (0x5d5f20 copies them into "
+        "fifa_points_past at the first update)"),
+    NFN("fifa_points_past", 0x0b0, 40, F64, 5, "the five past years, oldest first (0x5d5f20); 0 in the data"),
+    NFN("fifa_points_this_year", 0x0d8, 8, F64, 1, "0 in the data"),
+    NFN("uefa_coefficients", 0x0e0, 48, F64, 6, "six seasons, oldest first, the last the season just played: "
+        "the ranking and the UEFA Coefficients screen use the sum of the first five (0x903b50, 0x49c740), and at "
+        "the end of a season 0x903b50 moves them down one and writes the new season last"),
+    NFN("fifa_matches_this_year", 0x121, 1, S8, 1, "0 in the data (0x5d5f20)"),
+};
+
+static const named_field_t stadium_names[] = {
+    NFN("name_gender", 0x37, 1, S8, 1, "the grammar of the name in other languages (0x49db00); -1 in the data"),
+    NFN("capacity", 0x3c, 4, S32, 1, "the capacity on the club's Finances & Info screen (0x4612e6)"),
+    NFN("seating_capacity", 0x40, 4, S32, 1, "all seater on that screen when it equals capacity"),
+    NFN("expansion_capacity", 0x44, 4, S32, 1, "the capacity the club may grow the stadium to (0x59cfa0)"),
+    NFN("retractable_roof", 0x4c, 1, U8, 1, "not 0: with retractable roof on that screen"),
+    NFN("under_soil_heating", 0x4d, 1, U8, 1, "not 0: with under-soil heating on that screen"),
+};
+
+static const named_field_t city_names[] = {
+    NFN("name_gender", 0x1e, 1, S8, 1, "the grammar of the name in other languages; -1 in the data"),
+    NFN("latitude", 0x23, 8, F64, 1, "degrees (0x53fd40)"),
+    NFN("longitude", 0x2b, 8, F64, 1, "degrees (0x53fd40)"),
+    NFN("attraction", 0x33, 1, U8, 1, "0 to 20, how much staff want a job there (0x844780)"),
+    NFN("weather_region", 0x34, 4, S32, 1, "a row of the table of weather.cfg, not a link (0x923010)"),
+};
+
+static const named_field_t official_names[] = {
+    NFN("date_of_birth", 0x0c, 8, DATE, 1, "the game retires officials from 41, all at 46 (0x79cee0)"),
+    NFN("current_ability", 0x1e, 2, S16, 1, "1 to 200 (0x6e9470, 0x79caa0)"),
+    NFN("potential_ability", 0x20, 2, S16, 1, "1 to 200 (0x79caa0)"),
+    NFN("reputation", 0x22, 2, S16, 1, "1 to 200; leagues pick officials by it (0x79d480)"),
+    NFN("allowing_flow", 0x24, 1, S8, 1, "1 to 20 (0x6e9820)"),
+    NFN("discipline", 0x25, 1, S8, 1, "1 to 20: Harshness on the Official Stats screen is Harsh from 19, "
+        "Strict from 13, Fair from 6, else Lenient (0x79b6f3)"),
+    NFN("refereeing", 0x28, 1, S8, 1, "1 to 20 (0x6e9540)"),
+    NFN("running_line", 0x29, 1, S8, 1, "1 to 20 (0x6ea7e4)"),
+};
+
+#define NAMED(r, f, note) {r, r "_names_1", f, COUNT(f), note}
+static const struct {
+    const char *record;       /* the record that the names fill in */
+    const char *named;        /* the named record */
+    const named_field_t *fields;
+    s32 count;
+    const char *note;
+} named_records[] = {
+    NAMED("nation", nation_names, NULL),
+    NAMED("stadium", stadium_names, "stadium_48 is the nearby stadium: League::draw_team_order (0x687151) keeps "
+          "two clubs whose stadiums point at each other from both playing at home on one day"),
+    NAMED("official", official_names, NULL),
+    NAMED("staff_history", staff_history_names, "a row of a career: the staff, the season, the club and the "
+          "league numbers, as the player's History screen shows them (0x7bfd50)"),
+    NAMED("staff_comp_history", staff_comp_history_names, "the first three places of an award in a year. "
+          "The game only loads and saves the table and moves the staff ids when it removes staff (0x524d70): "
+          "no screen shows it. 281 rows of the 3.9.68 data hold large negative values in award, not ids"),
+    NAMED("comp_history", comp_history_names, NULL),
+    NAMED("city", city_names, NULL),
+};
+
+#define MAX_NAMED_FIELDS (MAX_FIELDS * 2)
+
+/*
+ * The fields of a named record: the fields of the record, with each
+ * unknown_* field that holds named fields split into them and the bytes
+ * left (unknown_<offset in hex>, u8). Returns the count, or -1 when a named
+ * field is not inside one unknown_* field or two named fields overlap.
+ * The names of the bytes left are kept in `names` (16 bytes each).
+ */
+static s32 named_fields(s32 k, db_schema_field_t *out, char (*names)[16], s32 *record_size)
+{
+    db_schema_field_t f[MAX_FIELDS];
+    s32 r, n, m = 0, used = 0;
+    s32 form = -1;
+
+    for (r = 0; r < COUNT(records); r++) {
+        if (strcmp(records[r].name, named_records[k].record) == 0) form = records[r].form;
+    }
+    n = database_schema_fields(form, f, MAX_FIELDS, record_size);
+    if (n <= 0) return -1;
+    for (s32 i = 0; i < n; i++) {
+        s32 at = f[i].offset, end = f[i].offset + f[i].size;
+        bool split = false;
+
+        if (strncmp(f[i].name, "unknown_", 8) == 0) {
+            for (s32 j = 0; j < named_records[k].count; j++) {
+                const named_field_t *x = &named_records[k].fields[j];
+                if (x->offset >= at && x->offset < end) split = true;
+            }
+        }
+        if (!split) {
+            if (m >= MAX_NAMED_FIELDS) return -1;
+            out[m++] = f[i];
+            continue;
+        }
+        while (at < end) {
+            const named_field_t *x = NULL;
+            s32 next = end;
+
+            for (s32 j = 0; j < named_records[k].count; j++) {
+                const named_field_t *y = &named_records[k].fields[j];
+                if (y->offset == at) x = y;
+                else if (y->offset > at && y->offset < next) next = y->offset;
+            }
+            if (m >= MAX_NAMED_FIELDS) return -1;
+            if (x) {
+                if (x->offset + x->size > end) return -1;
+                out[m].name = x->name;
+                out[m].offset = x->offset;
+                out[m].size = x->size;
+                out[m].type = x->type;
+                out[m].count = x->count;
+                out[m].target = -1;
+                out[m].native = 0;
+                if (x->type == DB_TYPE_LINK) {
+                    out[m].target = -2;           /* by name: named_target */
+                }
+                at += x->size;
+                used++;
+            } else {
+                /* The bytes left keep the unknown_<offset> name only when no field of the record has that name
+                   with another size: unknown_11d of 4 bytes, where the record has unknown_11d of 5, is
+                   unknown_11d_4. */
+                snprintf(names[m], 16, *record_size > 0xff ? "unknown_%03x" : "unknown_%02x", at);
+                if (at == f[i].offset && next - at != f[i].size) {
+                    snprintf(names[m], 16, *record_size > 0xff ? "unknown_%03x_%d" : "unknown_%02x_%d", at,
+                             next - at);
+                }
+                out[m].name = names[m];
+                out[m].offset = at;
+                out[m].size = next - at;
+                out[m].type = DB_TYPE_U8;
+                out[m].count = next - at;
+                out[m].target = -1;
+                out[m].native = 0;
+                at = next;
+            }
+            m++;
+        }
+    }
+    return used == named_records[k].count ? m : -1;
+}
+
+/* The named field of a field of a named record, or NULL for a field of the record. */
+static const named_field_t *named_field(s32 k, const char *name)
+{
+    for (s32 j = 0; j < named_records[k].count; j++) {
+        if (named_records[k].fields[j].name == name) return &named_records[k].fields[j];
+    }
+    return NULL;
+}
+
+static void put_named_record(s32 k, bool last)
+{
+    db_schema_field_t f[MAX_NAMED_FIELDS];
+    char names[MAX_NAMED_FIELDS][16];
+    s32 size, n = named_fields(k, f, names, &size);
+
+    put("    \"%s\": {\n      \"size\": %d,\n", named_records[k].named, size);
+    put("      \"note\": \"the record %s with names for some of its unknown bytes (named_records)%s%s\",\n",
+        named_records[k].record, named_records[k].note ? ". " : "",
+        named_records[k].note ? named_records[k].note : "");
+    put("      \"fields\": [\n");
+    for (s32 i = 0; i < n; i++) {
+        const named_field_t *x = named_field(k, f[i].name);
+
+        put("        {\"name\": \"%s\", \"offset\": %d, \"size\": %d, \"type\": \"%s\", \"count\": %d",
+            f[i].name, f[i].offset, f[i].size, type_names[f[i].type], f[i].count);
+        if (x && x->type == DB_TYPE_LINK) put(", \"target\": \"%s\"", x->target);
+        else if (f[i].type == DB_TYPE_LINK) put(", \"target\": \"%s\"", table_name(f[i].target));
+        if (x && x->note) put(", \"note\": \"%s\"", x->note);
+        put("}%s\n", i + 1 < n ? "," : "");
+    }
+    put("      ]\n    }%s\n", last ? "" : ",");
+}
+
 static void put_formats(u32 mask)
 {
     const char *sep = "";
@@ -442,7 +697,20 @@ static void write_schema(void)
     put("  },\n");
 
     put("  \"records\": {\n");
-    for (s32 r = 0; r < COUNT(records); r++) put_record(r, r + 1 == COUNT(records));
+    for (s32 r = 0; r < COUNT(records); r++) put_record(r, false);
+    for (s32 k = 0; k < COUNT(named_records); k++) put_named_record(k, k + 1 == COUNT(named_records));
+    put("  },\n");
+
+    put("  \"named_records_note\": \"names for unknown bytes, added within schema version 1: for a record, the "
+        "named records of the same size, the last one the most complete. Each holds the fields of the record, with "
+        "unknown fields split into named fields and the bytes still unknown. An app that knows named_records reads the "
+        "rows of a table with the last named record of its record. A later release adds a named record at the end of "
+        "a list, which keeps every named field of the one before\",\n");
+    put("  \"named_records\": {\n");
+    for (s32 k = 0; k < COUNT(named_records); k++) {
+        put("    \"%s\": [\"%s\"]%s\n", named_records[k].record, named_records[k].named,
+            k + 1 < COUNT(named_records) ? "," : "");
+    }
     put("  },\n");
 
     put("  \"tables\": {\n");
@@ -668,6 +936,46 @@ static s32 check_layouts(void)
                 printf("FAIL  player ratings: no field %s of its size\n", want);
                 bad++;
             }
+        }
+    }
+    for (s32 k = 0; k < COUNT(named_records); k++) {
+        db_schema_field_t g[MAX_NAMED_FIELDS];
+        char names[MAX_NAMED_FIELDS][16];
+        s32 size, end = 0, n = named_fields(k, g, names, &size);
+
+        if (n <= 0) {
+            printf("FAIL  %s: a named field is not inside one unknown field of %s\n", named_records[k].named,
+                   named_records[k].record);
+            bad++;
+            continue;
+        }
+        for (s32 i = 0; i < n; i++) {
+            const named_field_t *x = named_field(k, g[i].name);
+            s32 tsize = g[i].type == DB_TYPE_F64 || g[i].type == DB_TYPE_DATE || g[i].type == DB_TYPE_S64 ? 8
+                        : g[i].type == DB_TYPE_S16 || g[i].type == DB_TYPE_U16 ? 2
+                        : g[i].type == DB_TYPE_S8 || g[i].type == DB_TYPE_U8 || g[i].type == DB_TYPE_TEXT ? 1 : 4;
+            bool target_ok = !x || x->type != DB_TYPE_LINK;
+
+            for (s32 t = 0; x && x->type == DB_TYPE_LINK && x->target && t < COUNT(tables); t++) {
+                if (strcmp(tables[t].name, x->target) == 0) target_ok = true;
+            }
+            if (g[i].offset != end || (g[i].type != DB_TYPE_TEXT && g[i].size != tsize * g[i].count) || !target_ok) {
+                printf("FAIL  %s: field %d (%s)\n", named_records[k].named, i, g[i].name);
+                bad++;
+                end = size;               /* one failure line */
+                break;
+            }
+            for (s32 j = 0; j < i; j++) {
+                if (strcmp(g[j].name, g[i].name) == 0) {
+                    printf("FAIL  %s: two fields named %s\n", named_records[k].named, g[i].name);
+                    bad++;
+                }
+            }
+            end += g[i].size;
+        }
+        if (end != size) {
+            printf("FAIL  %s: the fields cover %d of %d bytes\n", named_records[k].named, end, size);
+            bad++;
         }
     }
     if (database_check_layouts() != 0) {

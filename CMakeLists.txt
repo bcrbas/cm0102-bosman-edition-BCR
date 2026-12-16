@@ -1120,6 +1120,10 @@ if(TARGET make_schema)                  # schema_database (see make_schema above
         $<TARGET_FILE:make_schema> "${SCHEMA_GAME_DIR}/Data" "${SCHEMA_GAME_DIR}/Data-3.9.60"
         "${SCHEMA_GAME_DIR}/Data-3.9.65")
     set_tests_properties(schema_database PROPERTIES SKIP_RETURN_CODE 77)
+    # schema_named: the named records (slice G1) read the values that the game's screens show
+    add_test(NAME schema_named COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/schema/named_check.py"
+        "${SCHEMA_GAME_DIR}/Data")
+    set_tests_properties(schema_named PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 if(EXISTS "$ENV{HOME}/.venvs/cm0102/bin/python")
     set(RECOMP_PYTHON_DEFAULT "$ENV{HOME}/.venvs/cm0102/bin/python")
