@@ -12,6 +12,7 @@
 #ifndef RECOMP_SEASON_RULES_H
 #define RECOMP_SEASON_RULES_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 /* The limits of a row. tools/seasons/make_rules.py has the same, so a bad table stops the build. */
@@ -91,6 +92,49 @@ int season_rules_moved(const char *file);
  * season begins with Y, else a row of Y - 1 (any of its rows) whose real season does, else as below; for any other
  * file, the row of season Y or the last before it (Q248). NULL when none. */
 const SeasonRule *season_rules_row_of(const char *file, int year);
+
+/* The format file (Bosman Editor slice G3, Q672 and Q673; the contract is docs/format-file.md). A file formats.tsv in a
+ * database folder holds rows in the shape of the rules table: line 1 "#bosman-formats<TAB>1<TAB><row count>", line 2
+ * the columns of the rules table, then the rows, with the limits of a rules table row. A row names its competition by
+ * the files of its comp_file list, or a new competition by its one key (new_conference_league, new_bra_nordeste); it
+ * then takes the nation and comp of the table's rows. For each competition of the file, the rows of the rules table from
+ * the game's start year on make way for the rows of the file, which come after the table's rows in the order of the
+ * file. A row of the file before the start year counts from the start year when it is the latest of its competition
+ * at or before that year; an earlier one is left out. The rows of the table before the start year stay. */
+#define SEASON_FORMATS_MAGIC "#bosman-formats"
+#define SEASON_FORMATS_FILE "formats.tsv"
+/* Applies the text of a format file (len bytes) from the start year `year`, in place of any earlier one. strict 1 (a
+ * new game) refuses the file when the text is damaged, an id is in two rows, a row has comp_file "na" or "new", names a
+ * competition that the table lacks, or names a new competition with another file, or when a table row from the year on
+ * holds a competition of the file and one that the file does not name. strict 0 (the file of a save) refuses only a
+ * damaged text and the rows' forms above; it leaves out a row of a competition that the table lacks and takes the
+ * rows of the table as they are. Returns the rows that count (0 for a file of no rows), or -1 when the file is refused:
+ * then why holds the line and the reason ("line 5: a bad count") and the table is unchanged. A row pointer that a
+ * reader got before stays valid until the next apply or clear. */
+int season_rules_formats_apply(const char *text, size_t len, int year, int strict, char *why, size_t room);
+/* Back to the rules table alone. Nothing changes when no format file counts. */
+void season_rules_formats_clear(void);
+int season_rules_formats_on(void);       /* 1 while a format file counts */
+int season_rules_formats_year(void);     /* its start year, 0 when none */
+/* A number that changes with every change of the rows (a load, a format file, a clear): a cache made from the rows
+ * starts again when it changes. */
+int season_rules_generation(void);
+/* 1 for a row of the format file. */
+int season_rules_is_format_row(const SeasonRule *r);
+/* The season whose build-time structure (season_league_table.c: meetings, halves, zones, play-off places, split,
+ * calendar) a league of the file plays in `season`: from the start year on, the season of the table's row in force at
+ * the start year; else season. The structure follows the text of the file from G4 on. */
+int season_rules_structure_season(const char *file, int season);
+/* The rows of the format file that counts (Bosman Editor G4, the format check): their number (0 for none), and row i,
+ * with its line in the file (3 for the first row) and 1 in counts when it counts (season_rules_formats_apply: a row
+ * before the start year that is not the latest of its competition does not). A row that counts holds its season, or
+ * the start year when that is later. */
+int season_rules_formats_file_rows(void);
+const SeasonRule *season_rules_formats_file_row(int i, int *line, int *counts);
+/* The n-th row (from 0) of the rules table alone (never a row of the format file) of the latest season at or before
+ * season whose comp_file holds file, the last of that season when it has fewer rows, or NULL. Rows of comp_file new are
+ * not found. */
+const SeasonRule *season_rules_table_row(const char *file, int season, int n);
 
 /* The competition classes of the original (comp_classes.c of the build, tools/seasons/make_comp_classes.py). */
 typedef enum { SEASON_KIND_COMP, SEASON_KIND_LEAGUE, SEASON_KIND_CUP } SeasonCompKind;

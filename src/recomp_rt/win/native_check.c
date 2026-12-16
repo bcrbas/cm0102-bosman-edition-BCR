@@ -37,6 +37,7 @@ static int in_held(uint32_t addr)
 #ifdef _WIN32
 /* Windows: no fork, so no check mode. RECOMP_NATIVE=on works as elsewhere. */
 #include <stdlib.h>
+#include <string.h>
 int native_mode, native_in_child, native_depth, native_tracking, native_rand_rec;
 uint8_t native_ok[NI_COUNT];
 uint8_t native_direct[NI_COUNT];
@@ -72,6 +73,14 @@ __attribute__((constructor)) static void native_init(void)
     }
 }
 void native_run(uint32_t idx, RtFn orig, RtFn adapter) { (void)idx; (void)orig; adapter(); }
+/* Native code off after the constructor: the format play (format_command.c) sets RECOMP_TURBO in main, after
+ * native_init read the environment, and the turbo wraps need the recompiled path. */
+void native_off(void)
+{
+    native_mode = 0;
+    memset(native_ok, 0, sizeof native_ok);
+    memset(native_direct, 0, sizeof native_direct);
+}
 #else
 
 #include <signal.h>
@@ -329,6 +338,15 @@ __attribute__((constructor)) static void native_init(void)
         sigaction(SIGSEGV, &sa, NULL);
     }
     atexit(report);
+}
+
+/* Native code off after the constructor: the format play (format_command.c) sets RECOMP_TURBO in main, after
+ * native_init read the environment, and the turbo wraps need the recompiled path. */
+void native_off(void)
+{
+    native_mode = 0;
+    memset(native_ok, 0, sizeof native_ok);
+    memset(native_direct, 0, sizeof native_direct);
 }
 
 static uint64_t now_ns(void)

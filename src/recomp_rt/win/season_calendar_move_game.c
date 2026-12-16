@@ -68,7 +68,12 @@ static int index_of(const SeasonMove *m) { return (int)(m - season_moves); }
 
 int season_move_long_edition(const SeasonMove *m)
 {
-    static int found[MOVES_MAX], made[MOVES_MAX];
+    static int found[MOVES_MAX], made[MOVES_MAX], made_at = -1;
+    if (made_at != season_rules_generation()) {   /* the rows changed (a format file, Bosman Editor G3) */
+        made_at = season_rules_generation();
+        memset(found, 0, sizeof found);
+        memset(made, 0, sizeof made);
+    }
     int i = index_of(m);
     if (i < 0 || i >= MOVES_MAX) return 0;
     if (made[i]) return found[i];

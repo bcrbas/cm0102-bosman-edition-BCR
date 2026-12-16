@@ -201,6 +201,21 @@ if(WIN32)
     target_link_options(update_check_test PRIVATE -static)     # no libwinpthread-1.dll next to it, as the game
 endif()
 
+# The league rows of the format check of a format file (Bosman Editor G4): tools/seasons/make_format_table.py
+# --shapes-c makes them from the rules table at build time, for the game and the tests (season_format_check.h).
+file(GLOB FORMAT_SHAPES_INPUTS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/docs/research/rules-0.6.0/*.tsv"
+    "${CMAKE_SOURCE_DIR}/tools/seasons/*.py" "${CMAKE_SOURCE_DIR}/tools/seasons/*.tsv"
+    "${CMAKE_SOURCE_DIR}/tools/seasons/cup_formats/*" "${CMAKE_SOURCE_DIR}/tools/recomp/*.py"
+    "${CMAKE_SOURCE_DIR}/docs/research/2026-12-01-format-items.tsv"
+    "${CMAKE_SOURCE_DIR}/docs/research/2026-11-13-league-meetings.tsv")
+add_custom_command(
+    OUTPUT "${CMAKE_BINARY_DIR}/seasons/season_format_shapes.c"
+    COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_format_table.py"
+        --shapes-c "${CMAKE_BINARY_DIR}/seasons/season_format_shapes.c"
+    DEPENDS ${FORMAT_SHAPES_INPUTS}
+    COMMENT "Making the league rows of the format check"
+    VERBATIM)
+
 # Test of the settings file reader of the recompiled game: ctest, or build and run options_test.
 if(NOT WIN32)
     enable_testing()
@@ -621,6 +636,19 @@ if(NOT WIN32)
     target_include_directories(season_jap_vision_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_jap_vision COMMAND season_jap_vision_test)
     add_test(NAME season_rules_readers COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/rules_readers_check.py")
+    # Bosman Editor G4: the format check of a format file. Every shipped rules row passes, planted rows are refused
+    # with their fault codes, and the C checker and make_format_table.py agree on 50 planted bad rows.
+    add_executable(season_format_check_test tests/seasons/test_season_format_check.c
+        src/recomp_rt/win/season_format_check.c src/recomp_rt/win/season_rules.c
+        "${CMAKE_BINARY_DIR}/seasons/season_format_shapes.c" src/recomp_rt/host/posix.c)
+    target_include_directories(season_format_check_test PRIVATE src/recomp_rt/win)
+    add_test(NAME season_format_file_check COMMAND season_format_check_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
+    set_tests_properties(season_format_file_check PROPERTIES FIXTURES_REQUIRED rules_table)
+    add_test(NAME season_format_agree COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/format_check_agree.py"
+        $<TARGET_FILE:season_format_check_test> "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv"
+        --out "${CMAKE_BINARY_DIR}/seasons/format-agree")
+    set_tests_properties(season_format_agree PROPERTIES FIXTURES_REQUIRED rules_table)
+    add_test(NAME season_format_play_steps COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/format_play_steps_check.py")
     # 0.7.4 slice 1: the format table reads every format row and item, and the format-row check passes a row played
     # as the table gives it, fails a row edited to a wrong shape and lists an open row.
     add_test(NAME season_format_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_format_table.py" --check)
@@ -1394,6 +1422,7 @@ if(EXISTS "${CM0102_EXE}")
         "${CMAKE_BINARY_DIR}/seasons/names.tsv" "${CMAKE_BINARY_DIR}/seasons/clubs.tsv"
         "${CMAKE_BINARY_DIR}/seasons/club_records.tsv" ${REAL_PLAYERS_FILES})
     target_sources(cm0102_recomp PRIVATE "${CMAKE_BINARY_DIR}/seasons/comp_classes.c")
+    target_sources(cm0102_recomp PRIVATE "${CMAKE_BINARY_DIR}/seasons/season_format_shapes.c")    # Bosman Editor G4
     add_dependencies(cm0102_recomp seasons_rules)
     # The season change (0.6.0 slice 16): the committed wraps of start_new_season match the class table.
     add_test(NAME season_starts COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_start_wraps.py"

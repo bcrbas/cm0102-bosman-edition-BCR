@@ -47,6 +47,7 @@
 #include "save_part.h"
 #include "season_shape.h"
 #include "editor_parts.h"
+#include "season_formats.h"
 #include "../host.h"
 
 #include <fcntl.h>
@@ -178,6 +179,8 @@ static void season_box(const char *title, const char *text)
     rt_callback(MESSAGE_BOX, 3, args);
 }
 
+void season_message_box(const char *title, const char *text) { season_box(title, text); }
+
 /* The part of a game: written only when the game is not 2001 with changing rules off, or when the season
  * code holds news or changed names (season_change.c): a load needs the names in the data (season_change_rename).
  * Also when a player has more than 255 caps (caps_wide.c, in the size): a 2001 game keeps them too. */
@@ -201,6 +204,7 @@ static int add_parts(const char *host)
         if (part_needed() && add_part(host)) return 1;
         if (rules_part_needed() && rules_write(host)) return 2;
         if (real_players_part_needed() && real_players_write(host)) return 3;
+        if (season_formats_part_needed() && season_formats_write(host)) return 8;     /* Bosman Editor G3 */
         if (player_log_needed() && player_log_write(host)) return 4;
         if (season_cup_ages_needed() && season_cup_ages_write(host)) return 5;     /* 0.8.3 */
     }
@@ -374,7 +378,8 @@ RT_WRAP(0082e430, save_game)
     /* A part is not in the file yet: a save that did not reach its last part, or an add that failed. */
     char host[2048];
     int failed = win_existing_file(path, host, sizeof host) ? add_parts(host) : part_needed() ? 1 :
-                 rules_part_needed() ? 2 : real_players_part_needed() ? 3 : player_log_needed() ? 4 :
+                 rules_part_needed() ? 2 : real_players_part_needed() ? 3 : season_formats_part_needed() ? 8 :
+                 player_log_needed() ? 4 :
                  season_cup_ages_needed() ? 5 : 6;
     if (!failed) return;
     if (failed == 6 || failed == 7) {           /* the save is whole without them (0.8.4) */
@@ -389,6 +394,15 @@ RT_WRAP(0082e430, save_game)
         fprintf(stderr, "cm0102_recomp: the clean sheets and scout ratings could not be added to the save %s.\n", path);
         season_box("Save Game", "The game is saved, but the clean sheets and scout ratings could not be written into it.");
         if (!rt_unwinding) cpu.eax = 1;         /* the box went through rt_callback */
+        return;
+    }
+    if (failed == 8) {                          /* Bosman Editor G3: the formats of the format file */
+        fprintf(stderr, "cm0102_recomp: the competition formats of this game could not be added to the save %s.\n",
+                path);
+        season_box("Save Game", "The game could not write its competition formats into the saved game. Do not use "
+                   "this save: it would load with the formats of the rules table. Save the game again, perhaps under "
+                   "another name.");
+        if (!rt_unwinding) cpu.eax = 0;
         return;
     }
     if (failed == 3) {
@@ -533,6 +547,7 @@ RT_WRAP(0082a9c0, load_game)
     season_dates_forget();                      /* slice 11b: the data comes from the save */
     caps_wide_reset();                          /* 0.6.2 slice 12: the season part below gives the caps back */
     if (!season_code_on()) {
+        season_formats_reset();
         rules_reset();
         real_players_reset();
         player_log_reset();
@@ -543,6 +558,7 @@ RT_WRAP(0082a9c0, load_game)
         if (!rt_unwinding && cpu.eax) schema_dump_loaded();     /* RECOMP_SCHEMA_DUMP (test runs): ends here */
         if (!rt_unwinding && cpu.eax) {
             game_on = game_seen = 1;
+            season_formats_forget();            /* Bosman Editor G3: the data of the last data load is gone */
             rt_squad_twice_repair();            /* F322 (original_faults.c) */
             teams_loaded(teams_path);
         editor_box_test();                  /* RECOMP_TEST_EDITOR_BOX (waits.c) */
@@ -603,6 +619,20 @@ RT_WRAP(0082a9c0, load_game)
         if (!rt_unwinding) rt_ret_cdecl(0);
         return;
     }
+    /* A load takes the formats of its save (Bosman Editor G3). The file of the last data load is forgotten only when
+     * the load succeeds: a refused load leaves that data in memory, and the next Start New Game makes no data load. */
+    if (season_formats_read(found ? host : NULL) < 0) {
+        rules_free(&set);
+        real_closed_free(&real);
+        season_change_reset();
+        caps_wide_reset();
+        fprintf(stderr, "cm0102_recomp: the competition formats of the save %s are damaged or do not fit this "
+                "version's rules table, so the game does not load it.\n", path);
+        season_box("Load Game", "This saved game cannot be loaded. Its competition formats are damaged, or they do "
+                   "not fit the rules table of this version of the Bosman Edition.");
+        if (!rt_unwinding) rt_ret_cdecl(0);
+        return;
+    }
     rt_season_year = (uint32_t)year;
     rules_now = rules;
     if (found) rules_take(&set);
@@ -624,11 +654,13 @@ RT_WRAP(0082a9c0, load_game)
     o_0082a9c0();
     if (rt_unwinding) {
         editor_parts_reset();                   /* the display report must not show an edited game that did not load */
+        season_formats_reset();
         return;
     }
     if (cpu.eax) schema_dump_loaded();          /* RECOMP_SCHEMA_DUMP (test runs): ends here */
     if (cpu.eax) {
         game_on = game_seen = 1;
+        season_formats_forget();                /* Bosman Editor G3: the data of the last data load is gone */
         rt_squad_twice_repair();                /* F322 (original_faults.c) */
         season_shape_load(found ? host : NULL);     /* the format-row check: the notes of the save, by slot */
         season_change_loaded();
@@ -640,6 +672,7 @@ RT_WRAP(0082a9c0, load_game)
         editor_box_test();                      /* RECOMP_TEST_EDITOR_BOX (waits.c) */
     } else {                                    /* a failed load: back to the values of a new game */
         editor_parts_reset();
+        season_formats_reset();
         rt_season_year = (uint32_t)new_year;
         rules_now = 0;
         rules_reset();
@@ -668,6 +701,8 @@ RT_WRAP(00828110, create_game)
     season_change_reset();
     caps_wide_reset();
     editor_parts_reset();                       /* a new game is not edited */
+    if (season_code_on()) season_formats_create(new_year, rules_now);     /* Bosman Editor G3, before any rule is read */
+    else season_formats_reset();
     season_dates_at_create();                   /* slice 11b: the dates of the loaded data fit this year */
     season_intl_at_create();                    /* slice 27: Australia in Asia from 2006/07 */
     season_change_creating(1);
@@ -679,6 +714,7 @@ RT_WRAP(00828110, create_game)
         season_change_new_game();
     } else if (!rt_unwinding) {
         rules_reset();                          /* no game was made */
+        season_formats_reset();
     }
 }
 
@@ -701,6 +737,7 @@ RT_WRAP(0082ff40, free_game)
     season_change_reset();
     caps_wide_reset();
     editor_parts_reset();
+    season_formats_reset();                     /* the file of the last data load stays for create_game */
     o_0082ff40();
 }
 
