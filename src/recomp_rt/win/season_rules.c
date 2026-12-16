@@ -19,8 +19,11 @@ static const char *const COLUMNS[] = {
     "clubs", "up", "down", "subs_used", "bench", "playoffs", "split", "format",
     "clubs_text", "up_text", "down_text", "subs_used_text", "bench_text", "playoffs_text", "split_text",
     "format_text", "real_season", "foreign", "work_permit", "registration", "windows", "notes", "sources",
+    /* Version 2 of the format file (Bosman Editor G5): the foreign player values of a nation row. */
+    "squad_non_eu", "squad_foreign", "sign_non_eu", "sign_foreign",
 };
-#define NCOL ((int)(sizeof COLUMNS / sizeof COLUMNS[0]))
+#define NCOL_MAX ((int)(sizeof COLUMNS / sizeof COLUMNS[0]))
+#define NCOL 30                    /* the rules table and version 1 of the format file */
 
 static char *text;                 /* the file, with a NUL at the end of each field */
 static SeasonRule *base;           /* the rows of the rules table */
@@ -28,7 +31,9 @@ static int nbase;
 /* The format file (season_rules.h): its text, its rows and the year it counts from. */
 static char *ftext;
 static SeasonRule *frows;
-static int nfrows, fyear;
+static int nfrows, fyear, fversion;
+static char *fcounts;              /* 1 for a row of the file that counts */
+static int *fnation, nfnation;     /* the nation rows that count, by nation and season */
 /* The rows that the readers see, in this order: the rows of the table that the format file leaves, then the rows
  * of the format file. Without a format file: every row of the table, in the order of the file. */
 static SeasonRule **view;
@@ -54,10 +59,14 @@ static void drop_formats(void)
     nfkeys = 0;
     free(ftext);
     free(frows);
+    free(fcounts);
+    free(fnation);
     ftext = NULL;
     frows = NULL;
-    nfrows = 0;
-    fyear = 0;
+    fcounts = NULL;
+    fnation = NULL;
+    nfrows = nfnation = 0;
+    fyear = fversion = 0;
 }
 
 /* The view of the table alone. 0 when out of memory (the view is then empty). */
@@ -134,51 +143,67 @@ static char *end_line(char *line)
     return nl;
 }
 
-/* Splits one line into NCOL fields in place. Returns 1 when it has exactly NCOL. */
-static int split(char *line, char **f)
+/* Splits one line into ncol fields in place. Returns 1 when it has exactly ncol. */
+static int split(char *line, char **f, int ncol)
 {
     int n = 0;
     f[n++] = line;
     for (char *p = line; *p; p++) {
         if (*p != '\t') continue;
-        if (n == NCOL) return 0;
+        if (n == ncol) return 0;
         *p = 0;
         f[n++] = p + 1;
     }
-    return n == NCOL;
+    return n == ncol;
 }
 
-/* Reads the rows of a text in place (a NUL at its end): line 1 "<magic><TAB>1<TAB><row count>", line 2 the
- * columns, then the rows. The rules table and the format file share the columns and the limits of a row. Returns the
- * rows in a block that the caller frees, with their count in *n; NULL with the line and the reason when the text is
- * damaged (and for no memory, line 0). */
-static SeasonRule *parse(char *buf, const char *magic, int *n, int *lineno, const char **why)
+/* A foreign player value of version 2: na, keep, none or digits (at most 3). -100 when the field is none of these. */
+static int foreign_of(const char *s)
+{
+    if (!strcmp(s, "na")) return SEASON_RULE_NA;
+    if (!strcmp(s, "keep")) return SEASON_RULE_KEEP;
+    if (!strcmp(s, "none")) return SEASON_RULE_NONE;
+    int v = 0, n = 0;
+    for (; *s; s++, n++) {
+        if (*s < '0' || *s > '9' || n == 3) return -100;
+        v = v * 10 + (*s - '0');
+    }
+    return n ? v : -100;
+}
+
+/* Reads the rows of a text in place (a NUL at its end): line 1 "<magic><TAB><version><TAB><row count>", line 2 the
+ * columns, then the rows. The rules table and the format file share the columns and the limits of a row; version 2 of
+ * the format file adds four columns. Returns the rows in a block that the caller frees, with their count in *n and the
+ * version in *version; NULL with the line and the reason when the text is damaged (and for no memory, line 0). */
+static SeasonRule *parse(char *buf, const char *magic, int *n, int *version, int *lineno, const char **why)
 {
     char *line = buf, *next;
-    int want = -1, version = 0;
+    int want = -1, formats = !strcmp(magic, SEASON_FORMATS_MAGIC);
     size_t ml = strlen(magic);
     *n = 0;
+    *version = 0;
     *lineno = 1;
     *why = "no header";
     if (!(next = end_line(line))) return NULL;
-    *why = "not a table of format 1";
-    if (strncmp(line, magic, ml) || line[ml] != '\t' || sscanf(line + ml + 1, "%d\t%d", &version, &want) != 2
-        || version != FORMAT || want < 0 || want > MAX_ROWS)
+    *why = formats ? "not a format file of version 1 or 2" : "not a table of format 1";
+    if (strncmp(line, magic, ml) || line[ml] != '\t' || sscanf(line + ml + 1, "%d\t%d", version, &want) != 2
+        || *version < FORMAT || *version > (formats ? SEASON_FORMATS_VERSION : FORMAT) || want < 0 || want > MAX_ROWS)
         return NULL;
-    if (!strcmp(magic, SEASON_FORMATS_MAGIC)) {        /* the format file: exactly "<magic>\t1\t<digits>" */
+    if (formats) {                     /* the format file: exactly "<magic>\t<version digit>\t<digits>" */
         const char *p = line + ml;
-        if (strncmp(p, "\t1\t", 3) || !p[3]) return NULL;
+        if (p[0] != '\t' || p[1] != (char)('0' + *version) || p[2] != '\t' || !p[3]) return NULL;
         for (p += 3; *p; p++)
             if (*p < '0' || *p > '9') return NULL;
     }
+    int ncol = *version == 2 ? NCOL_MAX : NCOL;
     line = next + 1;
     *lineno = 2;
     *why = "no column line";
     if (!(next = end_line(line))) return NULL;
-    char *f2[NCOL];
-    *why = "the columns are not those of format 1";
-    if (!split(line, f2)) return NULL;
-    for (int i = 0; i < NCOL; i++)
+    char *f2[NCOL_MAX];
+    *why = *version == 2 ? "the columns are not those of version 2" : "the columns are not those of format 1";
+    if (!split(line, f2, ncol)) return NULL;
+    for (int i = 0; i < ncol; i++)
         if (strcmp(f2[i], COLUMNS[i])) return NULL;
 
     SeasonRule *out = calloc((size_t)want + 1, sizeof *out);
@@ -191,9 +216,9 @@ static SeasonRule *parse(char *buf, const char *magic, int *n, int *lineno, cons
         if (!next) goto bad;
         *why = "more rows than line 1 says";
         if (got == want) goto bad;
-        char *c[NCOL];
+        char *c[NCOL_MAX];
         *why = "a wrong number of columns";
-        if (!split(line, c)) goto bad;
+        if (!split(line, c, ncol)) goto bad;
         SeasonRule *r = &out[got];
         r->id = c[0];
         r->season = count_of(c[1]);
@@ -223,6 +248,8 @@ static SeasonRule *parse(char *buf, const char *magic, int *n, int *lineno, cons
         r->windows = c[27];
         r->notes = c[28];
         r->sources = c[29];
+        int *four[] = {&r->squad_non_eu, &r->squad_foreign, &r->sign_non_eu, &r->sign_foreign};
+        for (int i = 0; i < 4; i++) *four[i] = ncol == NCOL_MAX ? foreign_of(c[NCOL + i]) : SEASON_RULE_NA;
         *why = "a bad id or season";
         if (!*r->id || r->season < SEASON_RULE_FIRST || r->season > SEASON_RULE_LAST) goto bad;
         *why = "a bad tier";
@@ -284,8 +311,8 @@ int season_rules_load(const char *path)
     char *buf = read_all(path, &size, &why);
     if (!buf) return *why ? fail(path, 0, why) : 0;
     text = buf;
-    int lineno, n;
-    if (!(base = parse(text, "#bosman-rules", &n, &lineno, &why))) return fail(path, lineno, why);
+    int lineno, n, version;
+    if (!(base = parse(text, "#bosman-rules", &n, &version, &lineno, &why))) return fail(path, lineno, why);
     nbase = n;
     if (!view_base()) return fail(path, 0, "no memory");
     return nrows;
@@ -653,15 +680,39 @@ static int cmp_id(const void *a, const void *b)
     return strcmp(id_rows[*(const int *)a].id, id_rows[*(const int *)b].id);
 }
 
+/* The nation rows by nation, then season, then line. */
+static int cmp_nation(const void *a, const void *b)
+{
+    int i = *(const int *)a, j = *(const int *)b;
+    int c = strcmp(id_rows[i].nation, id_rows[j].nation);
+    if (c) return c;
+    if (id_rows[i].season != id_rows[j].season) return id_rows[i].season < id_rows[j].season ? -1 : 1;
+    return i < j ? -1 : i > j;
+}
+
+/* The fault of a nation row's foreign player values, or NULL. */
+static const char *nation_values(const SeasonRule *r, char *buf, size_t room)
+{
+    static const char *const names[] = {"squad_non_eu", "squad_foreign", "sign_non_eu", "sign_foreign"};
+    const int v[] = {r->squad_non_eu, r->squad_foreign, r->sign_non_eu, r->sign_foreign};
+    for (int i = 0; i < 4; i++) {
+        int max = i < 2 ? SEASON_RULE_SQUAD_MAX : SEASON_RULE_SIGN_MAX;
+        if (v[i] == SEASON_RULE_KEEP || v[i] == SEASON_RULE_NONE || (v[i] >= 0 && v[i] <= max)) continue;
+        snprintf(buf, room, "%s of a nation row must be keep, none or a number from 0 to %d", names[i], max);
+        return buf;
+    }
+    return NULL;
+}
+
 int season_rules_formats_apply(const char *data, size_t len, int year, int strict, char *why, size_t room)
 {
     char line_why[200];
     const char *what = NULL;
-    int lineno = 0, nf = 0, kept = 0, nn = 0;
-    char *buf = NULL, *keep = NULL, **cid = NULL;
+    int lineno = 0, nf = 0, kept = 0, nn = 0, version = 0, nnat = 0;
+    char *buf = NULL, *keep = NULL, **cid = NULL, *isnat = NULL;
     SeasonRule *fr = NULL;
     SeasonRule **nv = NULL;
-    int *order = NULL, *fseason = NULL;
+    int *order = NULL, *fseason = NULL, *nat = NULL;
     KeyList fkeys = {0}, bkeys = {0}, one = {0};
 #define REFUSE(line, ...) do { lineno = (line); snprintf(line_why, sizeof line_why, __VA_ARGS__); \
         what = line_why; goto out; } while (0)
@@ -674,7 +725,7 @@ int season_rules_formats_apply(const char *data, size_t len, int year, int stric
     buf[len] = 0;
     {
         const char *pw;
-        if (!(fr = parse(buf, SEASON_FORMATS_MAGIC, &nf, &lineno, &pw))) REFUSE(lineno, "%s", pw);
+        if (!(fr = parse(buf, SEASON_FORMATS_MAGIC, &nf, &version, &lineno, &pw))) REFUSE(lineno, "%s", pw);
     }
     /* Each id once. */
     if (nf > 1) {
@@ -692,11 +743,34 @@ int season_rules_formats_apply(const char *data, size_t len, int year, int stric
     for (int i = 0; i < nbase; i++)
         if (!comp_keys(&base[i], &bkeys)) REFUSE(0, "no memory");
     keys_sort(&bkeys);
-    if (!(keep = calloc((size_t)nf + 1, 1)) || !(cid = calloc((size_t)nf + 1, sizeof *cid))) REFUSE(0, "no memory");
+    if (!(keep = calloc((size_t)nf + 1, 1)) || !(cid = calloc((size_t)nf + 1, sizeof *cid)) ||
+        !(isnat = calloc((size_t)nf + 1, 1)))
+        REFUSE(0, "no memory");
     for (int i = 0; i < nf; i++) {
         SeasonRule *r = &fr[i];
         keep[i] = 1;
-        if (!strcmp(r->comp_file, "na")) REFUSE(3 + i, "comp_file na (the rules of a nation) cannot be in a format file");
+        /* Version 2 (G5): a nation row gives the nation's foreign player rules. Its competition key is "na:" and the
+         * nation, for the seasons below; it is no row of the view. */
+        if (!strcmp(r->comp_file, "na")) {
+            char vb[120];
+            const char *bad;
+            if (version < 2)
+                REFUSE(3 + i, "comp_file na (the rules of a nation) needs a format file of version 2");
+            if (strcmp(r->comp, SEASON_NATION_RULES_COMP))
+                REFUSE(3 + i, "a row of comp_file na must be a nation rules row (comp \"%s\")", SEASON_NATION_RULES_COMP);
+            if (!*r->nation) REFUSE(3 + i, "the nation row names no nation");
+            if ((bad = nation_values(r, vb, sizeof vb))) REFUSE(3 + i, "%s", bad);
+            isnat[i] = 1;
+            size_t nl = strlen(r->nation);
+            if (!(cid[i] = malloc(nl + 4))) REFUSE(0, "no memory");
+            memcpy(cid[i], "na:", 3);
+            memcpy(cid[i] + 3, r->nation, nl + 1);
+            continue;
+        }
+        if (r->squad_non_eu != SEASON_RULE_NA || r->squad_foreign != SEASON_RULE_NA || r->sign_non_eu != SEASON_RULE_NA ||
+            r->sign_foreign != SEASON_RULE_NA)
+            REFUSE(3 + i, "a competition row holds na in squad_non_eu, squad_foreign, sign_non_eu and sign_foreign: "
+                          "a foreign player rule goes in the nation's row (comp_file na)");
         if (!strcmp(r->comp_file, "new"))
             REFUSE(3 + i, "comp_file new: name a new competition by its key, such as new_conference_league");
         keys_free(&one);
@@ -733,6 +807,11 @@ int season_rules_formats_apply(const char *data, size_t len, int year, int stric
         if (!(cid[i] = comp_id(r))) REFUSE(0, "no memory");
     }
     keys_sort(&fkeys);
+    /* One nation row of a nation in a season. */
+    for (int i = 0; i < nf; i++)
+        for (int j = 0; isnat[i] && j < i; j++)
+            if (isnat[j] && fr[j].season == fr[i].season && !strcmp(fr[j].nation, fr[i].nation))
+                REFUSE(3 + i, "two nation rows of %s in %d", fr[i].nation, fr[i].season);
     /* A row of the table from the year on that the file replaces holds only competitions of the file: else a
      * competition that the file does not name would lose its row. A save's file is not checked so (a later table may
      * join two files in one row); the other file then plays its last row before the year. */
@@ -769,6 +848,7 @@ int season_rules_formats_apply(const char *data, size_t len, int year, int stric
     }
     for (int i = 0; i < nf; i++) kept += keep[i];
     if (!(nv = malloc(((size_t)nbase + (size_t)nf + 1) * sizeof *nv))) REFUSE(0, "no memory");
+    if (!(nat = malloc(((size_t)nf + 1) * sizeof *nat))) REFUSE(0, "no memory");
     for (int i = 0; i < nbase; i++) {
         int replaced = 0;
         if (base[i].season >= year) {
@@ -781,8 +861,11 @@ int season_rules_formats_apply(const char *data, size_t len, int year, int stric
     for (int i = 0; i < nf; i++) {
         if (!keep[i]) continue;
         if (fr[i].season < year) fr[i].season = year;
-        nv[nn++] = &fr[i];
+        if (isnat[i]) nat[nnat++] = i;
+        else nv[nn++] = &fr[i];
     }
+    id_rows = fr;
+    if (nnat > 1) qsort(nat, (size_t)nnat, sizeof *nat, cmp_nation);
     /* The new view. */
     drop_index();
     drop_formats();
@@ -796,6 +879,12 @@ int season_rules_formats_apply(const char *data, size_t len, int year, int stric
     fr = NULL;
     nfrows = nf;
     fyear = year;
+    fversion = version;
+    fcounts = keep;
+    keep = NULL;
+    fnation = nat;
+    nfnation = nnat;
+    nat = NULL;
     fkey = fkeys.k;
     nfkeys = fkeys.n;
     fkey_season = fseason;
@@ -810,6 +899,8 @@ out:
         for (int i = 0; i < nf; i++) free(cid[i]);
     free(cid);
     free(keep);
+    free(isnat);
+    free(nat);
     free(fseason);
     keys_free(&fkeys);
     keys_free(&bkeys);
@@ -838,9 +929,22 @@ void season_rules_formats_clear(void)
 
 int season_rules_formats_on(void) { return ftext != NULL; }
 int season_rules_formats_year(void) { return fyear; }
+int season_rules_formats_version(void) { return fversion; }
+
+const SeasonRule *season_rules_formats_nation_row(const char *nation, int n)
+{
+    for (int i = 0; nation && i < nfnation; i++)
+        if (!strcmp(frows[fnation[i]].nation, nation) && n-- == 0) return &frows[fnation[i]];
+    return NULL;
+}
 int season_rules_generation(void) { return generation; }
 
 int season_rules_is_format_row(const SeasonRule *r) { return r && frows && r >= frows && r < frows + nfrows; }
+
+int season_rules_formats_has(const char *file)
+{
+    return nfkeys && file && bsearch(&file, fkey, (size_t)nfkeys, sizeof *fkey, cmp_str) != NULL;
+}
 
 int season_rules_structure_season(const char *file, int season)
 {
@@ -855,10 +959,7 @@ const SeasonRule *season_rules_formats_file_row(int i, int *line, int *counts)
 {
     if (!frows || i < 0 || i >= nfrows) return NULL;
     if (line) *line = 3 + i;
-    if (counts) {
-        *counts = 0;
-        for (int k = nrows - 1; k >= 0 && !*counts; k--) *counts = view[k] == &frows[i];
-    }
+    if (counts) *counts = fcounts && fcounts[i];
     return &frows[i];
 }
 

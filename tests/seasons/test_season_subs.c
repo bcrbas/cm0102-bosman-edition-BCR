@@ -11,6 +11,7 @@
 #include "season_subs_rule.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int failures;
@@ -36,6 +37,78 @@ static void expect_from(int season, const char *file, int want_used_from, int wa
     season_subs_rule_from(season, file, &used, &bench, &used_from, &bench_from);
     CHECK(used_from == want_used_from, "%d %s: used from %d, want %d", season, file, used_from, want_used_from);
     CHECK(bench_from == want_bench_from, "%d %s: bench from %d, want %d", season, file, bench_from, want_bench_from);
+}
+
+/* The first two lines of the table and the line of the row with the id (no line end), in static blocks. */
+static int table_lines(const char *path, const char *id, char *columns, size_t croom, char *row, size_t rroom)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    int got = 0;
+    size_t n = strlen(id);
+    if (fgets(columns, (int)croom, f) && fgets(columns, (int)croom, f))
+        while (fgets(row, (int)rroom, f))
+            if (!strncmp(row, id, n) && row[n] == '\t') {
+                row[strcspn(row, "\r\n")] = 0;
+                got = 1;
+                break;
+            }
+    fclose(f);
+    return got;
+}
+
+/* The row with the fields subs_used (10) and bench (11) set. */
+static void set_counts(char *out, size_t room, const char *row, const char *id, const char *used, const char *bench)
+{
+    size_t len = 0;
+    int c = 0;
+    for (const char *p = row; ; p++) {
+        const char *e = strchr(p, '\t');
+        int fl = (int)(e ? (size_t)(e - p) : strlen(p));
+        const char *v = c == 0 ? id : c == 10 ? used : c == 11 ? bench : NULL;
+        len += (size_t)snprintf(out + len, room - len, "%s%.*s", c ? "\t" : "", v ? (int)strlen(v) : fl, v ? v : p);
+        c++;
+        if (!e) break;
+        p = e;
+    }
+    snprintf(out + len, room - len, "\n");
+}
+
+/* Bosman Editor G5: a competition of the format file takes its substitutes and bench from the file's rows from the
+ * start year on, the latest row after its season (the after-table rule); the tie rules table gives it no count. */
+static void format_checks(const char *path)
+{
+    static char columns[8192], row[65536], body[70000], text[80000], why[256];
+    if (!table_lines(path, "hol-bel-38", columns, sizeof columns, row, sizeof row)) {
+        CHECK(0, "row hol-bel-38 (the Belgian Cup of 2003/04)");
+        return;
+    }
+    const int both = SEASON_SUBS_USED | SEASON_SUBS_BENCH;
+    /* Without the file: 2008 takes the tie rules table's 7 named. */
+    expect(2008, "bel_fa_cup", SEASON_SUBS_BENCH | SEASON_SUBS_USED, 3, 7);
+    int u02 = -1, b02 = -1, m02 = season_subs_rule(2002, "bel_fa_cup", &u02, &b02);
+    set_counts(body, sizeof body, row, "f-1", "4", "6");
+    snprintf(text, sizeof text, "#bosman-formats\t1\t1\n%s%s", columns, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, 1, why, sizeof why) == 1, "apply: %s", why);
+    expect(2003, "bel_fa_cup", both, 4, 6);
+    expect(2008, "bel_fa_cup", both, 4, 6);
+    expect_from(2008, "bel_fa_cup", 2003, 2003);
+    expect(2026, "bel_fa_cup", both, 4, 6);
+    int u = -1, b = -1, m = season_subs_rule(2002, "bel_fa_cup", &u, &b);
+    CHECK(m == m02 && u == u02 && b == b02, "2002, before the start year, stays the table's");
+    /* A count of the file given as unknown: no tie rules count (2008: 7) and no carry of the table's rows from the
+     * start year on; it keeps the table's count of a season before the start year, as the rules table does. */
+    set_counts(body, sizeof body, row, "f-2", "4", "unknown");
+    snprintf(text, sizeof text, "#bosman-formats\t1\t1\n%s%s", columns, body);
+    CHECK(season_rules_formats_apply(text, strlen(text), 2003, 1, why, sizeof why) == 1, "apply: %s", why);
+    int used = -1, bench = -1;
+    int mask = season_subs_rule(2008, "bel_fa_cup", &used, &bench);
+    CHECK((mask & SEASON_SUBS_USED) && used == 4 && (!(mask & SEASON_SUBS_BENCH) || bench != 7),
+          "unknown bench: mask %d used %d bench %d", mask, used, bench);
+    /* Another competition keeps the tie rules table. */
+    expect(2026, "eng_auto_cup", both, 5, 7);
+    season_rules_formats_clear();
+    expect(2008, "bel_fa_cup", SEASON_SUBS_BENCH | SEASON_SUBS_USED, 3, 7);
 }
 
 int main(int argc, char **argv)
@@ -106,6 +179,7 @@ int main(int argc, char **argv)
     expect(2023, "bel_fa_cup", both, 5, 7);
     /* A count of the season itself gives its own season. */
     expect_from(2022, "eng_prm", 2022, 2022);
+    format_checks(argv[1]);
     /* NULL arguments do nothing. */
     CHECK(season_subs_rule(2001, NULL, NULL, NULL) == 0, "NULL file");
     int u = -1;

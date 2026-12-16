@@ -48,7 +48,20 @@ typedef struct {
     const char *clubs_text, *up_text, *down_text, *playoffs_text, *split_text, *format_text, *subs_used_text,
         *bench_text;
     const char *real_season, *foreign, *work_permit, *registration, *windows, *notes, *sources;
+    /* The foreign player rules of a nation row of a format file of version 2 (Bosman Editor G5; comp_file na, comp
+     * "nation rules"): a number, SEASON_RULE_KEEP or SEASON_RULE_NONE. SEASON_RULE_NA in every other row (the rows of
+     * the rules table, whose nation rules the build encodes into season_nation_table.c, and a file of version 1). The
+     * meaning is that of the same words of season_nation.h. */
+    int squad_non_eu, squad_foreign, sign_non_eu, sign_foreign;
 } SeasonRule;
+
+#define SEASON_RULE_KEEP (-7)        /* a foreign player value: keep the rule of the season before */
+#define SEASON_RULE_NONE (-8)        /* a foreign player value: no limit */
+/* The largest foreign player numbers of a nation row: a match squad holds 11 and at most 9 named substitutes
+ * (SEASON_SUBS_MAX), and a club's squad 50 players (the 50 slots +0xd7 that TRANSFER_RULES::can_sign_player 0x8e8560
+ * counts against its caps, which it and can_make_offer 0x8e8800 compare as signed bytes, 0x8e8662 and 0x8e89ab). */
+#define SEASON_RULE_SQUAD_MAX 20
+#define SEASON_RULE_SIGN_MAX 50
 
 /* Reads the table once at the start: RECOMP_RULES_TABLE (test runs) or Seasons/rules.tsv of the game folder
  * game_dir. It uses host memory only and never the game's memory. Returns the row count, 0 when the file is
@@ -102,23 +115,42 @@ const SeasonRule *season_rules_row_of(const char *file, int year);
  * file. A row of the file before the start year counts from the start year when it is the latest of its competition
  * at or before that year; an earlier one is left out. The rows of the table before the start year stay. */
 #define SEASON_FORMATS_MAGIC "#bosman-formats"
+/* The latest version of the format file this game reads. Version 1 has the 30 columns of the rules table; version 2
+ * (Bosman Editor G5) adds squad_non_eu, squad_foreign, sign_non_eu and sign_foreign, and nation rows (comp_file na, comp
+ * "nation rules") that give a nation's foreign player rules from their season on (season_rules_formats_nation_row).
+ * A competition row of version 2 holds na in the four columns. */
+#define SEASON_FORMATS_VERSION 2
+#define SEASON_NATION_RULES_COMP "nation rules"
 #define SEASON_FORMATS_FILE "formats.tsv"
 /* Applies the text of a format file (len bytes) from the start year `year`, in place of any earlier one. strict 1 (a
- * new game) refuses the file when the text is damaged, an id is in two rows, a row has comp_file "na" or "new", names a
+ * new game) refuses the file when the text is damaged, an id is in two rows, a row has comp_file "new", names a
  * competition that the table lacks, or names a new competition with another file, or when a table row from the year on
- * holds a competition of the file and one that the file does not name. strict 0 (the file of a save) refuses only a
- * damaged text and the rows' forms above; it leaves out a row of a competition that the table lacks and takes the
- * rows of the table as they are. Returns the rows that count (0 for a file of no rows), or -1 when the file is refused:
+ * holds a competition of the file and one that the file does not name. A row of comp_file "na" is refused in version 1;
+ * in version 2 it must be a nation row (comp "nation rules", a nation, the four foreign player values keep, none or a
+ * number within the limits above), one for each nation and season, and a competition row holds na in the four columns.
+ * strict 0 (the file of a save) refuses only a damaged text and the rows' forms above; it leaves out a row of a
+ * competition that the table lacks and takes the rows of the table as they are. A nation row counts as a competition
+ * row does for its seasons: from the start year on, the latest one at or before it counts from it. Returns the rows
+ * that count, nation rows included (0 for a file of no rows), or -1 when the file is refused:
  * then why holds the line and the reason ("line 5: a bad count") and the table is unchanged. A row pointer that a
  * reader got before stays valid until the next apply or clear. */
 int season_rules_formats_apply(const char *text, size_t len, int year, int strict, char *why, size_t room);
 /* Back to the rules table alone. Nothing changes when no format file counts. */
 void season_rules_formats_clear(void);
 int season_rules_formats_on(void);       /* 1 while a format file counts */
+int season_rules_formats_version(void);  /* its version (line 1), 0 when none */
+/* The n-th nation row (from 0) of the format file that counts for the nation, in the order of their seasons (the start
+ * year for a row before it; rows of one season cannot occur), or NULL. The rows are not rows of the view: the readers
+ * of the table never see them, and the table's own nation rows stay. season_nation_state (season_nation.c) reads them:
+ * from the start year on, they replace the four foreign player values of the nation's rows of season_nation_table.c. */
+const SeasonRule *season_rules_formats_nation_row(const char *nation, int n);
 int season_rules_formats_year(void);     /* its start year, 0 when none */
 /* A number that changes with every change of the rows (a load, a format file, a clear): a cache made from the rows
  * starts again when it changes. */
 int season_rules_generation(void);
+/* 1 when the format file that counts names the competition file (eng_prm, new_bra_nordeste), 0 when not or when no
+ * file counts. */
+int season_rules_formats_has(const char *file);
 /* 1 for a row of the format file. */
 int season_rules_is_format_row(const SeasonRule *r);
 /* The season whose build-time structure (season_league_table.c: meetings, halves, zones, play-off places, split,

@@ -639,7 +639,8 @@ if(NOT WIN32)
     # Bosman Editor G4: the format check of a format file. Every shipped rules row passes, planted rows are refused
     # with their fault codes, and the C checker and make_format_table.py agree on 50 planted bad rows.
     add_executable(season_format_check_test tests/seasons/test_season_format_check.c
-        src/recomp_rt/win/season_format_check.c src/recomp_rt/win/season_rules.c
+        src/recomp_rt/win/season_format_check.c src/recomp_rt/win/season_rules.c src/recomp_rt/win/season_nation.c
+        src/recomp_rt/win/season_nation_table.c
         "${CMAKE_BINARY_DIR}/seasons/season_format_shapes.c" src/recomp_rt/host/posix.c)
     target_include_directories(season_format_check_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_format_file_check COMMAND season_format_check_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
@@ -1015,9 +1016,10 @@ if(NOT WIN32)
     # The nation rules (0.6.0 slice 17): windows, foreign player limits and the work permit rule. The encoder reads
     # the research parts; its outputs are committed and checked here; the lookup runs on the C table.
     add_executable(season_nation_test tests/seasons/test_season_nation.c src/recomp_rt/win/season_nation.c
-        src/recomp_rt/win/season_nation_table.c)
+        src/recomp_rt/win/season_nation_table.c src/recomp_rt/win/season_rules.c src/recomp_rt/host/posix.c)
     target_include_directories(season_nation_test PRIVATE src/recomp_rt/win)
-    add_test(NAME season_nation COMMAND season_nation_test)
+    add_test(NAME season_nation COMMAND season_nation_test "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv")
+    set_tests_properties(season_nation PROPERTIES FIXTURES_REQUIRED rules_table)
     # The row A18 list of the season part (0.6.1 item 4): its write keeps inside its size.
     add_executable(season_friendly_part_test tests/seasons/test_season_friendly_part.c
         src/recomp_rt/win/season_friendly_dates.c src/recomp_rt/win/season_stage_plan.c

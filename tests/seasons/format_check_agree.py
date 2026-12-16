@@ -30,6 +30,9 @@ is tools/seasons/make_format_table.py check_file. Both read the same format file
 - 5 files with a bad count, and 5 with an id in two rows: refused by both with "file" (the reader's rules).
 - 10 seasons of stages: a file with every league row of a competition and season (passed by both), and the same
   file with 1 club in its second row (refused by both with "size").
+- Version 2 (Bosman Editor G5): 5 control rows with na in the four foreign player columns (passed by both); nation
+  rows of 7 nations with foreign player values, each also before a later start year (passed by both); a nation whose
+  rules the game does not hold (refused with "nation"); and 9 forms the reader refuses (refused by both with "file").
 
 In every file the two code sets must be equal. The one known difference: for a league of 1 to 5 clubs the tool reads
 an "either" play-off text with the row's clubs and also gives "shape" (docs/format-file.md). rows.tsv notes each.
@@ -54,7 +57,8 @@ import make_rules  # noqa: E402
 
 SEED = 4
 KIND_CODE = {"cap": "cap", "size": "size", "tier": "tier", "places": "places", "ladder": "places", "unread": "text",
-             "season": "shape", "not_held": "shape", "zones": "zones", "split": "split", "file": "file"}
+             "season": "shape", "not_held": "shape", "zones": "zones", "split": "split", "file": "file",
+             "v2-file": "file", "v2-nation": "nation"}
 PER_KIND = 5
 GOOD = 20
 STAGES = 10
@@ -84,7 +88,14 @@ def raw_rows(path):
 
 
 def file_text(cols, *rows):
-    return (f"#bosman-formats\t1\t{len(rows)}\n" + "\t".join(cols) + "\n"
+    """Version 1, or version 2 when a row holds the foreign player columns."""
+    if any(mft.FOREIGN_COLUMNS[0] in cells for cells in rows):
+        cols = cols + mft.FOREIGN_COLUMNS
+        rows = [dict(dict.fromkeys(mft.FOREIGN_COLUMNS, "na"), **cells) for cells in rows]
+        head = "#bosman-formats\t2"
+    else:
+        head = "#bosman-formats\t1"
+    return (f"{head}\t{len(rows)}\n" + "\t".join(cols) + "\n"
             + "".join("\t".join(cells[c] for c in cols) + "\n" for cells in rows))
 
 
@@ -240,6 +251,39 @@ def main(argv):
         hurt = [dict(c) for c in whole]
         hurt[1]["clubs"] = "1"
         runs.append(("stages-size", ids[1], hurt, "bad", season))
+    # Version 2: competition rows with na, nation rows (G5).
+    na4 = dict.fromkeys(mft.FOREIGN_COLUMNS, "na")
+    for i in sorted(controls)[:5]:
+        runs.append(("v2-control", i, [dict(raw[i], **na4)], "good", by_id[i]["season"]))
+    nation_rows = {(r["nation"], r["season"]): r["id"] for r in rows
+                   if r["comp_file"] == "na" and r["comp"] == mft.NATION_RULES}
+    values = [("2", "keep", "3", "none"), ("keep", "none", "0", "50"), ("0", "20", "keep", "keep"),
+              ("none", "none", "none", "none")]
+    for k, nation in enumerate(["England", "Germany", "Italy", "Turkey", "France", "Wales", "Portugal"]):
+        year = 2003 + k
+        if (nation, year) not in nation_rows:
+            continue
+        i = nation_rows[(nation, year)]
+        four = dict(zip(mft.FOREIGN_COLUMNS, values[k % len(values)]))
+        runs.append(("v2-good", i, [dict(raw[i], **four)], "good", year))
+        # The same row before a later start year: it counts from the year.
+        runs.append(("v2-good+later", i, [dict(raw[i], **four)], "good", year + 3))
+    eng, keep4 = nation_rows[("England", 2005)], dict.fromkeys(mft.FOREIGN_COLUMNS, "keep")
+    if ("World (FIFA)", 2005) in nation_rows:
+        w = nation_rows[("World (FIFA)", 2005)]
+        runs.append(("v2-nation", w, [dict(raw[w], **keep4)], "bad", 2005))
+    league = sorted(controls)[0]
+    for change, extra in [({"squad_non_eu": "21"}, None), ({"sign_foreign": "51"}, None), ({"squad_foreign": "na"}, None),
+                          ({"sign_non_eu": "-1"}, None), ({"comp": "Regionalliga Nord"}, None), ({"nation": ""}, None),
+                          ({}, "twice"), ({}, "league")]:
+        cells = [dict(raw[eng], **dict(keep4, **change))]
+        if extra == "twice":
+            cells.append(dict(cells[0], id=eng + "-b"))
+        if extra == "league":                      # a competition row with a foreign player rule
+            cells = [dict(raw[league], **dict(na4, squad_non_eu="3"))]
+        runs.append(("v2-file", eng, cells, "bad", 2005))
+    # A nation row in a file of version 1.
+    runs.append(("v2-file", eng, [dict(raw[eng])], "bad", 2005))
     for n, (kind, base, cells, want, year) in enumerate(runs):
         text = file_text(cols, *cells)
         path = os.path.join(work, f"case-{n:03d}-{kind}.tsv")

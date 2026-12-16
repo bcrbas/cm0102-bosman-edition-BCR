@@ -3,6 +3,7 @@
  * code with; a change to one is a change to both. */
 #include "season_format_check.h"
 #include "season_rules.h"
+#include "season_nation.h"
 
 #include <stdarg.h>
 #include <stdlib.h>
@@ -405,6 +406,13 @@ int season_format_check_applied(SeasonFormatFault fn, void *ctx)
         int line, counts;
         const SeasonRule *r = season_rules_formats_file_row(i, &line, &counts);
         if (!r || !counts || !strcmp(r->comp_file, "new")) continue;
+        /* A nation row (version 2, G5): the reader checked its values; the game holds foreign player rules for the
+         * nations of season_nation_table.c only (the rules objects of TRANSFER_MANAGER, season_kind_nation.c). */
+        if (!strcmp(r->comp_file, "na")) {
+            if (!season_nation_find(r->nation))
+                fault(&o, line, r->id, "nation", "the game holds no foreign player rules for the nation %s", r->nation);
+            continue;
+        }
         /* The rows of a competition and season are its stages, in order: the nth is checked against the nth row of
          * the table's season (the Irish season of 2002 and its transition row). */
         int nth = 0;

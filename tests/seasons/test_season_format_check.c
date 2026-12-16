@@ -262,6 +262,31 @@ static void planted(const char *id, int col_a, const char *val_a, int col_b, con
     free(text);
 }
 
+/* Version 2 (Bosman Editor G5): a file of the Premier League row eng-48 and the nation rules row of the nation in
+ * 2003, with the four foreign player values; the codes of its check at 2003. */
+static void nation_case(const char *nation, const char *four, const char *want)
+{
+    int lg = find_row("eng-48"), na = -1;
+    for (int i = 0; i < season_rules_count() && na < 0; i++) {
+        const SeasonRule *r = season_rules_row(i);
+        if (r->season == 2003 && !strcmp(r->comp_file, "na") && !strcmp(r->comp, "nation rules") &&
+            !strcmp(r->nation, nation))
+            na = i;
+    }
+    CHECK(lg >= 0 && na >= 0, "rows eng-48 and the nation rules of %s 2003", nation);
+    if (lg < 0 || na < 0) return;
+    size_t room = strlen(row_line[lg]) + strlen(row_line[na]) + strlen(columns) + 400;
+    char *text = malloc(room);
+    snprintf(text, room, "#bosman-formats\t2\t2\n%s\tsquad_non_eu\tsquad_foreign\tsign_non_eu\tsign_foreign\n"
+             "%s\tna\tna\tna\tna\n%s\t%s\n", columns, row_line[lg], row_line[na], four);
+    Got g = {0};
+    season_format_check(text, strlen(text), 2003, collect, &g);
+    if (!*want) CHECK(g.n == 0, "%s %s: want a pass, got %s", nation, four, g.first);
+    else CHECK(!strcmp(g.codes, want), "%s %s: want %s, got %s (%s)", nation, four, want, g.codes, g.first);
+    CHECK(!season_rules_formats_on(), "the check leaves the table as it was");
+    free(text);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -295,6 +320,11 @@ int main(int argc, char **argv)
     /* The Championship of 2003/04 (eng-49, 24 clubs, play-off of the 3rd to the 6th). */
     planted("eng-49", C_CLUBS, "5", C_DOWN, "0", "places");
     planted("eng-49", C_CLUBS, "20", -1, NULL, "");
+    /* Version 2: nation rows. England, Germany: the game holds their rules. World (FIFA): it holds none. */
+    nation_case("England", "2\tkeep\t3\tnone", "");
+    nation_case("Germany", "keep\tnone\t0\t50", "");
+    nation_case("World (FIFA)", "2\tkeep\tkeep\tkeep", "nation");
+    nation_case("England", "21\tkeep\tkeep\tkeep", "file");
     /* A damaged file: one fault "file". */
     {
         Got g = {0};

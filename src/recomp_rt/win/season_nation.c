@@ -1,5 +1,6 @@
 /* The nation rules lookup (season_nation.h). Host code only. */
 #include "season_nation.h"
+#include "season_rules.h"
 
 #include <string.h>
 
@@ -10,11 +11,26 @@ const SeasonNation *season_nation_find(const char *name)
     return NULL;
 }
 
+/* A value of a nation row of the format file (season_rules.h) in the words of this table. */
+static int file_value(int v)
+{
+    return v == SEASON_RULE_NONE ? SEASON_NATION_NONE : v >= 0 ? v : SEASON_NATION_KEEP;
+}
+
+static void take(int *to, int v)
+{
+    if (v != SEASON_NATION_KEEP) *to = v;
+}
+
 int season_nation_state(const char *nation, int season, SeasonNationState *out)
 {
     int found = 0;
     memset(out, 0, sizeof *out);
     out->windows = out->squad_non_eu = out->squad_foreign = out->sign_non_eu = out->sign_foreign = SEASON_NATION_KEEP;
+    /* A format file of version 2 with a nation row of this nation (Bosman Editor G5, Q673): from its start year on, the
+     * table's rows give no foreign player value, and the file's rows give them. The windows and the permit rule stay
+     * the table's. */
+    int from = nation && season_rules_formats_nation_row(nation, 0) ? season_rules_formats_year() : 0;
     for (int i = 0; nation && i < season_nation_rule_count; i++) {
         const SeasonNationRule *r = &season_nation_rules[i];
         if (r->season > season || strcmp(r->nation, nation)) continue;
@@ -23,11 +39,20 @@ int season_nation_state(const char *nation, int season, SeasonNationState *out)
             out->windows = r->windows;
             memcpy(out->win, r->win, sizeof out->win);
         }
-        if (r->squad_non_eu != SEASON_NATION_KEEP) out->squad_non_eu = r->squad_non_eu;
-        if (r->squad_foreign != SEASON_NATION_KEEP) out->squad_foreign = r->squad_foreign;
-        if (r->sign_non_eu != SEASON_NATION_KEEP) out->sign_non_eu = r->sign_non_eu;
-        if (r->sign_foreign != SEASON_NATION_KEEP) out->sign_foreign = r->sign_foreign;
         if (r->brexit) out->brexit = 1;
+        if (from && r->season >= from) continue;
+        take(&out->squad_non_eu, r->squad_non_eu);
+        take(&out->squad_foreign, r->squad_foreign);
+        take(&out->sign_non_eu, r->sign_non_eu);
+        take(&out->sign_foreign, r->sign_foreign);
+    }
+    const SeasonRule *f;
+    for (int n = 0; from && (f = season_rules_formats_nation_row(nation, n)) != NULL && f->season <= season; n++) {
+        found = 1;
+        take(&out->squad_non_eu, file_value(f->squad_non_eu));
+        take(&out->squad_foreign, file_value(f->squad_foreign));
+        take(&out->sign_non_eu, file_value(f->sign_non_eu));
+        take(&out->sign_foreign, file_value(f->sign_foreign));
     }
     return found;
 }
