@@ -158,7 +158,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_include_directories(make_schema PRIVATE include ${SDL2_INCLUDE_DIRS})
     target_link_libraries(make_schema PRIVATE ${SDL2_LIBRARIES})
     # needed_names (editor slice G8) reads names from the player's cm0102.exe: without it the build writes no
-    # schema.json and schema_file skips.
+    # schema.json and schema_file checks all but needed_names.
     if(EXISTS "${CM0102_EXE}")
         add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/schema.json"
             COMMAND make_schema --exe "${CM0102_EXE}" --out "${CMAKE_BINARY_DIR}/schema.json"
@@ -173,9 +173,12 @@ if(NOT CMAKE_CROSSCOMPILING)
         VERBATIM)
     enable_testing()
     add_test(NAME schema_layouts COMMAND make_schema --self-test)
-    add_test(NAME schema_file COMMAND make_schema --exe "${CM0102_EXE}"
-        --check "${CMAKE_SOURCE_DIR}/packaging/schema.json")
-    set_tests_properties(schema_file PROPERTIES SKIP_RETURN_CODE 77)
+    if(EXISTS "${CM0102_EXE}")
+        add_test(NAME schema_file COMMAND make_schema --exe "${CM0102_EXE}"
+            --check "${CMAKE_SOURCE_DIR}/packaging/schema.json")
+    else()
+        add_test(NAME schema_file COMMAND make_schema --check "${CMAKE_SOURCE_DIR}/packaging/schema.json")
+    endif()
     add_test(NAME schema_version COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/schema/version_check.py")
 endif()
 
@@ -1132,13 +1135,6 @@ if(TARGET make_schema)                  # schema_database (see make_schema above
     add_test(NAME schema_named COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/schema/named_check.py"
         "${SCHEMA_GAME_DIR}/Data")
     set_tests_properties(schema_named PROPERTIES SKIP_RETURN_CODE 77)
-    # schema_needed (editor slice G8): needed_names equals the key ids that the load of the exe checks, and every
-    # shipped data set has a row for each entry
-    add_test(NAME schema_needed COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/schema/needed_names_check.py"
-        "${CM0102_EXE}" "${SCHEMA_GAME_DIR}/Data" "${SCHEMA_GAME_DIR}/Data-3.9.60" "${SCHEMA_GAME_DIR}/Data-3.9.65"
-        "${CMAKE_SOURCE_DIR}/../test-fixtures/databases/Original 3.9.60 Swedish_fixed"
-        "${CMAKE_SOURCE_DIR}/../test-fixtures/databases/Original 3.9.65 Swedish_fixed")
-    set_tests_properties(schema_needed PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 if(EXISTS "$ENV{HOME}/.venvs/cm0102/bin/python")
     set(RECOMP_PYTHON_DEFAULT "$ENV{HOME}/.venvs/cm0102/bin/python")
@@ -1156,6 +1152,14 @@ if(TARGET make_schema)
         "${SCHEMA_FORMATS_DBS}/September 2012" "${SCHEMA_FORMATS_DBS}/October 2026/October 2026 Data Update"
         "${SCHEMA_GAME_DIR}/Data")
     set_tests_properties(schema_formats PROPERTIES SKIP_RETURN_CODE 77)
+    # schema_needed (editor slice G8): needed_names against the code of the exe and the original's load in the
+    # emulator of tests/diff (RECOMP_PYTHON), and every shipped data set has a row for each entry
+    add_test(NAME schema_needed COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tests/schema/needed_names_check.py"
+        "${CM0102_EXE}" "${SCHEMA_GAME_DIR}/Data" "${SCHEMA_GAME_DIR}/Data-3.9.60" "${SCHEMA_GAME_DIR}/Data-3.9.65"
+        "${CMAKE_SOURCE_DIR}/../data-3960" "${CMAKE_SOURCE_DIR}/../data-3965"
+        "${CMAKE_SOURCE_DIR}/../test-fixtures/databases/October 2026/October 2026 Data Update"
+        "${CMAKE_SOURCE_DIR}/../test-fixtures/databases/September 2012")
+    set_tests_properties(schema_needed PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 # Competition history between 2001 and the start season (0.6.0 slice 11c): the C table matches plan.tsv and
 # every row is valid. A Python test, so it runs on every platform.

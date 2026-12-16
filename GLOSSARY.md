@@ -225,7 +225,7 @@ A record of the schema file, `<record>_names_<n>`, with the same bytes as anothe
 _Avoid_: v2 record, detail record
 
 **Needed name**:
-A name of a club, nation, competition, award, continent or colour that the game finds a record by when it loads a database. With no row of that name the load shows the box index.cpp 5809. The key `needed_names` of the schema file lists them as hashes, and Bosman Editor refuses a delete that removes the last row of one.
+A name of a club, nation, competition, award, continent or colour that the game finds a record by when it loads a database. For most of them a load with no row of the name shows the box index.cpp 5809. The key `needed_names` of the schema file lists them as hashes, and Bosman Editor refuses a delete that removes the last row of one.
 _Avoid_: protected name, reserved name, hard-coded club
 
 **Link field**:

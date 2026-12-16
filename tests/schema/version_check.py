@@ -14,10 +14,9 @@ has the version of a released file, everything in the released file must be in i
 with all its fields in order, each table, each table id, each part and each section. That is growth within a version:
 new keys (a record, a table, a save part, a sectioned part, the save key of a table whose layout became known), table
 ids and parts at the end of a list, a named record at the end of a list of named_records, an entry at the end of
-database_formats, an entry at the end of a table's list in needed_names; only the top level, save, records, tables, types, sectioned_parts, named_records, text_files,
-player_setup.cfg and its line_types, needed_names, its tables and its reasons gain keys (and its injury lists
-gain items),
-and a table gains only its database or save key. Free text may change: the keys "note", "about" and "*_note". Each
+database_formats, an entry at the end of a table's list in needed_names; only the top level, save, records, tables,
+types, sectioned_parts, named_records, text_files, player_setup.cfg and its line_types, needed_names, its tables and
+its reasons gain keys (and its injury lists gain items), and a table gains only its database or save key. Free text may change: the keys "note", "about" and "*_note". Each
 save part and table id belongs to one table. A changed or removed promise
 is a break and needs SCHEMA_VERSION + 1 in make_schema.c and a new file in tests/schema/released/ when that version
 ships. A version below the highest released one fails. The file holds no null: a table or part whose layout is not

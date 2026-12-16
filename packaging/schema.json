@@ -1022,11 +1022,12 @@
       }
     }
   },
-  "needed_names_note": "Names that the game finds a record by, added within schema version 1 (editor slice G8). An entry is a key id of the game: its names are alternatives, and a database is right when at least one row of the table has one of them. The game matches the whole name with A to Z equal to a to z and every other byte exact (_stricmp of the C locale). The names are not here as text, as they come from the player's cm0102.exe: each one is a hash, the first 16 hex digits of SHA-256 of the name's bytes in windows-1252, without the zero byte, after A to Z become a to z. An app hashes a record's name the same way. A delete or a rename that leaves an entry with no row of its names breaks the game, so an app refuses it and says why (reasons). A later release may add entries at the end of a table's list.",
+  "needed_names_note": "Names that the game finds a record by, added within schema version 1 (editor slice G8). An entry is a key id of the game: its names are alternatives, and the game finds the record when at least one row of the table has one of them. The game matches the whole name with A to Z equal to a to z and every other byte exact (_stricmp of the C locale). The 127 reserve rows of a save's competitions do not count. The names are not here as text, as they come from the player's cm0102.exe: each one is a hash, the first 16 hex digits of SHA-256 of the name's bytes in windows-1252, without the zero byte, after A to Z become a to z. An app hashes a record's name the same way. A delete or a rename that leaves an entry with no row of its names breaks the game, so an app refuses it and says why (reasons). In a game whose names are in another language the game takes the English names of the language file eng.lng, row for row, so a delete must remove the same row from each language file. A later release may add entries at the end of a table's list.",
   "needed_names": {
     "hash": "sha256, first 16 hex digits, of the name with A to Z as a to z",
     "reasons": {
-      "load": "The game needs this name to load the database. Every load of a database or a saved game with no row of these names shows the error box index.cpp 5809 (set_key_ids 0x601a40).",
+      "load": "The game needs this name to load the database. A load of a database or a saved game with no row of these names shows the error box index.cpp 5809 (set_key_ids 0x601a40).",
+      "code": "The game finds this record by name and its code uses the record. The load shows no box without it, but the code that uses it can fail.",
       "season_save": "A saved season game with no season part and no competition of these names is refused at load (season_load_check.c)."
     },
     "tables": {
@@ -1110,6 +1111,7 @@
         {"key": "0x9d01d4", "names": ["947af15dd6cd6571"], "why": ["load"]},
         {"key": "0x9d01d8", "names": ["f04cea96bdd21686"], "why": ["load"]},
         {"key": "0x9d01dc", "names": ["27f7c7e0c9d7cfa7"], "why": ["load"]},
+        {"key": "0x9d01e0", "names": ["f820e53e94b7edc6", "6276ef6bc7ddec4e"], "why": ["code"]},
         {"key": "0x9d01e4", "names": ["9db2b735d93e832f"], "why": ["load"]},
         {"key": "0x9d01e8", "names": ["baec12bf04860bba"], "why": ["load"]},
         {"key": "0x9d01ec", "names": ["8cdb254d44354e1c"], "why": ["load"]},
@@ -1156,6 +1158,8 @@
         {"key": "0x9d0290", "names": ["6f92f0167ad07335", "5866ec4d079da25a"], "why": ["load"]},
         {"key": "0x9d0294", "names": ["65c0f0d9e07fec86", "4432a200e87fc34b"], "why": ["load"]},
         {"key": "0x9d0298", "names": ["10cb64b0020f4b55", "5f110ca0212ab148"], "why": ["load"]},
+        {"key": "0x9d029c", "names": ["8b9d55a065245c22"], "why": ["code"]},
+        {"key": "0x9d02a0", "names": ["9658beaf44b29938"], "why": ["code"]},
         {"key": "0x9d02a4", "names": ["53cd177ad0157f0a"], "why": ["load"]},
         {"key": "0x9d02a8", "names": ["fc4e4c6cef426199", "e72dbb612b1ad72a"], "why": ["load"]},
         {"key": "0x9d02ac", "names": ["bda6c54d95bfea56"], "why": ["load"]},
@@ -1228,6 +1232,8 @@
         {"key": "0x9d03c0", "names": ["8321852c3bf18e63"], "why": ["load"]},
         {"key": "0x9d03c4", "names": ["a51e254e8e6ecb83"], "why": ["load"]},
         {"key": "0x9d03c8", "names": ["b9acd8a800a35976"], "why": ["load"]},
+        {"key": "0x9d03cc", "names": ["6b48ff6387b6d47f"], "why": ["code"]},
+        {"key": "0x9d03d0", "names": ["9d86afd95395f255", "f3fff2c4dee1844c"], "why": ["code"]},
         {"key": "0x9d03d4", "names": ["858bf158bd28dfd9"], "why": ["load"]},
         {"key": "0x9d03d8", "names": ["762a16d6e407e2d8"], "why": ["load"]},
         {"key": "0x9d03dc", "names": ["49b892fc4b0df38f"], "why": ["load"]},
@@ -1736,6 +1742,10 @@
         {"key": "0x9cf81c", "names": ["c0873d01e4bfa6a2"], "why": ["load", "season_save"]},
         {"key": "0x9cf820", "names": ["83ca6ed107a56971"], "why": ["load", "season_save"]},
         {"key": "0x9cf824", "names": ["e9fcb9f58ef46d7d"], "why": ["load", "season_save"]},
+        {"key": "0x9cf82c", "names": ["35fea8a55cf37df8"], "why": ["code"]},
+        {"key": "0x9cf830", "names": ["0f555360392ab0b8"], "why": ["code"]},
+        {"key": "0x9cf834", "names": ["fce53d2708cd34de"], "why": ["code"]},
+        {"key": "0x9cf838", "names": ["fad54916d2b099d6"], "why": ["code"]},
         {"key": "0x9cf83c", "names": ["dfe6280efa5f5bef"], "why": ["load", "season_save"]},
         {"key": "0x9cf840", "names": ["9258b5b7a0238007"], "why": ["load", "season_save"]},
         {"key": "0x9cf844", "names": ["673eb7f2afebd918"], "why": ["load", "season_save"]},
@@ -1782,6 +1792,7 @@
         {"key": "0x9cf8f0", "names": ["8f69f161c13cab8f"], "why": ["load", "season_save"]},
         {"key": "0x9cf8f4", "names": ["265741ad48453575"], "why": ["load", "season_save"]},
         {"key": "0x9cf8f8", "names": ["bc89af815409017b"], "why": ["load", "season_save"]},
+        {"key": "0x9cf8fc", "names": ["2744cd80f5a5c82f", "6743ac51dec148e1"], "why": ["code"]},
         {"key": "0x9cf900", "names": ["ce5c1aea19703f98"], "why": ["load", "season_save"]},
         {"key": "0x9cf904", "names": ["6e3018156d300acb"], "why": ["load", "season_save"]},
         {"key": "0x9cf908", "names": ["2cd07dfd56cb4f6e"], "why": ["load", "season_save"]},
@@ -1884,7 +1895,9 @@
         {"key": "0x9cfa9c", "names": ["f7cd2e0c189f1898"], "why": ["load"]},
         {"key": "0x9cfaa0", "names": ["923960565f7ae25a"], "why": ["load"]},
         {"key": "0x9cfaa4", "names": ["ead29c1954fd89fd"], "why": ["load"]},
+        {"key": "0x9cfaa8", "names": ["71058b49593fa359"], "why": ["code"]},
         {"key": "0x9cfaac", "names": ["3adf27c7d9055a06"], "why": ["load"]},
+        {"key": "0x9cfab0", "names": ["74dbf56b06e5216a"], "why": ["code"]},
         {"key": "0x9cfab4", "names": ["d9ed9c53821745eb"], "why": ["load"]},
         {"key": "0x9cfab8", "names": ["dee8247d1b1e6931"], "why": ["load"]},
         {"key": "0x9cfabc", "names": ["96d53f370af59b78"], "why": ["load"]},
@@ -2283,6 +2296,7 @@
         {"key": "0x9cf18c", "names": ["b6cd51adde53ef51"], "why": ["load"]},
         {"key": "0x9cf190", "names": ["7f779e8e0860dc12"], "why": ["load"]},
         {"key": "0x9cf194", "names": ["7efd8d01f5cc8c4e"], "why": ["load"]},
+        {"key": "0x9cf198", "names": ["6c3279f32a911951"], "why": ["code"]},
         {"key": "0x9cf19c", "names": ["e4bb679d976e9824"], "why": ["load"]},
         {"key": "0x9cf1a0", "names": ["9103b12d6a36c25b"], "why": ["load"]},
         {"key": "0x9cf1a4", "names": ["80c31f000e8ea589"], "why": ["load"]},
@@ -2291,6 +2305,7 @@
         {"key": "0x9cf1b0", "names": ["d8503e7b4075511b"], "why": ["load"]},
         {"key": "0x9cf1b4", "names": ["7366aaa96f139afc"], "why": ["load"]},
         {"key": "0x9cf1b8", "names": ["5a27d8703e31f1c4"], "why": ["load"]},
+        {"key": "0x9cf1bc", "names": ["fc7e6b3becac0033"], "why": ["code"]},
         {"key": "0x9cf1c0", "names": ["e92c0a5db3a850f6"], "why": ["load"]},
         {"key": "0x9cf1c4", "names": ["da7bbee4d36c1535"], "why": ["load"]},
         {"key": "0x9cf1c8", "names": ["b968cfed328b2f2d"], "why": ["load"]},
@@ -2303,7 +2318,10 @@
         {"key": "0x9cf1e4", "names": ["dce8998163174389"], "why": ["load"]},
         {"key": "0x9cf1e8", "names": ["389b6cdcd46d41e3"], "why": ["load"]},
         {"key": "0x9cf1ec", "names": ["a67a41c8bc79d5da"], "why": ["load"]},
-        {"key": "0x9cf1f0", "names": ["24d7f03d8dc3c366"], "why": ["load"]}
+        {"key": "0x9cf1f0", "names": ["24d7f03d8dc3c366"], "why": ["load"]},
+        {"key": "0x9cf1f4", "names": ["51e705e1e24b202b"], "why": ["code"]},
+        {"key": "0x9cf1f8", "names": ["fe434cbb6b10eafe"], "why": ["code"]},
+        {"key": "0x9cf1fc", "names": ["b1601f694b9d336c"], "why": ["code"]}
       ]
     }
   },
