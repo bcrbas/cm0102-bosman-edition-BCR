@@ -161,6 +161,13 @@ static void bytes(void)
     r.attributes[0x1e - 0x1b] = 0;          /* unknown: filled, then converted */
     real_player_make(&r, 0, p, m, rnd);
     CHECK((int8_t)p[0x1e] >= -95 && (int8_t)p[0x1e] <= 0);
+    CHECK(p[0x25] == 15 && p[0x2d] == 15);                      /* known Dirtiness and Injury Proneness stay */
+    r.attributes[0x25 - 0x1b] = r.attributes[0x2d - 0x1b] = 0;  /* unknown: the median, at every ability */
+    real_player_make(&r, 0, p, m, rnd);
+    CHECK(p[0x25] == 9 && p[0x2d] == 8);
+    r.attr_ca = 30;
+    real_player_make(&r, 0, p, m, rnd);
+    CHECK(p[0x25] == 9 && p[0x2d] == 8);
     r.positions[0] = 18;                    /* a goalkeeper: only that */
     real_player_make(&r, 0, p, m, rnd);
     CHECK(p[0x0f] == 20 && p[0x14] == 1 && p[0x17] == 1 && p[0x2e] == 15);

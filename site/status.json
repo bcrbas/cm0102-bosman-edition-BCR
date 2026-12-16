@@ -4605,6 +4605,26 @@
    "status": "open",
    "summary": "A saved game whose league table had an empty row in place of one club is repaired when it loads, if the fixtures in the save give every played result of the table, so the season can end. The cause of the empty row is not known.",
    "version": "0.8.6"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
+   "id": "F536",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "With Real new players, a new player with no known Injury Proneness or Dirtiness now gets a typical value.",
+   "version": "0.8.0"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
+   "id": "F537",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "Six real new players listed at a youth or reserve side now join the first team, among them Antonio Silva at Benfica.",
+   "version": "0.8.0"
   }
  ],
  "fixed_per_release": [
@@ -4693,7 +4713,7 @@
    "release": "0.8.7"
   },
   {
-   "fixed": 7,
+   "fixed": 9,
    "release": "0.8.9"
   },
   {
@@ -5146,8 +5166,8 @@
   }
  ],
  "totals": {
-  "fixed": 375,
-  "found": 386,
+  "fixed": 377,
+  "found": 388,
   "open": 11,
   "test_tool": 54,
   "turbo_only": 0

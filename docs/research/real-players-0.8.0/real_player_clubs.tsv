@@ -1,4 +1,4 @@
-#bosman-real-player-clubs	1	1174
+#bosman-real-player-clubs	1	1170
 club	club_nation	other_names
 1.FC Heidenheim 1846	Germany	1. FC Heidenheim 1846|Heidenheimer SB
 1.FC Kaiserslautern	Germany	
@@ -105,7 +105,6 @@ Aston Villa	England
 Atalanta	Italy	Atalanta BC|Atalanta Bergamasca
 Atalanta BC	Italy	Atalanta|Atalanta Bergamasca
 Atalanta Bergamasca	Italy	Atalanta|Atalanta BC
-Atalanta Primavera Two	Italy	Atalanta Reserves Two
 Athletic Club Ajaccio	France	AC Ajaccio|Ajaccio AC
 Athletic Club de Bilbao	Spain	
 Atiker Konyaspor	Turkey	Kombassan Konyaspor|Konyaspor|Torku Konyaspor
@@ -587,6 +586,7 @@ Gubbio	Italy	AS Gubbio 1910
 Gyeongju Korea Hydro & Nuclear Power	South Korea	Gyeongju KHNP FC
 Gölcükspor	Turkey	
 HB Køge	Denmark	HB Köge|Herfølge Boldklub Køge
+HJK Helsinki	Finland	
 HNK Hajduk Split	Croatia	HNK Hajduk
 HNK Rijeka	Croatia	
 HNK Sibenik	Croatia	
@@ -627,7 +627,6 @@ Independiente Santa Fe	Colombia	Independiente Santa Fé
 Independiente del Valle	Ecuador	CSD Independiente José Terán|CSD Independiente del Valle|Independiente José Terán
 Instituto de Córdoba	Argentina	
 Inter Clube de Luanda	Angola	GD Inter Luanda|GD Interclube Luanda|GD Interclube de Luanda
-Inter Milan Primavera Two	Italy	Internazionale Reserves Two
 Interblock Ljubljana	Slovenia	Interblock|NK Interblock Ljubljana
 Internazionale	Italy	
 Inverness Caledonian Thistle	Scotland	Inverness C.T|Inverness Caledonian Thistle FC
@@ -685,7 +684,6 @@ Kawasaki Frontale	Japan
 Kenya Breweries	Kenya	
 Kickers Offenbach	Germany	
 Kilmarnock	Scotland	Kilmarnock FC
-Klubi-04 Helsinki	Finland	HJK Klubi 04 Helsinki|Klubi 04|Klubi 04 Helsinki|Klubi-04|Talenttiklubi Klubi-04
 Koninklijke Sint-Truidense VV	Belgium	K Sint-Truidense VV|Sint-Truidense VV
 Korea University	South Korea	
 Korona Kielce	Poland	Kolporter Korona Kielce|MKS Korona Kielce
@@ -722,7 +720,6 @@ Livingston	Scotland	Livingston FC
 Livorno	Italy	AS Livorno|US Livorno 1915
 Lleida Esportiu	Spain	CE Atlètic Lleida|Lleida CF|U.E. Lleida
 Lokomotiv Moscow	Russia	
-Lokomotiv-Kazanka Moskow	Russia	Lokomotiv-2 Moscow|Lokomotiv-Kazanka Moscow
 Los Andes	Argentina	
 Lucchese-Libertas	Italy	AS Lucchese Libertas|Lucchese|Lucchese 1905|Lucchese Calcio|Lucchese Libertas
 Luch-Energia Vladivostok	Russia	Luch Vladivostok
@@ -949,7 +946,6 @@ SK Dnipro-1	Ukraine
 SK Puntigamer Sturm Graz	Austria	SK Sturm Graz
 SK Rapid Wien	Austria	Rapid Vienna|SK Rapid Vienna
 SKA-Energia Khabarovsk	Russia	SKA Khabarovsk|SKA-Energiya Khabarovsk|SKA-Khabarovsk
-SL Benfica U23	Portugal	Sport Lisboa e Benfica U23
 SSV Reutlingen 05	Germany	
 SUB Sønderborg Boldklub	Denmark	
 SV Darmstadt 98	Germany	
