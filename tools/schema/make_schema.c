@@ -48,7 +48,7 @@
     "Version rule: an app of schema_version n reads every file of version n and ignores keys it does "  \
     "not know. Within one version a later game release only adds: keys at the top level and in save, "   \
     "records, tables, types, sectioned parts, table ids and parts at the end of a table's lists, named "    \
-    "records at the end of a list of named_records, and the " \
+    "records at the end of a list of named_records, entries at the end of database_formats, and the " \
     "database or save key of a table whose layout became known. A table, part or record whose layout is " \
     "not known has no key, never null, so a later layout is an addition. Notes (note, *_note) and this "  \
     "text may be reworded but say the same about the bytes. Any other change (a key in a record, field, "  \

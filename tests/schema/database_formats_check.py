@@ -16,8 +16,9 @@ folder:
       records of its table ids in order). The club reader gives reputation 0 the value 1 (0x54dc35), which is
       allowed. A format 1 staff entry is read through staff_file and the original converts it (0x52caa1): its rows
       are compared after the conversion, field by field with the staff record, where the names match;
-    - each link of the staff record of a format 2 entry, after the id pass, points at the row that the schema
-      names: a link value v with 0 <= v < rows of the target is the address of row v of the target table.
+    - the rows of a format 2 staff entry and of a table id 22 entry after the id pass: every byte outside the
+      record's links equals the file (so no link is typed as a number), and each link value v with
+      0 <= v < rows of the target is the address of row v of the target table.
 Exit code 0 when all pass, 1 on a difference, 77 (skip) without unicorn, the exe or a data folder.
 """
 import json
@@ -148,42 +149,56 @@ def check_folder(schema, exe, data, cases_database, Original):
                 problems.append(f"{e['file']} table id {tid} ({rname}): {bad} of {count} rows differ, first row "
                                 f"{first_bad[0]}: file {first_bad[1][:80]}, original {first_bad[2][:80]}")
         checked += count
-        if rname == "staff":
-            problems += staff_links(schema, rec, raw, count, resolved, e["file"])
+        if table in ("staff", "preferences"):
+            problems += resolved_rows(rec, raw, count, first, resolved, table, e["file"])
     print(f"{'FAIL' if problems else 'ok  '}  {data}: {checked} records compared")
     for p in problems:
         print(f"      {p}")
     return problems
 
 
-def staff_links(schema, rec, raw, count, resolved, name):
-    """Each link of a format 2 staff row, after the id pass: a value v in the target's rows is the address of row v."""
+def resolved_rows(rec, raw, count, first, resolved, table, name):
+    """The rows of a staff or preferences entry after the id pass (before the staff pass): every byte outside the
+    record's link fields equals the file, and each link value v with 0 <= v < rows of its target is the address of
+    row v of the target table. A link that the schema typed as a number would differ from the file here."""
     problems = []
-    mem = resolved.tables[6]
-    size = rec["size"]
-    for f in rec["fields"]:
-        if f["type"] != "link":
-            continue
+    base, rows, size = resolved.bases[FIRST_ID[table]]
+    mem = resolved.tables[FIRST_ID[table]][first * size:(first + count) * size]
+    links = [f for f in rec["fields"] if f["type"] == "link"]
+    plain = bytearray(raw)
+    other = bytearray(mem)
+    for f in links:
+        for r in range(count):
+            at = r * size + f["offset"]
+            plain[at:at + f["size"]] = other[at:at + f["size"]] = b"\0" * f["size"]
+    if plain != other:
+        bad = sum(1 for r in range(count) if plain[r * size:(r + 1) * size] != other[r * size:(r + 1) * size])
+        problems.append(f"{name} {rec_name(rec, table)}: {bad} of {count} rows differ outside the links after the id "
+                        f"pass")
+    for f in links:
         tb, trows, tsize = resolved.bases[FIRST_ID[f["target"]]]
         tested = wrong = 0
         for r in range(count):
             for k in range(f["count"]):
-                o = f["offset"] + 4 * k
-                v = struct.unpack("<i", raw[r * size + o:r * size + o + 4])[0]
+                o = r * size + f["offset"] + 4 * k
+                v = struct.unpack("<i", raw[o:o + 4])[0]
                 if not 0 <= v < trows:
                     continue
-                p = struct.unpack("<I", mem[r * size + o:r * size + o + 4])[0]
                 tested += 1
-                if p != tb + v * tsize:
+                if struct.unpack("<I", mem[o:o + 4])[0] != tb + v * tsize:
                     wrong += 1
         if not tested:
-            print(f"      staff.{f['name']} -> {f['target']}: no link to test in {count} rows")
+            print(f"      {table}.{f['name']} -> {f['target']}: no link to test in {count} rows")
         elif wrong:
-            problems.append(f"{name} staff link {f['name']} -> {f['target']}: {wrong} of {tested} values are not "
+            problems.append(f"{name} {table} link {f['name']} -> {f['target']}: {wrong} of {tested} values are not "
                             f"the row they name")
         else:
-            print(f"      staff.{f['name']} -> {f['target']}: {tested} links are the rows they name")
+            print(f"      {table}.{f['name']} -> {f['target']}: {tested} links are the rows they name")
     return problems
+
+
+def rec_name(rec, table):
+    return f"table {table} ({rec['size']}-byte rows)"
 
 
 def main(argv):

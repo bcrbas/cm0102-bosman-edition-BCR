@@ -6,8 +6,8 @@ virtual addresses, read in the disassembly.
 ## The two forms
 
 Of the 50 database folders in `test-fixtures/databases`, 49 list staff (table id 6) in format 2 and have a table id 22
-entry in format 1, both in `staff.dat`. Only the 3.9.68 data has staff in format 1 and no table id 22. The 3.9.60 and
-3.9.65 data of the game itself use the format 2 form too.
+entry in format 1, both in `staff.dat`. Only the 3.9.68 data has staff in format 1 and no table id 22. The folders
+"Original 3.9.60 Swedish_fixed" and "Original 3.9.65 Swedish_fixed" use the format 2 form too.
 
 | Entry | Reader | Format check | Record |
 |---|---|---|---|
@@ -44,7 +44,8 @@ staff in format 2.
 
 `tests/schema/database_formats_check.py` runs the original's load (0x528540) in the emulator of the differential
 test, on each data folder. Every index.dat entry with records, read through the schema, is byte for byte the rows
-that the original holds after its reads (the club reader's reputation 0 to 1 allowed). For format 2 staff, every
-link that names a row in range points at that row after the id pass. All 50 folders pass. Control runs fail as they
+that the original holds after its reads (the club reader's reputation 0 to 1 allowed). For the staff rows in format
+2 and the table id 22 rows, after the id pass every byte outside the links still equals the file, and every link that
+names a row in range points at that row. All 50 folders pass. Control runs fail as they
 should: a schema without `database_formats`, one with `staff_file` for format 2, one with the prefs link aimed at
-`player`, and one with a wrong index offset field.
+`player`, one with the prefs and club links typed as s32, and one with a wrong index offset field.

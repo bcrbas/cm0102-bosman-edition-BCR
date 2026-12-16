@@ -13,7 +13,8 @@ file of its version. When the checked file (default packaging/schema.json)
 has the version of a released file, everything in the released file must be in it unchanged: each key, each record
 with all its fields in order, each table, each table id, each part and each section. That is growth within a version:
 new keys (a record, a table, a save part, a sectioned part, the save key of a table whose layout became known), table
-ids and parts at the end of a list, a named record at the end of a list of named_records; only the top level, save, records, tables, types and sectioned_parts gain keys,
+ids and parts at the end of a list, a named record at the end of a list of named_records, an entry at the end of
+database_formats; only the top level, save, records, tables, types and sectioned_parts gain keys,
 and a table gains only its database or save key. Free text may change: the keys "note", "about" and "*_note". Each
 save part and table id belongs to one table. A changed or removed promise
 is a break and needs SCHEMA_VERSION + 1 in make_schema.c and a new file in tests/schema/released/ when that version
@@ -213,7 +214,8 @@ GROWING += ("schema.database_formats",)
 
 
 def database_formats(schema, ids):
-    """Each entry has exactly the keys table_id, table, format and record; its table id has a database entry and
+    """Each entry has the keys table_id, table, format and record, and may have a note (free text); its table id has
+    a database entry and
     belongs to its table; its format is a whole number that the database entry does not list (else two records
     would claim the same bytes) and no other entry of the list repeats; its record is a record. The record may
     differ from the database entry's record in size and links: the 110-byte staff record links the preferences
@@ -224,8 +226,10 @@ def database_formats(schema, ids):
     if not isinstance(formats, list):
         return ["database_formats is not a list"]
     for e in formats:
-        if not isinstance(e, dict) or set(e) != {"table_id", "table", "format", "record"}:
-            problems.append(f"database_formats entry {e} does not have the keys table_id, table, format, record")
+        if not isinstance(e, dict) or not {"table_id", "table", "format", "record"} <= set(e) <= \
+                {"table_id", "table", "format", "record", "note"}:
+            problems.append(f"database_formats entry {e} does not have the keys table_id, table, format, record "
+                            f"(and at most a note)")
             continue
         tid, fmt = e["table_id"], e["format"]
         if tid not in entries:
