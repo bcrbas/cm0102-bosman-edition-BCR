@@ -192,8 +192,8 @@ static int add_part(const char *host);
  * the part of the real new players (real_players.c), the player log (player_log.c) and the cup ages; then, in every
  * save from 0.8.4 and also with the season code off, the schema mark and the edited part of Bosman Editor
  * (editor_parts.c). They come last, so a container near its 999 parts (save_part.c) gives its last rows to the parts
- * that the game needs to load, as before 0.8.4. Then the researched style marks (style_marks.c, issue 289), whose
- * failure is only logged.
+ * that the game needs to load, as before 0.8.4. Then the researched style marks (style_marks.c, issue 289), also with
+ * the season code off; their failure is only logged.
  * 0 on success, 1 when the season part could not be added, 2 when the rule options part could not, 3 when the part
  * of the real new players could not, 4 when the player log could not, 5 when the cup ages could not (0.8.3), 6 when the
  * schema mark could not (0.8.4), 7 when the edited part could not. */
@@ -208,9 +208,9 @@ static int add_parts(const char *host)
     }
     int mark = editor_parts_write(host);
     /* Issue 289: the researched style marks, after the parts of Bosman Editor, so a container near its 999 parts gives
-     * them its last row. The save is whole without them: its load takes the marks from the database files. So a
-     * failure is only logged. */
-    if (season_code_on() && style_marks_needed() && style_marks_write(host))
+     * them its last row, and also with the season code off, as those parts. The save is whole without them: its load
+     * takes the marks from the database files. So a failure is only logged. */
+    if (style_marks_needed() && style_marks_write(host))
         fprintf(stderr, "cm0102_recomp: the researched style marks could not be added to the save %s.\n", host);
     return mark == 2 ? 7 : mark ? 6 : 0;
 }
@@ -544,18 +544,21 @@ RT_WRAP(0082a9c0, load_game)
         real_players_reset();
         player_log_reset();
         season_cup_ages_reset();
-        style_marks_reset();
         char off_host[2048];
-        editor_parts_load(win_existing_file(win_str(rt_arg(0)), off_host, sizeof off_host) ? off_host : NULL);
+        int off_found = win_existing_file(win_str(rt_arg(0)), off_host, sizeof off_host);
+        int off_styles = off_found ? style_marks_read(off_host) : (style_marks_reset(), 0);    /* issue 289 */
+        editor_parts_load(off_found ? off_host : NULL);
         o_0082a9c0();
         if (!rt_unwinding && cpu.eax) schema_dump_loaded();     /* RECOMP_SCHEMA_DUMP (test runs): ends here */
         if (!rt_unwinding && cpu.eax) {
             game_on = game_seen = 1;
             rt_squad_twice_repair();            /* F322 (original_faults.c) */
+            style_marks_loaded(off_styles);
             teams_loaded(teams_path);
         editor_box_test();                  /* RECOMP_TEST_EDITOR_BOX (waits.c) */
         } else {                                /* a failed or unwound load: no edited game */
             editor_parts_reset();
+            style_marks_reset();
         }
         return;
     }
