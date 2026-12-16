@@ -172,9 +172,8 @@ void o_00844540(void);
 RT_WRAP(00844540, turbo_count_slots_with_bids)
 {
     uint32_t mgr = cpu.ecx, shop = rt_arg(0);          /* issue 290: the stale marks of a computer club */
-    if (shortlist_marks_waiting(g_mem, mgr, shop) && shortlist_marks_computer_club(shop))
+    if (shortlist_marks_waiting(g_mem, mgr, shop) && shortlist_marks_computer_club(g_mem, shop))
         shortlist_marks_drop(g_mem, mgr, shop);
-    if (rt_unwinding) return;
     if (in_play() && rd32(g_mem, cpu.esp) == 0x5cdce4u) {
         uint32_t club = rt_arg(0);
         int id = club_id(club);

@@ -58,6 +58,15 @@ int main(void)
     shortlist_marks_drop(mem, MGR, CLUB);
     bad += kept(0);
     bad += !shortlist_marks_waiting(mem, MGR, CLUB);
+    enum { MANAGER = 0x380, TOP = 0xae2364 };
+    set_up(2);
+    put(TOP, 1016);                      /* human ids start at 1000 */
+    bad += !shortlist_marks_computer_club(mem, CLUB); /* no manager */
+    put(CLUB + 0xcf, MANAGER);
+    put(MANAGER, 999);
+    bad += !shortlist_marks_computer_club(mem, CLUB);
+    put(MANAGER, 1000);
+    bad += shortlist_marks_computer_club(mem, CLUB);
     enum { PERSON = 0x300 };
     set_up(2);
     put(PERSON, 700);

@@ -16,12 +16,15 @@
  * 0x844540.
  *
  * Both work for computer clubs only. The original repairs a human club's slots itself, 20 days after the new
- * manager (0x844591), so the callers ask 0x600a50 first (shortlist_marks_hook.c). */
+ * manager (0x844591), so the callers ask shortlist_marks_computer_club first. It reads what 0x600a50 reads at
+ * 0x600a99: the manager at club +0xcf is human when its id is at least [0xae2364] - 16. It does not call 0x600a50,
+ * because a call leaves new data on the game's stack and moved a part of the saved staff history. */
 #include "shortlist_marks.h"
 
 #include <string.h>
 
 #define TRANSFERS 0xde1f54u
+#define TOP_STAFF_ID 0xae2364u
 
 static uint32_t get32(const uint8_t *mem, uint32_t at)
 {
@@ -33,6 +36,12 @@ static uint32_t get32(const uint8_t *mem, uint32_t at)
 int shortlist_marks_waiting(const uint8_t *mem, uint32_t mgr, uint32_t club)
 {
     return mem[get32(mem, mgr + 0xdcu) + 9u * get32(mem, club) + 4u] == 2;
+}
+
+int shortlist_marks_computer_club(const uint8_t *mem, uint32_t club)
+{
+    uint32_t manager = get32(mem, club + 0xcfu);
+    return !manager || (int32_t)get32(mem, manager) < (int32_t)get32(mem, TOP_STAFF_ID) - 16;
 }
 
 void shortlist_marks_drop(uint8_t *mem, uint32_t mgr, uint32_t club)
