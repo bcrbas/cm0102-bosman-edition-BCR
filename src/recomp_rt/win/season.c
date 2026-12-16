@@ -179,6 +179,8 @@ static void season_box(const char *title, const char *text)
     rt_callback(MESSAGE_BOX, 3, args);
 }
 
+void season_message_box(const char *title, const char *text) { season_box(title, text); }
+
 /* The part of a game: written only when the game is not 2001 with changing rules off, or when the season
  * code holds news or changed names (season_change.c): a load needs the names in the data (season_change_rename).
  * Also when a player has more than 255 caps (caps_wide.c, in the size): a 2001 game keeps them too. */

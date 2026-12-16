@@ -11,7 +11,7 @@
 #include "season_formats.h"
 #include "season.h"
 #include "season_rules.h"
-#include "season_sizes.h"
+#include "season_format_check.h"
 #include "save_part.h"
 #include "../host.h"
 
@@ -59,13 +59,69 @@ static int season_game(int year, int changing_rules) { return year != SEASON_FIR
 
 /* Applies text from year; on success it becomes the active text (a copy). 1 applied, 0 refused (logged). strict 0 for
  * the text of a save (season_rules_formats_apply). */
+static char refused_path[1200];   /* the file and year that a new game refused, so its box shows once */
+static int refused_year;
+
+typedef struct {
+    const char *from;
+    int n;
+    char first[300];
+} Faults;
+
+static void log_fault(void *ctx, int line, const char *id, const char *code, const char *text)
+{
+    Faults *f = ctx;
+    fprintf(stderr, "recomp: format file %s: line %d, row %s: %s: %s\n", f->from, line, id, code, text);
+    if (!f->n++) {
+        if (line && strcmp(id, "-")) snprintf(f->first, sizeof f->first, "Line %d, row %s: %s.", line, id, text);
+        else if (line) snprintf(f->first, sizeof f->first, "Line %d: %s.", line, text);
+        else snprintf(f->first, sizeof f->first, "%s.", text);
+    }
+}
+
+/* A new game refuses the file: one box before the game starts (Bosman Editor G4), and the game plays the rules table. */
+static void refuse_box(const Faults *f, int year)
+{
+    if (refused_year == year && !strcmp(refused_path, f->from)) return;
+    snprintf(refused_path, sizeof refused_path, "%s", f->from);
+    refused_year = year;
+    char text[400];
+    if (f->n > 1)
+        snprintf(text, sizeof text, "This database's competition formats (formats.tsv) cannot be played, so the game "
+                 "uses the formats of the Bosman rules table. %.180s The file has %d faults: the log lists each.",
+                 f->first, f->n);
+    else
+        snprintf(text, sizeof text, "This database's competition formats (formats.tsv) cannot be played, so the game "
+                 "uses the formats of the Bosman rules table. %.220s", f->first);
+    season_message_box("Competition Formats", text);
+}
+
 static int apply(const char *text, size_t len, int year, int strict, const char *from)
 {
     char why[256];
+    Faults faults = {from, 0, ""};
     int n = season_rules_formats_apply(text, len, year, strict, why, sizeof why);
     if (n < 0) {
         fprintf(stderr, "recomp: format file %s refused, %s. The game plays the rules table.\n", from, why);
         season_formats_reset();
+        if (strict) {
+            /* the reader's fault: "line 5: a bad count" */
+            int line = !strncmp(why, "line ", 5) ? atoi(why + 5) : 0;
+            const char *reason = line && strstr(why, ": ") ? strstr(why, ": ") + 2 : why;
+            faults.n = 1;
+            if (line) snprintf(faults.first, sizeof faults.first, "Line %d: %s.", line, reason);
+            else snprintf(faults.first, sizeof faults.first, "%s.", reason);
+            if (faults.first[0] >= 'a' && faults.first[0] <= 'z') faults.first[0] = (char)(faults.first[0] - 32);
+            refuse_box(&faults, year);
+        }
+        return 0;
+    }
+    /* A new game: the shape checks of G4 (season_format_check.h). A save's file is never checked so. */
+    if (strict && season_format_check_applied(log_fault, &faults) > 0) {
+        fprintf(stderr, "recomp: format file %s refused, %d faults of the format check. The game plays the rules "
+                "table.\n", from, faults.n);
+        season_formats_reset();
+        refuse_box(&faults, year);
         return 0;
     }
     char *copy = malloc(len + 1);
@@ -80,17 +136,6 @@ static int apply(const char *text, size_t len, int year, int strict, const char 
     active = copy;
     active_len = len;
     fprintf(stderr, "recomp: format file: %d rows from %s, from %d/%02d\n", n, from, year, (year + 1) % 100);
-    /* A league class holds a largest count (season_size_caps): the size step brings the league to that count at most
-     * (season_sizes.c step_want). G4 refuses such a row; until then the log says so. */
-    for (int i = 0; i < season_rules_count(); i++) {
-        const SeasonRule *r = season_rules_row(i);
-        if (!season_rules_is_format_row(r) || r->clubs <= 0) continue;
-        for (int k = 0; k < season_size_file_count; k++)
-            if (!strcmp(season_size_files[k], r->comp_file) && season_size_caps[k] > 0 && r->clubs > season_size_caps[k])
-                fprintf(stderr, "recomp: format file: row %s gives %s %d clubs, more than its class holds (%d): the "
-                        "league keeps at most %d.\n", r->id, r->comp_file, r->clubs, season_size_caps[k],
-                        season_size_caps[k]);
-    }
     return 1;
 }
 
@@ -98,6 +143,8 @@ void season_formats_data_load(const char *dir, int year, int changing_rules)
 {
     season_formats_forget();
     season_formats_reset();
+    refused_path[0] = 0;               /* a new data load: a refused file shows its box again */
+    refused_year = 0;
     if (dir && *dir) snprintf(pending_path, sizeof pending_path, "%s/%s", dir, SEASON_FORMATS_FILE);
     else snprintf(pending_path, sizeof pending_path, "%s/Data/%s", win_game_dir, SEASON_FORMATS_FILE);
     FILE *f = host_fopen(pending_path, "rb");
@@ -110,9 +157,14 @@ void season_formats_data_load(const char *dir, int year, int changing_rules)
     int bad = !buf || ferror(f);
     fclose(f);
     if (bad || got > MAX_TEXT) {
-        fprintf(stderr, "recomp: format file %s refused, %s. The game plays the rules table.\n", pending_path,
-                !buf ? "no memory" : bad ? "a read failed" : "the file is larger than 4 MB");
+        const char *why = !buf ? "no memory" : bad ? "a read failed" : "the file is larger than 4 MB";
+        fprintf(stderr, "recomp: format file %s refused, %s. The game plays the rules table.\n", pending_path, why);
         free(buf);
+        if (season_game(year, changing_rules)) {
+            Faults faults = {pending_path, 1, ""};
+            snprintf(faults.first, sizeof faults.first, "The file cannot be read: %s.", why);
+            refuse_box(&faults, year);
+        }
         pending_path[0] = 0;
         return;
     }

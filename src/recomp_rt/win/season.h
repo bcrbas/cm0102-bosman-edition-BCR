@@ -84,4 +84,8 @@ int season_save_refused(const char *winpath, int full);   /* 1 when the load of 
 /* At each human turn (testrun.c): the test log of RECOMP_SEASON_LOG=1. */
 void season_log_turn(void);
 
+/* A message box of the game with plain words for the player (0x5e8290), from runtime memory. At most 400 bytes of
+ * text. */
+void season_message_box(const char *title, const char *text);
+
 #endif

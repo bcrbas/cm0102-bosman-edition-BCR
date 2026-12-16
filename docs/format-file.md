@@ -65,24 +65,74 @@ The file counts only in a game that reads the rules table: a start year after 20
 
 The game reads from a row of the file every value that it reads from a rules table row: the counts (`clubs`, `up`, `down`, `subs_used`, `bench`), the names, and the texts that the season code reads at run time.
 
-The structure of a league comes from a table that the build makes from the texts of the rules table (`season_league_table.c`: meetings, halves, zones, play-off places, split, calendar). For a league of the file, the game keeps the structure of the rules table row in force at Y for every season from Y on. A league's class holds a largest count of clubs (`season_size_caps` in `season_size_wraps.c`, from `tools/recomp/league_sizes.py`; the Premier League holds 20). A row with more clubs than that plays the largest count, and the log says so (`recomp: format file: row <id> gives <file> <n> clubs, more than its class holds`). G4 refuses such a row.
+The structure of a league comes from a table that the build makes from the texts of the rules table (`season_league_table.c`: meetings, halves, zones, play-off places, split, calendar). For a league of the file, the game keeps the structure of the rules table row in force at Y for every season from Y on. A league's class holds a largest count of clubs (`season_size_caps` in `season_size_wraps.c`, from `tools/recomp/league_sizes.py`; the Premier League holds 20). The format check refuses a row with more clubs than that (below).
 
 So version 1 changes a league's clubs and its promotion and relegation counts, and the league keeps the shape it had at Y, in this game and in every later one. A later version of the file that takes the shape from its texts gets a new version number. Cups and continental competitions keep the forms of their build-time tables.
 
 ## When the game refuses the file
 
-At a new game, the game refuses the whole file and plays the rules table alone, with a line in its log (`recomp: format file <path> refused, line <n>: <reason>`), when:
+At a new game, the game refuses the whole file and plays the rules table alone, with a line in its log (`recomp: format file <path> refused, ...`) and one message box, "Competition Formats", before the game starts, when the reader finds a fault or the format check below finds one. The box names the first fault and the number of faults; the log has a line for each (`recomp: format file <path>: line <n>, row <id>: <code>: <text>`). The reader refuses a file when:
 
 - line 1 or line 2 is wrong, a row does not have 30 fields, the number of rows is not that of line 1, or a value breaks a limit above
 - an id is in two rows
 - a row has `comp_file` `na` or `new`, names no competition, names a file that the rules table lacks, or names a new competition together with another file
 - a rules table row of Y or later holds a competition of the file and also one that the file does not name (`wc_oceania_league;wc_europe_league` when the file names only `wc_oceania_league`). A row of the file must name every file of the rows it replaces.
-- the file holds a NUL byte or is larger than 4,194,304 bytes
+- the file holds a NUL byte, cannot be read, or is larger than 4,194,304 bytes
 
-Whether a file is refused depends on Y and on the rules table of the game, so a check of a file names the start year. G4 adds a message for the player at the new game and the shape checks of `tools/seasons/make_format_table.py` in C. Until then a file that the game accepts can still hold a format that the game cannot play.
+Whether a file is refused depends on Y and on the rules table of the game, so a check of a file names the start year. A 2001/02 game with changing rules off does not use the file (above) and shows no box.
+
+## The format check
+
+The format check (G4, `season_format_check.c`) has the shape rules of the build-time tool `tools/seasons/make_format_table.py` (`check_file` there is the reference; ctest `season_format_agree` compares the two). It looks at each row of the file that counts (a row before Y that is not the latest of its competition does not count) and at each file of its `comp_file`. T is the rules table row that the game plays that file's structure from: the row of the latest season at or before Y that holds the file, else the latest at or before the row's own season. When the file holds two or more rows of one competition and season (the stages of a season), the second is compared with the second row of T's season, and so on. Each fault has a code word, which does not change in version 1:
+
+| code | the fault |
+|---|---|
+| `file` | a fault of the reader (the list above). It stops the check: no other fault is listed. |
+| `tier` | the row's `tier` is not T's: a league stays at its tier, a cup stays a cup |
+| `size` | a league row of fewer than 2 clubs |
+| `cap` | a league row of more clubs than the league's class holds |
+| `text` | the play-off, split and season texts of a league row are not those of any league row of that file in the rules table, so the game does not know their shape |
+| `shape` | the shape key of the row (`docs/research/2026-12-01-format-shapes.md`) is not one that T's key plays: the row asks for a play-off, split, calendar or other form that the league does not play from Y |
+| `places` | the direct places (`up` plus `down`) are more than the clubs; T's last promotion play-off place is below the last club; or the direct and play-off places together are more than the clubs |
+| `zones` | the league plays zones and the clubs are not the clubs of its zones |
+| `split` | the league splits its table and the clubs are more than its sections hold |
+
+A league is a file of the format table of kind league. Cups and other competitions keep the forms of their build-time tables, so only `tier` counts for them. A new competition (`new_conference_league`) and a row of two or more files get no league checks. The texts that set a league's shape are `playoffs`, `playoffs_text`, `split`, `split_text`, `real_season` (as its calendar: one year, two years or a transition), whether `up_text` or `down_text` names a play-off, and the codes `not_held` and `unknown`. So Bosman Editor may change a league's clubs, `up` and `down` and their texts, and its names, as long as it keeps those texts of a rules table row of the league. The shape that a set of texts gives can depend on the season (a play-off form of one season), and the check uses the season of the row.
+
+Where the two checkers can differ: the build-time tool reads some play-off texts with the row's own clubs (a text that names no direction: the top half plays up), and the C checker reads them with the clubs of the table's row. For a row of 1 to 5 clubs the tool then also gives `shape`; both refuse the row. The tool reads a new play-off text that it knows, where the C checker refuses any text that the table does not hold (`text`).
+
+The check never stops the load of a save.
+
+## The command line
+
+Bosman Editor calls the game's program (Q638: it holds no copy of the game's code). The program runs a command and opens no window. `--game <folder>` comes first when the game folder is not the default. The game folder must hold `Seasons/rules.tsv` (the download has it).
+
+`cm0102_recomp [--game <folder>] --check-formats <formats.tsv> --year <Y> [--out <report>]` checks a file for a new game from the start year Y. The report goes to `--out`, else to the standard output. Use `--out` on Windows, where the program has no console. The report is UTF-8 text with tabs, one line each:
+
+```
+#bosman-format-check	1
+fault	<line>	<id>	<code>	<text>
+result	pass|refused	<number of faults>
+```
+
+`<line>` is the line of the file (0 for the whole file), `<id>` the row's id (`-` for none). The text is for a person and may change; the code does not.
+
+`cm0102_recomp [--game <folder>] --play-formats <database folder> --work <folder> [--nations all|england] [--out <report>]` plays a test season: a new game (Arsenal, changing rules on) on a copy of the database folder with its format file, with all nations (the default) or England, on holiday at the test turbo with the daily checks on for 400 game days from the first day, through the season change, and then a save. The work folder must be new or empty. It gets the game's user folder (`user/`) and its log (`game.log`). All nations take some 20 to 40 minutes on a Mac, England a few minutes. The report:
+
+```
+#bosman-format-play	1
+format	<a log line of the format file>
+box	<a message box>
+check	<a line of the daily checks>
+result	pass|fail	<boxes>	<check lines>	saved|nosave
+```
+
+It passes when the game saved and showed no box and no check line. A refused format file shows its box, so the season fails.
+
+Each command ends with exit code 0 for pass, 1 for refused or fail, and 2 when it cannot run (a missing file or folder, a bad argument, no rules table). With 2 the report holds a line `error<TAB><text>` and then `result<TAB>error<TAB>0`. A later version of a report keeps these lines and may add lines of other first words; a reader skips lines it does not know. A change in what a line means gets a new number on line 1.
 
 ## The save
 
 A game made with a format file keeps the file's text and Y in the save part `bosman_formats.dat` (format in `season_formats.c`). A loaded game takes its formats from that part, never from the folder, so a change to the file does not change a game that runs. A save that holds no such part loads with the rules table alone.
 
-A load checks less than a new game, so that a later version of the game still loads the save. It refuses only a damaged part, a part of a later version, or a text with the faults of the first two points above and the forms of `comp_file`. It leaves out a row of a competition that its rules table lacks, and it does not check the rows of two files. The shape checks of G4 never stop a load. A refused part stops the load with a message box.
+A load checks less than a new game, so that a later version of the game still loads the save. It refuses only a damaged part, a part of a later version, or a text with the faults of the first two points above and the forms of `comp_file`. It leaves out a row of a competition that its rules table lacks, and it does not check the rows of two files. The format check never stops a load. A refused part stops the load with a message box.

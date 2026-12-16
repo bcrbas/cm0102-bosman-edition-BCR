@@ -1,6 +1,7 @@
 /* cm0102_recomp: runs the recompiled original from its entry point, WinMainCRTStartup (0x947a13).
  *
  * Usage: cm0102_recomp [--game <folder>] [options of the original, for example -windowed]
+ *        cm0102_recomp [--game <folder>] --check-formats ... | --play-formats ...   (format_command.c)
  * The game folder holds the player's own cm0102.exe, Data and Pictures. It is the registry value
  * Location, the base of every path and the CD drive (files.c). Default: Contents/Resources/game inside
  * the Mac app bundle, then the folder "game" beside the program (the Windows installer), then the first
@@ -24,6 +25,7 @@ int random_hook_self_test(void);    /* random_hook_test.c (fault F371) */
 #include "season_records.h"
 #include "invite.h"
 #include "update_now.h"
+#include "format_command.h"
 
 #include <SDL.h>
 #include <stdlib.h>
@@ -103,6 +105,13 @@ int main(int argc, char **argv)
         fprintf(stderr, "cm0102_recomp: cannot find cm0102.exe in the folder %s. "
                         "Give the folder of the original game with --game <folder>.\n", game);
         return 2;
+    }
+    /* The command line of the format check (Bosman Editor G4, format_command.c): --check-formats ends here,
+     * --play-formats sets up a test season and the game runs it with no argument of its own. */
+    {
+        int code = format_command(argc - first, argv + first, win_game_dir);
+        if (code >= 0) return code;
+        if (code == -2) first = argc;
     }
     const char *user = getenv("RECOMP_USER_DIR");   /* test runs keep the player's save folder clean */
     if (user && *user) snprintf(win_user_dir, sizeof win_user_dir, "%s", user);

@@ -332,6 +332,10 @@ The words that say how a competition plays one season: its table structure (one 
 The rules table rows of every league, play-off, split, stage, cup and continental competition, each with its shape key and its status: checked, open with the slice that brings it, or accepted under L5 (0.7.4).
 _Avoid_: format list
 
+**Format check**:
+The check of a format file before a new game: the reader's checks, then the shape rules of the format table (a league keeps its tier, its shape and room for its places, and no more clubs than its class holds). A file that fails is refused with a message box, and the game plays the rules table. The command line `--check-formats` runs it for Bosman Editor (G4). Contract: `docs/format-file.md`.
+_Avoid_: format validation, the format-row check (that compares a played game with the format table)
+
 **Format-row check**:
 The check that compares the shape key that the game built with the format table for every format row, over season jumps from four starts (0.7.4).
 _Avoid_: dump, season log

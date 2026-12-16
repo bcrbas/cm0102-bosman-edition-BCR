@@ -625,6 +625,7 @@ if(NOT WIN32)
         $<TARGET_FILE:season_format_check_test> "${CMAKE_BINARY_DIR}/seasons/rules-test.tsv"
         --out "${CMAKE_BINARY_DIR}/seasons/format-agree")
     set_tests_properties(season_format_agree PROPERTIES FIXTURES_REQUIRED rules_table)
+    add_test(NAME season_format_play_steps COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tests/seasons/format_play_steps_check.py")
     # 0.7.4 slice 1: the format table reads every format row and item, and the format-row check passes a row played
     # as the table gives it, fails a row edited to a wrong shape and lists an open row.
     add_test(NAME season_format_table COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_format_table.py" --check)
