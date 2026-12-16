@@ -1359,8 +1359,9 @@ static void put_needed_names(void)
         "zero byte, after A to Z become a to z. An app hashes a record's name the same way. A delete or a rename "
         "that leaves an entry with no row of its names breaks the game, so an app refuses it and says why "
         "(reasons). In a game whose names are in another language the game takes the English names of the "
-        "language file eng.lng, row for row, so a delete must remove the same row from each language file. A "
-        "later release may add entries at the end of a table's list.\",\n",
+        "language file eng.lng, row for row; a new game writes each language file again in the rows of the "
+        "database when its counts differ from the database. A later release may add entries at the end of a "
+        "table's list.\",\n",
         NEEDED_HASH_HEX);
     put("  \"needed_names\": {\n");
     put("    \"hash\": \"sha256, first %d hex digits, of the name with A to Z as a to z\",\n", NEEDED_HASH_HEX);

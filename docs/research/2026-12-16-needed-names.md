@@ -25,7 +25,11 @@ Step 1 does not reset two key ids, 0x9d0260 (Southampton) and 0x9d0474. Their va
 
 ### Names in another language
 
-When the names are in another language, `[0x9b5984]` holds the language and step 2 does not read the rows. At 0x603c52 the game opens the English language file eng.lng, then matches the English names of its rows against the same chains (0x603c89 on) and jumps to the checks at 0x6043a9. A row of the language file is a record: a nation, comp or continent by record number, a club through the map `[0xae23fc]` (`season_english.c`). So in another language the game finds Southampton through eng.lng, not through club.dat. A delete that removes a club row but leaves its language rows moves every later name onto the wrong club. Each delete must therefore remove the same row from each `.lng` file of the Data folder. Then the rule for the database rows holds in every language.
+When the names are in another language, `[0x9b5984]` holds the language and step 2 does not read the rows. At 0x603c52 the game opens the English language file eng.lng, then matches the English names of its rows against the same chains (0x603c89 on) and jumps to the checks at 0x6043a9. A row of the language file is a record: a nation, comp or continent by record number, a club through the map `[0xae23fc]` (`season_english.c`). So in another language the game finds Southampton through eng.lng, not through club.dat.
+
+The game keeps the language files in step with the database. At the end of the data load of a new game, `season_lng.c` (`season_lng_fit_temp`) writes each language file again in the database's row order when its counts differ from the database's or it has rows past them. It finds each record's row by its English name. So after a delete the counts differ, the files are written again, and the rule for the database rows holds in every language. Slice 3 proved this with an Italian new game and a French load on a folder with 50 people and 6 clubs deleted.
+
+The fit test compares only the counts. An edit that keeps every count, such as a delete and a create in one write, leaves the old files in place, and each later row then reads the name of another record.
 
 ## Key ids with names but no check
 
