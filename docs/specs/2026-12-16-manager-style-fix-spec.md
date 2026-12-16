@@ -16,7 +16,8 @@ person's record for someone new.
 
 ## Solution
 A new rule option, the manager style fix, off by default. With it on, a computer-run club that appoints a manager
-gives him the style that the game gives a manager of that club on the first day, unless his style is researched.
+gives him the Attacking, Directness and Pressing that the game gives a manager of that club on the first day, unless
+the value is researched.
 The Repair button of a running game can do the same for every computer-run club's current manager, once.
 
 ## User stories
@@ -35,27 +36,45 @@ The Repair button of a running game can do the same for every computer-run club'
 10. As a player who never switches the option on, I want the same game as before, decision for decision.
 
 ## Decisions
-Settled in the interview Q670 to Q689.
+Settled in the interview Q670 to Q692. Q690 to Q692 change the decisions of the interview: where they differ, they win.
 - Rule option `manager_style_fix`, rule id 90, off by default. Options box row "Managers keep a style that fits
   their club", a settings.txt line and a description in the same form as the other rule options. A running game can
   switch it on at any time (Q687). It acts only from then on.
-- Styles covered: Attacking, Directness, Pressing and Motivating (Q673). Tactical Knowledge and ability are not
-  touched.
+- Styles covered: Attacking +0x0e, Directness +0x13 and Pressing +0x1f (Q692). Motivating +0x1b is out: the load
+  rescales it by ability (0x53a8b0), so its value in a running game is on another scale. Tactical Knowledge and ability
+  are not touched.
 - Researched style: a style value that the database gives for the person. A new save part keeps one mark per person
   and attribute. A new game sets the marks from the database. Reusing a retired person's record for a new person
   (player_regen_regenerate_as_non_player 0x7ab340) clears the marks of that record. A save with no part takes the
   marks from the game's database files by person. A record reused before then counts as its old person (Q681, Q682).
-- The refill rule is the game's own load rule (database_player_initialisation 0x535a80), by the club's reputation on
-  the day (Q679, Q680):
-  - A manager at a club of reputation over 6250: Attacking 12 to 20 (13 to 20 over 7750, 13 to 16 for the one nation
-    that the load treats apart), Directness by the same rule as the load, Motivating 8 to 20, Pressing 8 to 20.
-  - Any other blank: the value of the most alike of 250 random staff, alike in ability and in the values he has, as
-    the load does.
-  - It uses the game's own random numbers (Q684).
-- When it acts: when a person becomes the manager of a computer-run club (Q671). Not for the human's club (Q674),
-  not for national teams (Q686). It acts in database_add_staff_to_club 0x53bd10, which sets a club's manager for
-  every staff move. The one other writer of a club's manager, MANAGER_MANAGER::daily_update 0x68f9c0, is checked in
-  slice 2 and covered if it appoints a manager (Q688).
+  A person with no name and birthday match in the database files has no marks, so his values count as not researched
+  (Q690).
+- A non-player record of two staff rows (Shortlist_Manager::value_player_for_club 0x840d80 gives a manager with no
+  record another person's record: 8 in start.sav) is left alone (Q691).
+- The refill rule is the game's own load rule (database_player_initialisation 0x535a80, code 0x537fe0..0x538549), by
+  the club's reputation on the day (Q679, Q680). Each covered value that is not researched counts as blank (0):
+  - Directness when blank, for a person with a nation: 13 - r(14) + r(8) for six nations, else 5 - r(5) + r(7).
+  - A manager at a club of reputation over 6250 gets, for each blank: Attacking 12 to 20 (13 to 20 over 7750, 13 to
+    16 for the one nation that the load treats apart), Directness 7 to 20 (1 to 16 for that nation), Pressing 8 to 20.
+  - Then the most alike of 250 random staff, alike in ability and in his values with those of the step before. Each
+    blank gets that person's value + (ability - his ability) / 10 + r(6) - 3, kept in 1 to 20. Slice 2 found in the
+    code that this step overwrites the values of the step before (they go into the record, the copy goes into a list
+    taken before them, and the list goes back into the record). So a big club's values only steer the choice of the
+    most alike person. The fix does the same.
+  - The likeness counts the first 13 values of the list of 0x53a8b0, the group that 0x53a8b0 counts in its 4th
+    argument. The other 8 are rescaled after the load (mean -28.8 for +0x11 among the English league managers of
+    start.sav), so in a running game they are left out of the score.
+  - It uses the game's own random numbers (Q684), in the order of the load, for the covered values only.
+  The rule is in src/recomp_rt/win/style_fix.h and style_fix_rule.c.
+- When it acts: when a person becomes the manager of a computer-run club while a game runs (Q671). Not for the
+  human's club (Q674), not for national teams (Q686). Slice 2 read every function that stores to club +0xcf. Three
+  appoint a manager in a running game, and each is hooked (Q688): database_add_staff_to_club 0x53bd10,
+  MANAGER_MANAGER::appoint_manager_to_club 0x69ebc0 (stores it itself, at Ghidra line 302) and
+  MANAGER_MANAGER::daily_update 0x68f9c0 (stores it itself for an appointment that reaches its start date, line 475).
+  0x6a4f80 sets it and puts it back for the news of a job offer, 0x68f130 puts back a staff row's link at a new game,
+  and the others clear it.
+- A running game switches the option on with an On button in the game column of the Rules tab, after a confirm (Q687).
+  It stays on in that game.
 - Repair: the Repair button shows while either repair has not run in this save. It runs the Positioning repair if
   that has not run, and the style refill if `manager_style_fix` is on and the refill has not run. A mark in the
   rules part records each (Q689).

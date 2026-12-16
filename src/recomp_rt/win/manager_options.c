@@ -35,6 +35,7 @@
 #include "native.h"
 #include "rules.h"
 #include "manager_options.h"
+#include "style_fix.h"
 
 #define STAFF_TABLE 0xae23bcu
 #define STAFF_COUNT 0xae2364u
@@ -245,7 +246,9 @@ RT_WRAP(0069ebc0, manager_appointed)
         nation = old ? rd32(g_mem, old + CLUB_NATION) : 0;
         if (nation) flags = g_mem[nation + NATION_FLAGS];
     }
+    uint32_t club = rt_arg(0), old = club ? rd32(g_mem, club + CLUB_MANAGER) : 0;
     o_0069ebc0();
     if (nation && !(flags & 3)) g_mem[nation + NATION_FLAGS] = flags;
     if (human_staff && !rt_unwinding) wr32(g_mem, QUICK_REFILL, 1);
+    style_fix_seen(club, old, "appoint manager");     /* issue 289 (style_fix.c) */
 }

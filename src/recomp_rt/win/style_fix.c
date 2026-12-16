@@ -1,0 +1,242 @@
+/* The manager style fix in the game (RULE_MANAGER_STYLE_FIX, issue 289 slice 2; the rule is in style_fix_rule.c and
+ * style_fix.h). With the rule option off nothing here reads or writes game memory.
+ *
+ * The writers of a club's manager (club +0xcf) while a game runs, from the Ghidra C of every function that stores to
+ * +0xcf:
+ *  - database_add_staff_to_club 0x53bd10, cdecl (club, staff, job, date, set link, as player): job 5 or 12 sets it
+ *    when it is free. Wrapped here.
+ *  - MANAGER_MANAGER::appoint_manager_to_club 0x69ebc0, thiscall (club, staff): stores it at 0x69f5b4 (Ghidra line 302)
+ *    with no call of 0x53bd10. Its wrap is in manager_options.c, which calls style_fix_seen.
+ *  - MANAGER_MANAGER::daily_update 0x68f9c0: an appointment that reaches its start date stores it at Ghidra line 475,
+ *    with no call of 0x53bd10 or 0x69ebc0. Wrapped here: the managers of all clubs before and after the day's update,
+ *    and each change that no other hook saw during it is an appointment.
+ *  - MANAGER_MANAGER::post_job_offer_to_human_news 0x6a4f80 sets it to the offered manager and back while it works out
+ *    the news, so the manager is the same after it. MANAGER_MANAGER::init_club_board_records 0x68f130 puts back the
+ *    link of a staff row that names the club (a new game). The others clear it (0x53c190, 0x690890, 0x528540) or are
+ *    no club (0x4701f0 and 0x472a00 store a 2-byte value in another record).
+ * An appointment that gives a club a person other than its manager before, while a game runs (season_game_on), calls
+ * style_fix_rule's refill for a club that is no national team (0x53b900: the last 2 rows per nation of the club table).
+ *
+ * Test count: RECOMP_STYLE_FIX_LOG=1 logs each appointment, and at each daily update compares every club's manager
+ * with the day before; a change to a new manager that no hook saw is "missed". At exit: the counts. It needs no rule
+ * option, and with the option off it only reads memory. */
+#include "win.h"
+#include "rules.h"
+#include "season.h"
+#include "style_fix.h"
+#include "style_marks.h"
+#include "regen_rules_game.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CLUB_TABLE 0xae23b4u
+#define CLUB_TOTAL 0xae235cu
+#define CLUB_SIZE 0x245u
+#define NATIONS 0xae2350u
+#define CLUB_MANAGER 0xcfu
+#define CLUB_REPUTATION 0x80u
+#define STAFF_TABLE 0xae23bcu
+#define STAFF_COUNT 0xae2364u
+#define STAFF_SIZE 0x6eu
+#define HUMAN_ROWS 16u              /* the last rows of the staff table */
+#define STAFF_NATION 0x1au
+#define STAFF_NON_PLAYER 0x69u
+#define NP_TABLE 0xae23c0u
+#define NP_COUNT 0xae2368u
+#define KEY_NATION 0x9cf360u
+static const uint32_t six_nations[6] = {0x9cf2dcu, 0x9cf2e4u, 0x9cf45cu, 0x9cf3e4u, 0x9cf510u, 0x9cf408u};
+
+static int log_on(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *v = getenv("RECOMP_STYLE_FIX_LOG");
+        on = v && *v && strcmp(v, "0");
+    }
+    return on;
+}
+
+static int fix_on(void) { return rule_on(RULE_MANAGER_STYLE_FIX) && season_game_on(); }
+
+/* The index of a club record, or -1. */
+static int64_t club_index(uint32_t club)
+{
+    uint32_t base = rd32(g_mem, CLUB_TABLE), n = rd32(g_mem, CLUB_TOTAL);
+    if (!club || !base || club < base || (club - base) % CLUB_SIZE) return -1;
+    uint32_t i = (club - base) / CLUB_SIZE;
+    return i < n ? (int64_t)i : -1;
+}
+
+static int national(uint32_t club)
+{
+    return (int32_t)rd32(g_mem, club) >= (int32_t)(rd32(g_mem, CLUB_TOTAL) - 2 * rd32(g_mem, NATIONS));
+}
+
+static int human_row(uint32_t staff)
+{
+    uint32_t table = rd32(g_mem, STAFF_TABLE), count = rd32(g_mem, STAFF_COUNT);
+    return count >= HUMAN_ROWS && staff >= table + (count - HUMAN_ROWS) * STAFF_SIZE && staff < table + count * STAFF_SIZE;
+}
+
+/* The index of a non-player record, or -1. */
+static int64_t np_index(uint32_t record)
+{
+    uint32_t base = rd32(g_mem, NP_TABLE);
+    int32_t n = (int32_t)rd32(g_mem, NP_COUNT);
+    if (!record || !base || n <= 0 || record < base || (record - base) % STYLE_ROW) return -1;
+    uint32_t i = (record - base) / STYLE_ROW;
+    return i < (uint32_t)n ? (int64_t)i : -1;
+}
+
+static int shared(uint32_t staff, uint32_t record)
+{
+    uint32_t table = rd32(g_mem, STAFF_TABLE), count = rd32(g_mem, STAFF_COUNT);
+    for (uint32_t s = 0; table && s < count; s++) {
+        uint32_t row = table + s * STAFF_SIZE;
+        if (row != staff && rd32(g_mem, row + STAFF_NON_PLAYER) == record) return 1;
+    }
+    return 0;
+}
+
+static const uint8_t *row_record(void *ctx, int i)
+{
+    (void)ctx;
+    uint32_t table = rd32(g_mem, STAFF_TABLE);
+    uint32_t r = table ? rd32(g_mem, table + (uint32_t)i * STAFF_SIZE + STAFF_NON_PLAYER) : 0;
+    return r ? g_mem + r : NULL;
+}
+
+/* ---- The test count ---- */
+static uint32_t *seen, *day_before, *update_before;
+static uint32_t clubs_room;
+static unsigned long long n_hook, n_refill, n_day_changes, n_missed;
+
+static int room(void)
+{
+    uint32_t n = rd32(g_mem, CLUB_TOTAL);
+    if (n <= clubs_room) return 1;
+    uint32_t *a = realloc(seen, n * sizeof *a), *b = a ? realloc(day_before, n * sizeof *b) : NULL;
+    if (a) seen = a;
+    if (b) day_before = b;
+    uint32_t *c = b ? realloc(update_before, n * sizeof *c) : NULL;
+    if (c) update_before = c;
+    if (!c) return 0;
+    memset(seen + clubs_room, 0, (n - clubs_room) * sizeof *seen);
+    for (uint32_t i = clubs_room; i < n; i++) day_before[i] = rd32(g_mem, rd32(g_mem, CLUB_TABLE) + i * CLUB_SIZE +
+                                                                      CLUB_MANAGER);
+    clubs_room = n;
+    return 1;
+}
+
+static void log_end(void)
+{
+    fprintf(stderr, "recomp: style fix: %llu appointments seen by the hooks, %llu refilled; %llu manager changes seen by "
+            "the daily check, %llu missed by the hooks\n", n_hook, n_refill, n_day_changes, n_missed);
+}
+
+/* ---- Appointments ---- */
+static int in_update;
+
+static void appointed(uint32_t club, uint32_t staff, const char *where)
+{
+    int64_t c = club_index(club);
+    if (c < 0 || !staff) return;
+    int log = log_on(), computer = !national(club) && !human_row(staff);
+    if (log && room()) {
+        static int ended;
+        if (!ended) atexit(log_end), ended = 1;
+        seen[c] = staff;
+        n_hook += computer;
+    }
+    if (!fix_on() || !computer) return;
+    uint32_t record = rd32(g_mem, staff + STAFF_NON_PLAYER);
+    int64_t i = np_index(record);
+    StyleFixPerson p = {0};
+    p.record = i >= 0 ? g_mem + record : NULL;
+    p.marks = i >= 0 ? style_marks_get((uint32_t)i) : 0;
+    uint32_t nation = rd32(g_mem, staff + STAFF_NATION), id = nation ? rd32(g_mem, nation) : 0;
+    p.nation = STYLE_NATION_NONE;
+    if (nation) {
+        p.nation = STYLE_NATION_OTHER;
+        for (int k = 0; k < 6; k++)
+            if (id == rd32(g_mem, six_nations[k])) p.nation = STYLE_NATION_SIX;
+    }
+    p.key_nation = nation && id == rd32(g_mem, KEY_NATION);
+    p.reputation = (int16_t)rd16(g_mem, club + CLUB_REPUTATION);
+    p.rows = (int)rd32(g_mem, STAFF_COUNT);
+    p.row_record = row_record;
+    uint8_t before[3] = {0};
+    if (p.record) before[0] = p.record[0x0e], before[1] = p.record[0x13], before[2] = p.record[0x1f];
+    int why = style_fix_refill(&p, style_marks_needed(), 0, 0, i >= 0 && shared(staff, record), regen_game_random);
+    if (rt_unwinding) return;
+    if (why == STYLE_FIX_DONE) n_refill++;
+    if (log)
+        fprintf(stderr, "recomp: style fix: %s: club %lld (reputation %d) manager row %u, record %lld marks 0x%x: %s"
+                "%d/%d/%d -> %d/%d/%d\n", where, (long long)c, p.reputation,
+                (staff - rd32(g_mem, STAFF_TABLE)) / STAFF_SIZE, (long long)i, p.marks,
+                why == STYLE_FIX_DONE ? "" : "left, ", (int8_t)before[0], (int8_t)before[1], (int8_t)before[2],
+                p.record ? (int8_t)p.record[0x0e] : 0, p.record ? (int8_t)p.record[0x13] : 0,
+                p.record ? (int8_t)p.record[0x1f] : 0);
+}
+
+void style_fix_seen(uint32_t club, uint32_t old, const char *where)
+{
+    if (rt_unwinding || !club || (!log_on() && !fix_on())) return;
+    uint32_t now = rd32(g_mem, club + CLUB_MANAGER);
+    if (now && now != old) {
+        int64_t c = club_index(club);
+        if (in_update && c >= 0 && room()) update_before[c] = now;     /* the daily update's own check skips it */
+        appointed(club, now, where);
+    }
+}
+
+void o_0053bd10(void);
+
+/* database_add_staff_to_club, cdecl (club, staff, job, date, set link, as player). */
+RT_WRAP(0053bd10, style_fix_add_staff)
+{
+    uint32_t club = rt_arg(0);
+    int watch = club && (log_on() || fix_on());
+    uint32_t old = watch ? rd32(g_mem, club + CLUB_MANAGER) : 0;
+    o_0053bd10();
+    if (watch) style_fix_seen(club, old, "add staff");
+}
+
+void o_0068f9c0(void);
+
+/* MANAGER_MANAGER::daily_update, thiscall. */
+RT_WRAP(0068f9c0, style_fix_daily)
+{
+    int log = log_on(), watch = log || fix_on();
+    uint32_t table = rd32(g_mem, CLUB_TABLE), n = rd32(g_mem, CLUB_TOTAL);
+    if (watch && (!table || !room())) watch = 0;
+    if (watch) {
+        for (uint32_t c = 0; c < n; c++) {
+            uint32_t now = rd32(g_mem, table + c * CLUB_SIZE + CLUB_MANAGER);
+            if (log && now != day_before[c]) {
+                uint32_t club = table + c * CLUB_SIZE;
+                if (now && !national(club) && !human_row(now)) {
+                    n_day_changes++;
+                    if (seen[c] != now) {
+                        n_missed++;
+                        fprintf(stderr, "recomp: style fix: missed: club %u has manager row %u, no hook saw it\n", c,
+                                (now - rd32(g_mem, STAFF_TABLE)) / STAFF_SIZE);
+                    }
+                }
+                day_before[c] = now;
+            }
+            update_before[c] = now;
+        }
+    }
+    in_update++;
+    o_0068f9c0();
+    in_update--;
+    if (!watch || rt_unwinding) return;
+    for (uint32_t c = 0; c < n && c < clubs_room; c++) {
+        uint32_t club = table + c * CLUB_SIZE, now = rd32(g_mem, club + CLUB_MANAGER);
+        if (now && now != update_before[c]) appointed(club, now, "daily update");
+        if (rt_unwinding) return;
+    }
+}

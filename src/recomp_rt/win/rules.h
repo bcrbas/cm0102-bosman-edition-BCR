@@ -28,8 +28,8 @@ int rule_value(int id);   /* 0 = off/original; else the value of the row as list
  * or loads, or with no game the value that the next new game gets. */
 int rule_data_value(int id);
 
-/* The one rule option that can go on in a running game: RULE_LONG_GAME_REPAIR (Rules tab, options_screen.c). 1 when it
- * went on. The game's next save holds it. */
+/* The rule options that can go on in a running game: RULE_LONG_GAME_REPAIR and RULE_MANAGER_STYLE_FIX (Q687 of issue
+ * 289), from the Rules tab (options_screen.c). 1 when it went on. The game's next save holds it. */
 int rules_switch_on(int id);
 
 /* ---- The Rules tab ---- */

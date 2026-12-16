@@ -269,6 +269,10 @@ if(NOT WIN32)
     file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/style-marks-test/set")
     get_filename_component(STYLE_MARKS_GAME_DIR "${CM0102_EXE}" DIRECTORY)
     add_test(NAME style_marks COMMAND style_marks_test "${CMAKE_BINARY_DIR}/style-marks-test" "${STYLE_MARKS_GAME_DIR}/Data")
+    # The rule of the manager style fix (issue 289 slice 2).
+    add_executable(style_fix_test tests/rules/test_style_fix.c src/recomp_rt/win/style_fix_rule.c)
+    target_include_directories(style_fix_test PRIVATE src/recomp_rt/win)
+    add_test(NAME style_fix COMMAND style_fix_test)
     # The sums of the transfer, contract and loan rule options (0.8.0 slices 26 and 27).
     add_executable(rule_transfers_test tests/rules/test_transfers_loans.c src/recomp_rt/win/rule_loan_text.c)
     target_include_directories(rule_transfers_test PRIVATE src/recomp_rt/win)
