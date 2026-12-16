@@ -25,7 +25,8 @@
  * change to anything that a released file of the same version holds (a
  * field's name, offset, size, type, count or target, a table, a part, a rule)
  * needs SCHEMA_VERSION + 1, and naming unknown bytes is such a change: it
- * removes an unknown_* field. New keys, records, tables, table ids, parts at
+ * removes an unknown_* field (so new names go into a named record, see
+ * named_records below). New keys, records, tables, table ids, parts at
  * the end of a table and save parts keep the version, and so do notes. So a
  * table or part whose layout is not known leaves its key out (never null):
  * a later layout is then a new key (VERSION_RULE below, in the file's about
@@ -46,8 +47,10 @@
 #define VERSION_RULE                                                                       \
     "Version rule: an app of schema_version n reads every file of version n and ignores keys it does "  \
     "not know. Within one version a later game release only adds: keys at the top level and in save, "   \
-    "records, tables, types, sectioned parts, table ids and parts at the end of a table's lists, and the " \
-    "database or save key of a table whose layout became known. A table, part or record whose layout is " \
+    "records, tables, types, sectioned parts, table ids and parts at the end of a table's lists, named "    \
+    "records at the end of a list of named_records, the database or save key of a table whose layout "     \
+    "became known, and in text_files: files, keys of a file, line types, and names at the end of a file's " \
+    "injury lists; a new kind or applied value is no addition. A table, part or record whose layout is "  \
     "not known has no key, never null, so a later layout is an addition. Notes (note, *_note) and this "  \
     "text may be reworded but say the same about the bytes. Any other change (a key in a record, field, "  \
     "section or sectioned part, a field's name, offset, size, type, count or target, a section, a value) " \
@@ -311,6 +314,259 @@ static void put_record(s32 r, bool last)
     put("      ]\n    }%s\n", last ? "" : ",");
 }
 
+/*
+ * Named records (Bosman Editor full spec, slice G1, 15 December 2026). A
+ * name for bytes that a record calls unknown_* is a change of that record,
+ * so it would need SCHEMA_VERSION + 1. Instead the names go into a new
+ * record, <record>_names_<n>, of the same size: the fields of the record,
+ * with each unknown_* field split into the named fields inside it and the
+ * bytes still not known (unknown_<offset>). Every other field stays as it
+ * is. The top-level key named_records lists, for each record, its named
+ * records, the last the most complete; a later release adds a record at
+ * the end of the list. An app that knows named_records reads a table's
+ * rows with the last record of the list, the same bytes. The names come
+ * from the readers of the original (cm0102.exe 3.9.68), and the research
+ * of slice G1 cites them (docs/research/2026-12-15-named-bytes.md).
+ */
+typedef struct {
+    const char *name;
+    s32 offset, size;
+    s32 type;                 /* enum db_type */
+    s32 count;
+    const char *target;       /* a link's table */
+    const char *note;
+} named_field_t;
+
+#define NF(n, o, s, t, c) {n, o, s, DB_TYPE_##t, c, NULL, NULL}
+#define NFN(n, o, s, t, c, note) {n, o, s, DB_TYPE_##t, c, NULL, note}
+#define NL(n, o, target) {n, o, 4, DB_TYPE_LINK, 1, target, NULL}
+
+static const named_field_t staff_history_names[] = {
+    NFN("year", 0x08, 2, S16, 1, "the year the season starts: 2000 is 2000/01 on the player's History screen "
+        "(0x7bfd50 reads it as s16 and keeps the rows before the game's start year)"),
+    NFN("on_loan", 0x0e, 1, U8, 1, "not 0: the History screen shows Loan on the row (0x7bfd50); the data holds 0 "
+        "or 255"),
+    NFN("apps", 0x0f, 1, U8, 1, "league appearances (Apps on the History screen; 0x7bfd50 sums them per club)"),
+    NFN("goals", 0x10, 1, U8, 1, "league goals (Gls on the History screen; 0x7bfd50 clears it when apps is 0)"),
+};
+
+static const named_field_t staff_comp_history_names[] = {
+    {"award", 0x04, 4, DB_TYPE_LINK, 1, "staff_comp", "the award (staff comp) of the row"},
+    NF("year", 0x08, 2, S16, 1),
+    NL("winner_first_name", 0x0a, "first_name"),
+    NL("winner_second_name", 0x0e, "second_name"),
+    NL("winner", 0x12, "staff"),
+    NFN("winner_points", 0x16, 4, S32, 1, "votes or goals, 0 when the award has none"),
+    NL("runner_up_first_name", 0x1a, "first_name"),
+    NL("runner_up_second_name", 0x1e, "second_name"),
+    NL("runner_up", 0x22, "staff"),
+    NF("runner_up_points", 0x26, 4, S32, 1),
+    NL("third_first_name", 0x2a, "first_name"),
+    NL("third_second_name", 0x2e, "second_name"),
+    NL("third", 0x32, "staff"),
+    NF("third_points", 0x36, 4, S32, 1),
+};
+
+static const named_field_t comp_history_names[] = {
+    NFN("year", 0x08, 2, S16, 1, "the year on the competition's History screen: for a club competition "
+        "the year the season ends (2002 is 2001/02), for a nation competition the year of the tournament"),
+};
+
+static const named_field_t nation_names[] = {
+    NFN("sub_region", 0x075, 1, S8, 1, "an area number, 1 to 24 in the data (0 for old nations): 6 Caribbean, 7 "
+        "Central America (the CONCACAF entrants of 0x916250), 24 Spain; friendlies, tours and scouts compare it "
+        "(0x5c4cb0, 0x83f3a0)"),
+    NFN("region", 0x076, 1, S8, 1, "0 to 14, the region names of 0x616f20 (14 UK & Ireland)"),
+    NFN("language_1", 0x077, 1, S8, 1, "a language number (0x7c6830)"),
+    NF("language_2", 0x078, 1, S8, 1),
+    NF("language_3", 0x079, 1, S8, 1),
+    NFN("state_of_development", 0x07e, 1, S8, 1, "1 developed, 2 developing, 3 poor, 0 not set (player value "
+        "0x4d0c60)"),
+    NFN("eu_membership", 0x07f, 1, S8, 1, "2: EU or EEA for the game, its people are EU nationals for the non-EU "
+        "rules and work permits (0x53d740); 1: not; 0: not set. Andorra, San Marino and the Faroe Islands hold 2 "
+        "in the data. 0x53d740 also counts Switzerland as EU by its id, whatever this byte holds"),
+    NFN("game_importance", 0x084, 1, S8, 1, "1 for the top nations to 4 for minor ones in the data, 0 not set; "
+        "the code only sends tours to nations below 3 (0x5c4680)"),
+    NFN("league_standard", 0x085, 1, S8, 1, "1 to 20, 0 not set (player value 0x4d0c60)"),
+    NFN("number_of_clubs", 0x086, 2, S16, 1, "the clubs of the nation in the database"),
+    NFN("number_of_staff", 0x088, 4, S32, 1, "the staff of the nation in the database"),
+    NFN("reputation", 0x08e, 2, S16, 1, "0 to 10000"),
+    NFN("fifa_ranking_points", 0x0a8, 8, F64, 1, "the points at the start (0x5d5f20 copies them into "
+        "fifa_points_past at the first update)"),
+    NFN("fifa_points_past", 0x0b0, 40, F64, 5, "the five past years, oldest first (0x5d5f20); 0 in the data"),
+    NFN("fifa_points_this_year", 0x0d8, 8, F64, 1, "0 in the data"),
+    NFN("uefa_coefficients", 0x0e0, 48, F64, 6, "six seasons, oldest first, the last the season just played: "
+        "the ranking and the UEFA Coefficients screen use the sum of the first five (0x903b50, 0x49c740), and at "
+        "the end of a season 0x903b50 moves them down one and writes the new season last"),
+    NFN("fifa_matches_this_year", 0x121, 1, S8, 1, "0 in the data (0x5d5f20)"),
+};
+
+static const named_field_t stadium_names[] = {
+    NFN("name_gender", 0x37, 1, S8, 1, "the grammar of the name in other languages (0x49db00); -1 in the data"),
+    NFN("capacity", 0x3c, 4, S32, 1, "the capacity on the club's Finances & Info screen (0x4612e6)"),
+    NFN("seating_capacity", 0x40, 4, S32, 1, "all seater on that screen when it equals capacity"),
+    NFN("expansion_capacity", 0x44, 4, S32, 1, "the capacity the club may grow the stadium to (0x59cfa0)"),
+    NFN("retractable_roof", 0x4c, 1, U8, 1, "not 0: with retractable roof on that screen"),
+    NFN("under_soil_heating", 0x4d, 1, U8, 1, "not 0: with under-soil heating on that screen"),
+};
+
+static const named_field_t city_names[] = {
+    NFN("name_gender", 0x1e, 1, S8, 1, "the grammar of the name in other languages; -1 in the data"),
+    NFN("latitude", 0x23, 8, F64, 1, "degrees (0x53fd40)"),
+    NFN("longitude", 0x2b, 8, F64, 1, "degrees (0x53fd40)"),
+    NFN("attraction", 0x33, 1, U8, 1, "0 to 20, how much staff want a job there (0x844780)"),
+    NFN("weather_region", 0x34, 4, S32, 1, "a row of the table of weather.cfg, not a link (0x923010)"),
+};
+
+static const named_field_t official_names[] = {
+    NFN("date_of_birth", 0x0c, 8, DATE, 1, "the game retires officials from 41, all at 46 (0x79cee0)"),
+    NFN("current_ability", 0x1e, 2, S16, 1, "1 to 200 (0x6e9470, 0x79caa0)"),
+    NFN("potential_ability", 0x20, 2, S16, 1, "1 to 200 (0x79caa0)"),
+    NFN("reputation", 0x22, 2, S16, 1, "1 to 200; leagues pick officials by it (0x79d480)"),
+    NFN("allowing_flow", 0x24, 1, S8, 1, "1 to 20 (0x6e9820)"),
+    NFN("discipline", 0x25, 1, S8, 1, "1 to 20: Harshness on the Official Stats screen is Harsh from 19, "
+        "Strict from 13, Fair from 6, else Lenient (0x79b6f3)"),
+    NFN("refereeing", 0x28, 1, S8, 1, "1 to 20 (0x6e9540)"),
+    NFN("running_line", 0x29, 1, S8, 1, "1 to 20 (0x6ea7e4)"),
+};
+
+#define NAMED(r, f, note) {r, r "_names_1", f, COUNT(f), note}
+static const struct {
+    const char *record;       /* the record that the names fill in */
+    const char *named;        /* the named record */
+    const named_field_t *fields;
+    s32 count;
+    const char *note;
+} named_records[] = {
+    NAMED("nation", nation_names, NULL),
+    NAMED("stadium", stadium_names, "stadium_48 is the nearby stadium: League::draw_team_order (0x687151) keeps "
+          "two clubs whose stadiums point at each other from both playing at home on one day"),
+    NAMED("official", official_names, NULL),
+    NAMED("staff_history", staff_history_names, "a row of a career: the staff, the season, the club and the "
+          "league numbers, as the player's History screen shows them (0x7bfd50)"),
+    NAMED("staff_comp_history", staff_comp_history_names, "the first three places of an award in a year. "
+          "The game only loads and saves the table and moves the staff ids when it removes staff (0x524d70): "
+          "no screen shows it. 281 rows of the 3.9.68 data hold large negative values in award, not ids"),
+    NAMED("comp_history", comp_history_names, NULL),
+    NAMED("city", city_names, NULL),
+};
+
+#define MAX_NAMED_FIELDS (MAX_FIELDS * 2)
+
+/*
+ * The fields of a named record: the fields of the record, with each
+ * unknown_* field that holds named fields split into them and the bytes
+ * left (unknown_<offset in hex>, u8). Returns the count, or -1 when a named
+ * field is not inside one unknown_* field or two named fields overlap.
+ * The names of the bytes left are kept in `names` (16 bytes each).
+ */
+static s32 named_fields(s32 k, db_schema_field_t *out, char (*names)[16], s32 *record_size)
+{
+    db_schema_field_t f[MAX_FIELDS];
+    s32 r, n, m = 0, used = 0;
+    s32 form = -1;
+
+    for (r = 0; r < COUNT(records); r++) {
+        if (strcmp(records[r].name, named_records[k].record) == 0) form = records[r].form;
+    }
+    n = database_schema_fields(form, f, MAX_FIELDS, record_size);
+    if (n <= 0) return -1;
+    for (s32 i = 0; i < n; i++) {
+        s32 at = f[i].offset, end = f[i].offset + f[i].size;
+        bool split = false;
+
+        if (strncmp(f[i].name, "unknown_", 8) == 0) {
+            for (s32 j = 0; j < named_records[k].count; j++) {
+                const named_field_t *x = &named_records[k].fields[j];
+                if (x->offset >= at && x->offset < end) split = true;
+            }
+        }
+        if (!split) {
+            if (m >= MAX_NAMED_FIELDS) return -1;
+            out[m++] = f[i];
+            continue;
+        }
+        while (at < end) {
+            const named_field_t *x = NULL;
+            s32 next = end;
+
+            for (s32 j = 0; j < named_records[k].count; j++) {
+                const named_field_t *y = &named_records[k].fields[j];
+                if (y->offset == at) x = y;
+                else if (y->offset > at && y->offset < next) next = y->offset;
+            }
+            if (m >= MAX_NAMED_FIELDS) return -1;
+            if (x) {
+                if (x->offset + x->size > end) return -1;
+                out[m].name = x->name;
+                out[m].offset = x->offset;
+                out[m].size = x->size;
+                out[m].type = x->type;
+                out[m].count = x->count;
+                out[m].target = -1;
+                out[m].native = 0;
+                if (x->type == DB_TYPE_LINK) {
+                    out[m].target = -2;           /* by name: named_target */
+                }
+                at += x->size;
+                used++;
+            } else {
+                /* The bytes left keep the unknown_<offset> name only when no field of the record has that name
+                   with another size: unknown_11d of 4 bytes, where the record has unknown_11d of 5, is
+                   unknown_11d_4. */
+                snprintf(names[m], 16, *record_size > 0xff ? "unknown_%03x" : "unknown_%02x", at);
+                if (at == f[i].offset && next - at != f[i].size) {
+                    snprintf(names[m], 16, *record_size > 0xff ? "unknown_%03x_%d" : "unknown_%02x_%d", at,
+                             next - at);
+                }
+                out[m].name = names[m];
+                out[m].offset = at;
+                out[m].size = next - at;
+                out[m].type = DB_TYPE_U8;
+                out[m].count = next - at;
+                out[m].target = -1;
+                out[m].native = 0;
+                at = next;
+            }
+            m++;
+        }
+    }
+    return used == named_records[k].count ? m : -1;
+}
+
+/* The named field of a field of a named record, or NULL for a field of the record. */
+static const named_field_t *named_field(s32 k, const char *name)
+{
+    for (s32 j = 0; j < named_records[k].count; j++) {
+        if (named_records[k].fields[j].name == name) return &named_records[k].fields[j];
+    }
+    return NULL;
+}
+
+static void put_named_record(s32 k, bool last)
+{
+    db_schema_field_t f[MAX_NAMED_FIELDS];
+    char names[MAX_NAMED_FIELDS][16];
+    s32 size, n = named_fields(k, f, names, &size);
+
+    put("    \"%s\": {\n      \"size\": %d,\n", named_records[k].named, size);
+    put("      \"note\": \"the record %s with names for some of its unknown bytes (named_records)%s%s\",\n",
+        named_records[k].record, named_records[k].note ? ". " : "",
+        named_records[k].note ? named_records[k].note : "");
+    put("      \"fields\": [\n");
+    for (s32 i = 0; i < n; i++) {
+        const named_field_t *x = named_field(k, f[i].name);
+
+        put("        {\"name\": \"%s\", \"offset\": %d, \"size\": %d, \"type\": \"%s\", \"count\": %d",
+            f[i].name, f[i].offset, f[i].size, type_names[f[i].type], f[i].count);
+        if (x && x->type == DB_TYPE_LINK) put(", \"target\": \"%s\"", x->target);
+        else if (f[i].type == DB_TYPE_LINK) put(", \"target\": \"%s\"", table_name(f[i].target));
+        if (x && x->note) put(", \"note\": \"%s\"", x->note);
+        put("}%s\n", i + 1 < n ? "," : "");
+    }
+    put("      ]\n    }%s\n", last ? "" : ",");
+}
+
 static void put_formats(u32 mask)
 {
     const char *sep = "";
@@ -402,6 +658,7 @@ static void put_sections(const section_t *sec, s32 n, s32 indent)
 }
 
 static void put_editor_parts(void);     /* slice 2, below */
+static void put_player_setup(void);     /* editor slice G2, below */
 
 static void write_schema(void)
 {
@@ -442,7 +699,20 @@ static void write_schema(void)
     put("  },\n");
 
     put("  \"records\": {\n");
-    for (s32 r = 0; r < COUNT(records); r++) put_record(r, r + 1 == COUNT(records));
+    for (s32 r = 0; r < COUNT(records); r++) put_record(r, false);
+    for (s32 k = 0; k < COUNT(named_records); k++) put_named_record(k, k + 1 == COUNT(named_records));
+    put("  },\n");
+
+    put("  \"named_records_note\": \"names for unknown bytes, added within schema version 1: for a record, the "
+        "named records of the same size, the last one the most complete. Each holds the fields of the record, with "
+        "unknown fields split into named fields and the bytes still unknown. An app that knows named_records reads the "
+        "rows of a table with the last named record of its record. A later release adds a named record at the end of "
+        "a list, which keeps every named field of the one before\",\n");
+    put("  \"named_records\": {\n");
+    for (s32 k = 0; k < COUNT(named_records); k++) {
+        put("    \"%s\": [\"%s\"]%s\n", named_records[k].record, named_records[k].named,
+            k + 1 < COUNT(named_records) ? "," : "");
+    }
     put("  },\n");
 
     put("  \"tables\": {\n");
@@ -558,7 +828,8 @@ static void write_schema(void)
         put("        ]\n      }%s\n", p + 1 < COUNT(sectioned_parts) ? "," : "");
     }
     put("    }\n");
-    put("  }\n");
+    put("  },\n");
+    put_player_setup();                   /* editor slice G2: player_setup.cfg */
     put("}\n");
 }
 
@@ -668,6 +939,46 @@ static s32 check_layouts(void)
                 printf("FAIL  player ratings: no field %s of its size\n", want);
                 bad++;
             }
+        }
+    }
+    for (s32 k = 0; k < COUNT(named_records); k++) {
+        db_schema_field_t g[MAX_NAMED_FIELDS];
+        char names[MAX_NAMED_FIELDS][16];
+        s32 size, end = 0, n = named_fields(k, g, names, &size);
+
+        if (n <= 0) {
+            printf("FAIL  %s: a named field is not inside one unknown field of %s\n", named_records[k].named,
+                   named_records[k].record);
+            bad++;
+            continue;
+        }
+        for (s32 i = 0; i < n; i++) {
+            const named_field_t *x = named_field(k, g[i].name);
+            s32 tsize = g[i].type == DB_TYPE_F64 || g[i].type == DB_TYPE_DATE || g[i].type == DB_TYPE_S64 ? 8
+                        : g[i].type == DB_TYPE_S16 || g[i].type == DB_TYPE_U16 ? 2
+                        : g[i].type == DB_TYPE_S8 || g[i].type == DB_TYPE_U8 || g[i].type == DB_TYPE_TEXT ? 1 : 4;
+            bool target_ok = !x || x->type != DB_TYPE_LINK;
+
+            for (s32 t = 0; x && x->type == DB_TYPE_LINK && x->target && t < COUNT(tables); t++) {
+                if (strcmp(tables[t].name, x->target) == 0) target_ok = true;
+            }
+            if (g[i].offset != end || (g[i].type != DB_TYPE_TEXT && g[i].size != tsize * g[i].count) || !target_ok) {
+                printf("FAIL  %s: field %d (%s)\n", named_records[k].named, i, g[i].name);
+                bad++;
+                end = size;               /* one failure line */
+                break;
+            }
+            for (s32 j = 0; j < i; j++) {
+                if (strcmp(g[j].name, g[i].name) == 0) {
+                    printf("FAIL  %s: two fields named %s\n", named_records[k].named, g[i].name);
+                    bad++;
+                }
+            }
+            end += g[i].size;
+        }
+        if (end != size) {
+            printf("FAIL  %s: the fields cover %d of %d bytes\n", named_records[k].named, end, size);
+            bad++;
         }
     }
     if (database_check_layouts() != 0) {
@@ -867,6 +1178,247 @@ static int dump_database(const char *data, const char *dir)
     }
     fclose(list);
     return 0;
+}
+
+/* Editor slice G2 (2026-12-15-bosman-editor-full-spec.md): player_setup.cfg, where a database keeps injuries at the
+   start, international retirement, loans and agreed future transfers. No .dat table holds them. The game reads the
+   file at a new game: player_setup_cfg_load 0x7a30c0 calls player_setup_apply_line 0x7a3a10 for each line. The
+   keywords come from player_setup_type_from_name 0x7a3140, the injury names from 0x7a32e0 (listed by
+   tools/research/player_setup_injuries.py). Research and proof: docs/research/2026-12-15-player-setup-cfg.md.
+   tests/schema/version_check.py lets text_files, each file, its line_types and its injuries grow within a version. */
+typedef struct {
+    const char *name;
+    s32 compared;            /* the length of the strncmp of 0x7a32e0 */
+    s32 id;
+} setup_injury_t;
+
+static const setup_injury_t setup_injuries[] = {
+    {"COLD", 4, 0},
+    {"FLU", 3, 1},
+    {"VIRUS", 5, 2},
+    {"FOOD_POISONING", 10, 3},
+    {"SERIOUS_VIRAL_INFECTION", 10, 4},
+    {"TWISTED_ANKLE", 10, 5},
+    {"SPRAINED_ANKLE", 10, 6},
+    {"DAMAGED_FOOT", 10, 7},
+    {"STUBBED_TOE", 10, 8},
+    {"DAMAGED_HEEL", 10, 9},
+    {"BROKEN_TOE", 10, 10},
+    {"STRAINED_ANKLE_LIG", 15, 11},
+    {"DAMAGED_ACHILLES_TEN", 15, 12},
+    {"CHEMOTHERAPY", 10, 80},
+    {"TORN_ANKLE_LIG", 10, 13},
+    {"BROKEN_ANKLE", 10, 14},
+    {"BROKEN_FOOT", 10, 15},
+    {"BRUISED_SHIN", 10, 16},
+    {"CALF_STRAIN", 10, 17},
+    {"TORN_CALF_MUSCLE", 10, 18},
+    {"GASHED_LEG_1", 10, 19},
+    {"SHIN_SPLINTS", 10, 20},
+    {"BROKEN_LEG_1", 10, 21},
+    {"TWISTED_KNEE", 10, 22},
+    {"STRAINED_KNEE_LIG", 10, 23},
+    {"DAMAGED_KNEE_CAP", 10, 24},
+    {"TORN_KNEE_LIG", 10, 26},
+    {"DAMAGED_CRUCIATE_LIG", 10, 27},
+    {"PULLED_HAMSTRING", 10, 28},
+    {"BRUISED_THIGH", 10, 29},
+    {"THIGH_STRAIN", 10, 30},
+    {"TORN_HAMSTRING", 10, 31},
+    {"DEAD_LEG", 10, 32},
+    {"GROIN_STRAIN", 10, 35},
+    {"TORN_GROIN_MUSCLE", 10, 36},
+    {"HIP_INJURY", 5, 37},
+    {"BROKEN_PELVIS", 10, 38},
+    {"BRUISED_RIB", 10, 39},
+    {"CHEST_INJURY", 10, 40},
+    {"BACK_STRAIN", 10, 41},
+    {"FRACTURED_RIBS", 14, 42},
+    {"BROKEN_RIBS", 10, 43},
+    {"SLIPPED_DISC", 10, 44},
+    {"DAMAGED_SPINE", 10, 45},
+    {"STUBBED_FINGER", 10, 46},
+    {"CUT_HAND", 5, 47},
+    {"BROKEN_FINGER", 10, 48},
+    {"BROKEN_HAND", 10, 49},
+    {"SPRAINED_WRIST", 10, 50},
+    {"DAMAGED_ELBOW", 10, 52},
+    {"FRACTURED_WRIST", 15, 53},
+    {"GASHED_ARM", 5, 54},
+    {"FRACTURED_ARM", 13, 55},
+    {"BROKEN_WRIST", 10, 56},
+    {"BROKEN_ARM", 10, 57},
+    {"DAMAGED_SHOULDER", 10, 58},
+    {"DISLOCATED_SHOULDER", 10, 59},
+    {"BROKEN_SHOULDER", 10, 60},
+    {"STRAINED_NECK", 10, 61},
+    {"DAMAGED_NECK", 10, 62},
+    {"BROKEN_COLLARBONE", 10, 63},
+    {"BRUISED_HEAD", 10, 64},
+    {"FACIAL_INJURY", 10, 65},
+    {"BRUISED_JAW", 10, 67},
+    {"CONCUSSION", 5, 68},
+    {"BROKEN_NOSE", 5, 69},
+    {"FRACTURED_JAW", 13, 70},
+    {"FRACTURED_CHEEKBONE", 19, 72},
+    {"ARTHRITIS", 8, 76},
+};
+
+/* Names in the game's list that give another injury: the compare of 0x7a32e0 is shorter than the name. */
+static const setup_injury_t setup_injury_aliases[] = {
+    {"DAMAGED_KNEE_CART", 10, 24},
+    {"GASHED_LEG_2", 10, 19},
+    {"BROKEN_LEG_2", 10, 21},
+    {"GASHED_HEAD", 5, 54},
+    {"DISLOCATED_JAW", 10, 59},
+    {"BROKEN_CHEEKBONE", 10, 69},
+    {"BROKEN_JAW", 10, 69},
+};
+
+typedef struct {
+    const char *name;
+    s32 mask;                /* the bit of 0x7a3140 */
+    const char *applied;
+    const char *fields;      /* JSON objects of the extra fields, "" for none */
+    const char *note;
+} setup_type_t;
+
+#define SETUP_CLUB(n) "{\"name\": \"" n "\", \"kind\": \"club\", \"bytes_compared\": 51}"
+#define SETUP_DATE(n) "{\"name\": \"" n "\", \"kind\": \"day_month_year\"}"
+#define SETUP_NUMBER(n) "{\"name\": \"" n "\", \"kind\": \"number\"}"
+
+static const setup_type_t setup_types[] = {
+    {"INJURY", 1, "start",
+     "{\"name\": \"injury\", \"kind\": \"text\", \"note\": \"a name of injuries, or PERMANENT_ or FUTURE_PERMANENT_ "
+     "before a name\"}, {\"name\": \"level\", \"kind\": \"number\", \"note\": \"one signed byte, -128 to 127 "
+     "(0x62d250 takes the low byte). The game reads it only after a name that starts with PERMANENT_ or "
+     "FUTURE_PERMANENT_ (0x7a4430..0x7a44c4), and then it must be there: without it the injury is 75 and not "
+     "permanent, or the level is undefined (0x7a444d). An app writes 0 after a plain name. FUTURE_PERMANENT_: 0 "
+     "stores nothing, a positive level is stored as it is, a negative one is a chance (random(-level / 10) must "
+     "be 0, then level 1 is stored; the 3.9.68 file uses -20 and -30), and only some injuries can be stored "
+     "(0x62d317..0x62d3d2). PERMANENT_: the level is used at 0x62d8ea..0x62da3c, a negative one again as a "
+     "chance; what a positive one does is not known\"}",
+     "the player is injured from the start (Injury::add_injury 0x62d250). The game sets the length from the injury's "
+     "base days with a random part for physio, age and injury proneness. FUTURE_PERMANENT_ only stores a recurring "
+     "injury and its level. The person needs player data"},
+    {"INT_RETIREMENT", 4, "national_teams", "",
+     "the player has retired from international football. The game only makes his nation's national side a "
+     "disliked club of his preferences row (0x7a4a30 calls 0x547e70): it fills a free slot of preferences.clubs 3 "
+     "to 5, or a random one when all three are full. Nothing happens when he has no preferences row or is one of "
+     "the side's favourite staff; when the side is one of his favourite clubs (preferences.clubs 0 to 2) the game "
+     "only clears that one. A person with no nation gives an error box (0x53b3d0). A database can hold the same "
+     "state in staff.dat: staff_file.preferences_clubs 3 to 5"},
+    {"LOAN", 0x10, "start", SETUP_CLUB("to_club") ", " SETUP_DATE("start") ", " SETUP_DATE("end"),
+     "the player is on loan at to_club from start to end (TRANSFER_MANAGER::add_config_loan 0x8bf400). The game "
+     "signs it only when start is on or before the game date and end on or after it, to_club has fewer than 50 "
+     "players, and the player has a contract and no loan. A contract that ends before the loan is moved to the "
+     "loan's end"},
+    {"FUTURE_TRANSFER", 8, "start",
+     SETUP_CLUB("to_club") ", " SETUP_DATE("date") ", " SETUP_NUMBER("fee") ", " SETUP_NUMBER("wage") ", "
+     SETUP_NUMBER("contract_years"),
+     "the player joins to_club on date (0x8bf060, then the dated future transfers 0x8cb9a0). fee -1 is the "
+     "player's value, wage -1 the game's own wage (0x8bf21b); contract_years at most 10, below 1 a random 2 to 5. "
+     "A player who already has an offer gets an Error box and the line is skipped. The person needs player data"},
+    {"RETIREMENT", 0x200, "before_start", SETUP_DATE("date"),
+     "the person retires on date (PLAYER_REGEN::add_retirement 0x7a8510)"},
+    {"DRUGS", 0x100, "before_start", SETUP_DATE("end"), "a ban for drugs to end (ban type 5)"},
+    {"NANDROLONE", 0x100, "before_start", SETUP_DATE("end"), "the same as DRUGS"},
+    {"MISCONDUCT", 0x1000, "before_start", SETUP_DATE("end"), "a ban for misconduct to end (ban type 3)"},
+    {"FALSE_PASSPORT", 0x800, "before_start", SETUP_DATE("end"), "a ban for a false passport to end (ban type 6)"},
+    {"MANAGER_CONF", 2, "start", SETUP_NUMBER("confidence"),
+     "the board's confidence in the club's manager (0x7a46a6); the person is the manager of club"},
+    {"AWOL", 0x40, "never", "", "no effect in a game"},
+    {"ARSE", 0x20, "start", "", "a flag of the game's own data"},
+    {"PRESET_TACTICS", 0x2000, "start", "", "a flag of the game's own data"},
+    {"COLOURBLIND", 0x400, "front_end", "", "a flag of the game's own data"},
+    {"GERMAN", 0x80, "front_end", "", "a flag of the game's own data"},
+};
+
+#undef SETUP_CLUB
+#undef SETUP_DATE
+#undef SETUP_NUMBER
+
+static void put_setup_injuries(const char *key, const setup_injury_t *list, s32 n)
+{
+    put("      \"%s\": [\n", key);
+    for (s32 i = 0; i < n; i++) {
+        put("        {\"name\": \"%s\", \"bytes_compared\": %d, \"id\": %d}%s\n", list[i].name, list[i].compared,
+            list[i].id, i + 1 < n ? "," : "");
+    }
+    put("      ]");
+}
+
+static void put_player_setup(void)
+{
+    put("  \"text_files\": {\n");
+    put("    \"note\": \"text files of a database. A database folder may hold its own copy of each; without one the "
+        "game reads the file of its own Data folder (files.c data_dir_swap)\",\n");
+    put("    \"player_setup.cfg\": {\n");
+    put("      \"note\": \"the injuries at the start, international retirements, loans, agreed future transfers, "
+        "bans and retirements of a database. No .dat table holds injuries, loans or future transfers. The game "
+        "reads the file at a new game (0x7a30c0, each line 0x7a3a10), and the flags COLOURBLIND and GERMAN at each "
+        "program start: a save keeps the result, not the file\",\n");
+    put("      \"text_encoding\": \"windows-1252\",\n");
+    put("      \"line_end\": \"\\r\\n\",\n");
+    put("      \"line_note\": \"one entry a line: person_fields, then the fields of its line type, in that order. A "
+        "text or club field is text between two double quotes, with no double quote and no # in it (there is no "
+        "escape), and leading spaces in it are dropped (0x7a50b1). A number or day_month_year field stands "
+        "without quotes. Fields are parted by one space. Leading spaces and tabs and blank lines are skipped "
+        "(0x90cba0). A # starts a comment to the end of the line but does not end the line, so an app writes # "
+        "only at the start of a line. The byte 0xff (y with diaeresis in windows-1252) ends the file, so no field "
+        "may hold it. A quoted field is at most 99 bytes. The line count of the file's own header is not read. "
+        "A line is at most 999 bytes. An app "
+        "keeps every line it does not change as it is, comments and unknown types too, and writes at most one "
+        "line of a type for one person. The game skips a line it cannot apply with no message (report mode "
+        "-verifyplcfg shows boxes), except the boxes of FUTURE_TRANSFER and INT_RETIREMENT\",\n");
+    put("      \"person_fields\": [\n");
+    put("        {\"name\": \"type\", \"kind\": \"text\", \"note\": \"a key of line_types, upper case as "
+        "written\"},\n");
+    put("        {\"name\": \"first_name\", \"kind\": \"text\", \"bytes_compared\": 26},\n");
+    put("        {\"name\": \"common_name\", \"kind\": \"text\", \"bytes_compared\": 26},\n");
+    put("        {\"name\": \"second_name\", \"kind\": \"text\", \"bytes_compared\": 26},\n");
+    put("        {\"name\": \"club\", \"kind\": \"club\", \"bytes_compared\": 51}\n");
+    put("      ],\n");
+    put("      \"person_note\": \"the person is the first staff whose first, common and second names equal the "
+        "three name fields (0x7a50f0): case counts, only the first 26 bytes are compared, and an empty field "
+        "matches any name. With a club, the game looks in that club's squad, then at its manager; with an empty "
+        "club it looks through every staff row in order (0x7a52e1), free agents included, so an empty club is "
+        "the only way to name a free agent. No match: the line is skipped. Two matches: the first wins. The squad "
+        "search compares the names of each squad player with no check for a missing name (0x7a518e; the search "
+        "of every row has one, 0x7a530a), so a common_name that is not empty may stop the game at a squad player "
+        "with no common name\",\n");
+    put("      \"kinds_note\": \"text: quoted text. club: quoted, club.name of the club or national side exactly as "
+        "the database holds it, first 51 bytes compared, case counts. number: a whole number, - before a negative "
+        "one. day_month_year: three numbers parted by spaces, day (1 to 31), month (1 to 12) and year, written "
+        "with four digits; the day is not checked against the month (31 2 is 3 March, 0x549f70). A year of 0 to 9 "
+        "means 2000 to 2009 and 10 to 99 means 1910 to 1999. The year must be 1980 to 2010 (a ban's end: at most "
+        "2010 and not before the year of the game); the rule option far_future_transfers lifts the last year of "
+        "FUTURE_TRANSFER. In a game that starts after 2001 the Bosman Edition moves the years of a database's own "
+        "file by the rule of its contract ends (src/recomp_rt/win/player_setup.c), so a database of a later "
+        "season keeps the years of a 2001 start: an app writes the real year less the database's contract shift "
+        "(season_dates_contract_shift, src/recomp_rt/win/season_dates.c: 0 for a database of 2001, D - 2001 for an "
+        "Update Team database of season D). fee and wage: the money of staff.value and staff.wage\",\n");
+    put("      \"applied_note\": \"start: on the start date of the game, after the random starting injuries; "
+        "before_start: before the game plays the days that lead up to the start date; national_teams: when the "
+        "national teams are made; front_end: at each start of the program; never: only in report mode\",\n");
+    put("      \"line_types\": {\n");
+    for (s32 i = 0; i < COUNT(setup_types); i++) {
+        put("        \"%s\": {\"mask\": %d, \"applied\": \"%s\", \"fields\": [%s], \"note\": \"%s\"}%s\n",
+            setup_types[i].name, setup_types[i].mask, setup_types[i].applied, setup_types[i].fields,
+            setup_types[i].note, i + 1 < COUNT(setup_types) ? "," : "");
+    }
+    put("      },\n");
+    put("      \"injuries_note\": \"injuries: the names that give their own injury. The game compares the first "
+        "bytes_compared bytes of a name with each name of its list in the code's order and takes the first that is "
+        "equal (0x7a32e0). So the names of injury_aliases, and other names that share those bytes (CUT_HEAD gives "
+        "47), give another injury, and a name that matches none gives default_injury (0x7a39fd). An app writes "
+        "only names of injuries\",\n");
+    put_setup_injuries("injuries", setup_injuries, COUNT(setup_injuries));
+    put(",\n");
+    put_setup_injuries("injury_aliases", setup_injury_aliases, COUNT(setup_injury_aliases));
+    put(",\n");
+    put("      \"default_injury\": 75\n");
+    put("    }\n  }\n");
 }
 
 int main(int argc, char **argv)
