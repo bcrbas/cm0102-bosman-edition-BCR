@@ -7,12 +7,13 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 - The player profile shows the same hidden attributes, with the same names, in the page view and in the column view. The column has a button that changes between Hidden (with Corners and Penalties) and Personality (with Ambition, Pressure, Professionalism, Sportsmanship and Temperament). Important Matches is called Big Matches everywhere (issue 301).
 - With hidden attributes off, the Goalkeeping group of attribute groups no longer shows Consistency and One On Ones (issue 301).
 - In the column view, a shade no longer covers the loan line (issue 301).
-- The squad numbers screen no longer locks the game. A player who became a coach could stay in the saved team selection with no number. The game now takes him out on the day he changes job, and the screen does the same for older saves (issue 198, F528).
+- The squad numbers screen no longer locks the game. A player who became a coach could stay in the saved team selection with no number. The game now takes him out on the day he changes job, and the screen does the same for older saves (issue 198, F531).
 - A new game no longer drops strong clubs from a league that the database fills with more clubs than the league takes. Reserve sides leave first, then the weakest clubs by reputation, not the last ones by name. With the October 2026 database, the Croatian First Division keeps Rijeka and Osijek (F528). A game that was started before keeps its clubs.
-- Computer clubs could stop signing players after they appointed a new manager, and their squads shrank to a few players. A bid that was open at the change never counted as ended, so the club waited for it for ever. The club now sees the end of the bid and shops again, in new games and in saved games. This fixes one cause only, and some squads can still shrink in long games (issue 290, F528).
+- Computer clubs could stop signing players after they appointed a new manager, and their squads shrank to a few players. A bid that was open at the change never counted as ended, so the club waited for it for ever. The club now sees the end of the bid and shops again, in new games and in saved games. This fixes one cause only, and some squads can still shrink in long games (issue 290, F532).
 - A new game with the May 2026 database no longer stops at "comp_stats..CPP 1664" when the Coppa Italia is drawn (F529).
 - A 2010 start on the October 2026 database no longer stops at "bel_third..cpp 758": both groups of the Belgian third division get 16 clubs (F530).
 - In a season game, a computer club takes a sweeper tactic only when one of its picked players is a natural sweeper (rating 15 or more). A striker plays there much less often (F534).
+- News: a club that goes through from a Europa League or Conference League group or league phase no longer gets "ERROR: No league fate yet". The news now says that the club qualified, and in a league phase it names the League Phase, also in the Champions League. Saved games show the right text too (F533).
 
 ## 0.8.7 (pre-release)
 

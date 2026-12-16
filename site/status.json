@@ -4579,6 +4579,16 @@
   {
    "fixed_in": "0.8.9",
    "found": "2026-12-16",
+   "id": "F533",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "News showed \"ERROR: No league fate yet\" when a club qualified from a Europa League or Conference League group or league phase.",
+   "version": "0.8.7"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
    "id": "F534",
    "issues": [],
    "kind": "game",
@@ -4673,7 +4683,7 @@
    "release": "0.8.7"
   },
   {
-   "fixed": 6,
+   "fixed": 7,
    "release": "0.8.9"
   },
   {
@@ -5126,8 +5136,8 @@
   }
  ],
  "totals": {
-  "fixed": 374,
-  "found": 384,
+  "fixed": 375,
+  "found": 385,
   "open": 10,
   "test_tool": 54,
   "turbo_only": 0
