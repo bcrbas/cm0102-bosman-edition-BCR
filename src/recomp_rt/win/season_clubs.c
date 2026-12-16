@@ -237,6 +237,11 @@ static const ClassSize CLASS_SIZE[] = {
     {"Australian National Soccer League", "aus_nsl", 13, 13},       /* AusNsl 0x411b82 */
     {"Belgian First Division", "bel_first", 18, 18},                  /* 0x41e8c2 */
     {"Belgian Second Division", "bel_second", 18, 18},                 /* 0x41fd82 */
+    /* BelThird's own two groups of 16: create_group_b_stage 0x422970 takes the B clubs into 16 places and stops at
+     * bel_third..cpp 758 with fewer (0x422add). A form of the season's own counts its clubs before this table
+     * (season_bel_third_class_size). Without these rows a 2010 start left group B at 14 (F530). */
+    {"Belgian Third Division A", "bel_third", 16, 16},
+    {"Belgian Third Division B", "bel_third", 16, 16},
     {"Brazilian National First Division", "bra_nat_first", 28, 28},       /* 0x42a492 */
     {"Brazilian National Second Division", "bra_nat_second", 28, 28},      /* 0x42ca82 */
     {"Croatian First Division", "cro_a1", 16, 16},                 /* 0x5147c2 */
@@ -315,7 +320,8 @@ static int class_size(const char *name, int season)
     }
     for (size_t k = 0; k < sizeof CLASS_SIZE / sizeof CLASS_SIZE[0]; k++)
         if (!strncmp(name, CLASS_SIZE[k].name, 52)) {
-            int table = season_sizes_clubs(CLASS_SIZE[k].file, season);
+            /* The Belgian third tier's row counts both groups: each of the class's groups takes 16. */
+            int table = strcmp(CLASS_SIZE[k].file, "bel_third") ? season_sizes_clubs(CLASS_SIZE[k].file, season) : -1;
             if (table > 0) return table;
             return season == SEASON_FIRST_YEAR ? CLASS_SIZE[k].first_season : CLASS_SIZE[k].size;
         }
@@ -719,7 +725,8 @@ static int cut_reputation(int i, const void *ctx)
     const CutScan *s = ctx;
     const Club *c = &s->club[i];
     if (c->div != s->division || c->kept) return SEASON_CUT_STAYS;
-    return (int16_t)rd16(g_mem, c->at + CLUB_REPUTATION);
+    return season_cut_rank((int16_t)rd16(g_mem, c->at + CLUB_REPUTATION),
+                           season_clubs_reserve_name(season_english_field(c->at, CLUB_NAME)));
 }
 
 /* 0.7.3 slice 6 (issue 157, decision L7): the first edition of a closed league holds the clubs of its real season.

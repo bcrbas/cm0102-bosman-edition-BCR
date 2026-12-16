@@ -592,6 +592,28 @@ static void mark_last_season(void)
     }
 }
 
+/* ItaCup::select_entrants takes its upper places by the last season's place (+0x5f): places 9 to 14 and below 9 of
+ * Serie A, below 3 of Serie B (0x63fdca..0x63feee). A new game moves clubs to the real divisions of its season
+ * (season_clubs.c), and a moved club keeps a place from another table. A May 2026 database then had no club at place
+ * 12 of Serie A, one entrant stayed empty and the draw stopped at "comp_stats..CPP 1664" (F529). So the places of
+ * the clubs of each last division are numbered again, 1 to n, in their old order (a tie: the higher reputation
+ * first). A list without a gap or a double keeps its places. */
+static void number_last_places(uint32_t division)
+{
+    uint32_t table = rd32(g_mem, CLUBS);
+    int clubs = (int)rd32(g_mem, CLUB_COUNT), n = 0;
+    static uint32_t club[256];
+    static int key[256];
+    for (int i = 0; readable(table) && division && i < clubs && n < 256; i++) {
+        uint32_t c = table + CLUB_SIZE * (uint32_t)i;
+        if (rd32(g_mem, c + 0x5b) != division) continue;
+        int k = g_mem[c + 0x5f] * 0x10000 - (int16_t)rd16(g_mem, c + 0x80), j = n++;
+        for (; j > 0 && key[j - 1] > k; j--) club[j] = club[j - 1], key[j] = key[j - 1];
+        club[j] = c, key[j] = k;
+    }
+    for (int i = 0; i < n; i++) g_mem[club[i] + 0x5f] = (uint8_t)(i + 1);
+}
+
 /* The points of row k of league (the column that sort_table reads: league_compare_table_rows 0x683210 takes
  * row + [league + 0xad] x 14 + 0x19, 0x683264..0x683275). */
 static int row_points(uint32_t league, int k)
@@ -1713,6 +1735,10 @@ RT_WRAP(0063faf0, ita_cup_entrants)
             if (obj && oy > 0 && oy < y) call_this(rd32(g_mem, rd32(g_mem, obj) + 0xa4), obj, 0, NULL);
         }
         if (!rt_unwinding) mark_last_season();
+        if (!rt_unwinding && y == season_start_year()) {          /* a new game: after the club moves */
+            number_last_places(record_of(KEY_A));
+            number_last_places(record_of(KEY_B));
+        }
         if (rt_unwinding) return;
         cpu.ecx = saved;
     }

@@ -4,7 +4,9 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 
 ## 0.8.8 (pre-release)
 
-- A new game no longer drops strong clubs from a league that the database fills with more clubs than the league takes. The weakest clubs by reputation leave now, not the last ones by name. With the October 2026 database, the Croatian First Division keeps Rijeka and Osijek (F528). A game that was started before keeps its clubs.
+- A new game with the May 2026 database no longer stops at "comp_stats..CPP 1664" when the Coppa Italia is drawn (F529).
+- A 2010 start on the October 2026 database no longer stops at "bel_third..cpp 758": both groups of the Belgian third division get 16 clubs (F530).
+- A new game no longer drops strong clubs from a league that the database fills with more clubs than the league takes. Reserve sides leave first, then the weakest clubs by reputation, not the last ones by name. With the October 2026 database, the Croatian First Division keeps Rijeka and Osijek (F528). A game that was started before keeps its clubs.
 
 ## 0.8.7 (pre-release)
 

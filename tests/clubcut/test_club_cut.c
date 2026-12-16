@@ -24,6 +24,11 @@ int main(void)
         rep[pick] = -1;
     }
     rep[5] = -1;
+    /* A strong reserve side leaves before a weak first team. */
+    if (!(season_cut_rank(7000, 1) < season_cut_rank(-5, 0))) {
+        puts("FAIL: a reserve side does not leave first");
+        return 1;
+    }
     if (season_cut_pick(6, rep_of, NULL) != -1) {
         puts("FAIL: a club that stays was taken");
         return 1;
