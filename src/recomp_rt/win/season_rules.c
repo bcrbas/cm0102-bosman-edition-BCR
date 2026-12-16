@@ -848,3 +848,32 @@ int season_rules_structure_season(const char *file, int season)
     char **hit = bsearch(&file, fkey, (size_t)nfkeys, sizeof *fkey, cmp_str);
     return hit && fkey_season[hit - fkey] ? fkey_season[hit - fkey] : season;
 }
+
+int season_rules_formats_file_rows(void) { return frows ? nfrows : 0; }
+
+const SeasonRule *season_rules_formats_file_row(int i, int *line, int *counts)
+{
+    if (!frows || i < 0 || i >= nfrows) return NULL;
+    if (line) *line = 3 + i;
+    if (counts) {
+        *counts = 0;
+        for (int k = nrows - 1; k >= 0 && !*counts; k--) *counts = view[k] == &frows[i];
+    }
+    return &frows[i];
+}
+
+const SeasonRule *season_rules_table_row(const char *file, int season, int n)
+{
+    int best = 0;
+    for (int i = 0; file && i < nbase; i++)
+        if (base[i].season <= season && base[i].season > best && strcmp(base[i].comp_file, "new") &&
+            has_file(base[i].comp_file, file))
+            best = base[i].season;
+    const SeasonRule *got = NULL;
+    for (int i = 0; best && i < nbase; i++)
+        if (base[i].season == best && strcmp(base[i].comp_file, "new") && has_file(base[i].comp_file, file)) {
+            got = &base[i];
+            if (n-- <= 0) break;
+        }
+    return got;
+}

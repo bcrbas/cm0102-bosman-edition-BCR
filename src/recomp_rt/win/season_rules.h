@@ -125,6 +125,16 @@ int season_rules_is_format_row(const SeasonRule *r);
  * calendar) a league of the file plays in `season`: from the start year on, the season of the table's row in force at
  * the start year; else season. The structure follows the text of the file from G4 on. */
 int season_rules_structure_season(const char *file, int season);
+/* The rows of the format file that counts (Bosman Editor G4, the format check): their number (0 for none), and row i,
+ * with its line in the file (3 for the first row) and 1 in counts when it counts (season_rules_formats_apply: a row
+ * before the start year that is not the latest of its competition does not). A row that counts holds its season, or
+ * the start year when that is later. */
+int season_rules_formats_file_rows(void);
+const SeasonRule *season_rules_formats_file_row(int i, int *line, int *counts);
+/* The n-th row (from 0) of the rules table alone (never a row of the format file) of the latest season at or before
+ * season whose comp_file holds file, the last of that season when it has fewer rows, or NULL. Rows of comp_file new are
+ * not found. */
+const SeasonRule *season_rules_table_row(const char *file, int season, int n);
 
 /* The competition classes of the original (comp_classes.c of the build, tools/seasons/make_comp_classes.py). */
 typedef enum { SEASON_KIND_COMP, SEASON_KIND_LEAGUE, SEASON_KIND_CUP } SeasonCompKind;

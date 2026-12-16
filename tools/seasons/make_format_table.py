@@ -441,6 +441,326 @@ def nation_of_rows(nations):
     return {n.strip() for n in nations if n.strip()}
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# The format check of a format file (Bosman Editor slice G4; docs/format-file.md, "The format check"). The game's C
+# checker (src/recomp_rt/win/season_format_check.c) applies the same rules with the tables that --shapes-c writes; this
+# is the reference that tests/seasons/format_check_agree.py compares it with.
+#
+# A row of the file counts from its season, or from the start year Y (docs/format-file.md). For each counting row and
+# each file of its comp_file, T is the table's row that the game plays the file's structure from: of the latest season
+# at or before Y that holds the file (season_rules_structure_season), else of the row's own season or the latest before
+# it; the nth row of that season for the nth row of the competition and season in the file (the stages of a season).
+# The faults, by code word (the C checker gives the same words):
+#   tier    the row's tier is not T's: a league stays at its tier, a cup stays a cup
+#   size    a league row of fewer than 2 clubs
+#   cap     a league row of more clubs than the league's class holds (league_sizes.py CAPS)
+#   text    the play-off text of a league row is one that the build-time tool cannot read
+#   shape   the shape key of the row (row_key: shape_of for a row of the file) is not one that T's key plays (same)
+#   places  the direct places (up plus down) are more than the clubs; a promotion play-off place of T is below the
+#           last club; or the direct and play-off places of T are more than the clubs (T's play-offs read whole only)
+#   zones   T plays zones and the clubs are not the clubs of its zones
+#   split   T splits the table and the clubs are more than its sections hold
+# Cups and other competitions keep the forms of their build-time tables (docs/format-file.md), so only tier counts
+# for them. A new competition (new_conference_league) has no check: the reader gives it the table's nation and comp. A
+# row of two or more files gets the tier check only (no league row of the table names two files).
+#
+# The C checker cannot read research text. It finds the key of a league row by its shape texts (shape_texts): for each
+# set of shape texts that a league row of the table holds, --shapes-c writes the key that row_key gives in each season
+# 2001 to 2099, with the clubs of the first row that holds them. So C and this tool give one key for a row whose texts
+# a row of the table holds, except where the tool reads a play-off place from the row's own clubs (a text that names
+# no promotion or relegation: the top half plays up), and C refuses texts that no row of the table holds ("text").
+
+SHAPE_SEP = "\x1f"
+CHECK_CODES = ("file", "tier", "size", "cap", "text", "shape", "places", "zones", "split")
+LAST_SEASON = 2099
+
+
+def text_playoff(text):
+    return 1 if TEXT_PLAYOFF.search(text or "") else 0
+
+
+def shape_texts(r):
+    """The values of a row that its shape key reads, other than its season and counts: the C checker finds a row of the
+    file in the table by them (season_format_shapes.c). r is a row of make_rules.read_rows."""
+    held = 0 if r["clubs"] == "not_held" or r["format"] == "not_held" else 1
+    unknown = 1 if r["playoffs"] == "unknown" or (r["up"] == "unknown" and r["down"] == "unknown") else 0
+    return SHAPE_SEP.join([r["comp_file"], str(r["playoffs"]), r["playoffs_text"], str(r["split"]), r["split_text"],
+                           encode_leagues.encode_calendar(r), str(held),
+                           "1" if NOT_PLAYED in (r.get("notes") or "") else "0", str(unknown),
+                           "1" if r["clubs"] == "unknown" else "0", str(text_playoff(r["up_text"])),
+                           str(text_playoff(r["down_text"]))])
+
+
+def shape_hash(r):
+    """FNV-1a 64 of shape_texts in UTF-8 (season_format_check.c season_format_shape_hash)."""
+    h = 0xcbf29ce484222325
+    for b in shape_texts(r).encode("utf-8"):
+        h = ((h ^ b) * 0x100000001b3) & 0xffffffffffffffff
+    return h
+
+
+def places_last(places):
+    """The last place of a places text ("3-6" gives 6, "2,3" 3), 0 for none."""
+    if places == "-":
+        return 0
+    return max(int(p) for part in places.split(",") for p in part.split("-"))
+
+
+def split_total(split):
+    m = re.match(r"^after \d+: ([\d+]+),", split)
+    return sum(int(x) for x in m.group(1).split("+")) if m else 0
+
+
+def zone_total(zones):
+    return sum(int(x) for x in zones.split("+")) if re.match(r"^\d+(\+\d+)*$", str(zones)) else 0
+
+
+class Table:
+    """The rules table as the check reads it: the rows by file, and the facts of each league format row."""
+
+    def __init__(self, rows=None):
+        self.rows = make_rules.read_rows() if rows is None else rows
+        encoded = {e["id"]: e for e in encode_leagues.encode(self.rows)[0]}
+        table = {t["row"]: t for t in format_rows(self.rows)}
+        self.by_file = {}
+        for r in self.rows:
+            if r["comp_file"] in ("na", "new"):
+                continue
+            for f in r["comp_file"].split(";"):
+                self.by_file.setdefault(f, []).append(r)
+        self.facts = {}
+        for r in self.rows:
+            t = table.get(r["id"])
+            if not t or t["kind"] != "league":
+                continue
+            e = encoded[r["id"]]
+            self.facts[r["id"]] = {
+                "comp_file": r["comp_file"], "season": r["season"], "key": t["shape"],
+                "exact": 1 if e["po_status"] == "ok" else 0, "up_last": places_last(e["po_up"]),
+                "up_n": count(e["po_up"]), "down_n": count(e["po_down"]), "split": split_total(e["split"]),
+                "zones": zone_total(e["zones"]), "po": (e["po_up"], e["po_down"], e["po_other"], e["po_status"])}
+        self.league_files = {f["comp_file"] for f in self.facts.values()}
+
+    def nth_row(self, f, season, nth):
+        """The nth row of the latest season at or before season that holds f (the last when it has fewer)."""
+        best = max((r["season"] for r in self.by_file.get(f, []) if r["season"] <= season), default=None)
+        if best is None:
+            return None
+        same_season = [r for r in self.by_file[f] if r["season"] == best]
+        return same_season[min(nth, len(same_season) - 1)]
+
+    def structure_row(self, f, season, year, nth):
+        latest = max((r["season"] for r in self.by_file.get(f, []) if r["season"] <= year), default=None)
+        return self.nth_row(f, latest if latest is not None else season, nth)
+
+    def row_key(self, r, f, season):
+        """The shape key of a league row r of file f that counts in season (shape_of for a row of a format file), or
+        None when the tool cannot read its play-off text."""
+        if r["clubs"] == "not_held" or r["format"] == "not_held":
+            return "not_held"
+        if NOT_PLAYED in (r.get("notes") or ""):
+            return "not_played"
+        rr = dict(r, season=season, comp_file=f)
+        # A text "as 2026/27" reads the play-offs of the file's last row of the table before the season; a row of
+        # unknown clubs the clubs of its last row with a count (encode_leagues.encode).
+        last_clubs = r["clubs"] if isinstance(r["clubs"], int) else None
+        last_po, last_at = None, None
+        for x in self.by_file.get(f, []):
+            if x["season"] < season and x["id"] in self.facts and (last_at is None or x["season"] >= last_at):
+                last_po, last_at = self.facts[x["id"]]["po"], x["season"]
+            if not isinstance(r["clubs"], int) and x["season"] <= season and isinstance(x["clubs"], int):
+                last_clubs = x["clubs"]
+        got = encode_leagues.encode_shape(rr, last_po, last_clubs)
+        if got is None:
+            return None
+        po, split, _hand, _gap = got
+        e = {"id": r["id"], "comp_file": f, "po_up": po[0], "po_down": po[1], "po_other": po[2], "po_status": po[3],
+             "split": split, "calendar": encode_leagues.encode_calendar(rr)}
+        if r["id"] in BRA_KEYS:
+            return BRA_KEYS[r["id"]][0]
+        return league_shape(e, rr)
+
+    def text_keys(self):
+        """[(file, hash, first season, last season, key)]: for each set of shape texts of a league row of the table
+        (the first row that holds it), the key of row_key in each season, as ranges."""
+        out, seen = [], set()
+        for r in self.rows:
+            if r["id"] not in self.facts:
+                continue
+            h = shape_hash(r)
+            if (r["comp_file"], h) in seen:
+                continue
+            seen.add((r["comp_file"], h))
+            run = None
+            for y in range(make_rules.FIRST_SEASON, LAST_SEASON + 1):
+                k = self.row_key(r, r["comp_file"], y)
+                if run and run[1] == k:
+                    run[0][1] = y
+                else:
+                    if run and run[1] is not None:
+                        out.append((r["comp_file"], h, run[0][0], run[0][1], run[1]))
+                    run = ([y, y], k)
+            if run and run[1] is not None:
+                out.append((r["comp_file"], h, run[0][0], run[0][1], run[1]))
+        return out
+
+
+def c_string(s):
+    out = []
+    for b in s.encode("utf-8"):
+        c = chr(b)
+        out.append("\\" + c if c in '"\\' else c if 32 <= b < 127 and c != "?" else "\\%03o" % b)
+    return '"' + "".join(out) + '"'
+
+
+def shapes_c(rows=None):
+    """The C tables of the game's format checker (season_format_check.h)."""
+    sys.path.insert(0, os.path.join(ROOT, "tools", "recomp"))
+    import league_sizes  # noqa: E402
+    t = Table(rows)
+    lines = ["/* The tables of the format check (Bosman Editor G4): made by tools/seasons/make_format_table.py",
+             " * --shapes-c from the rules table at build time. Do not edit. season_format_check.h gives the fields. */",
+             '#include "season_format_check.h"', "", "const SeasonFormatShape season_format_shapes[] = {"]
+    for rid in sorted(t.facts, key=lambda x: x.encode("utf-8")):
+        f = t.facts[rid]
+        lines.append(f"    {{{c_string(rid)}, {c_string(f['key'])}, {f['exact']}, {f['up_last']}, {f['up_n']}, "
+                     f"{f['down_n']}, {f['split']}, {f['zones']}}},")
+    lines += ["};", f"const int season_format_shape_count = {len(t.facts)};", "",
+              "const SeasonFormatTexts season_format_texts[] = {"]
+    keys = t.text_keys()
+    for f, h, a, b, k in sorted(keys, key=lambda x: (x[0].encode("utf-8"), x[1], x[2])):
+        lines.append(f"    {{{c_string(f)}, 0x{h:016x}ull, {a}, {b}, {c_string(k)}}},")
+    lines += ["};", f"const int season_format_text_count = {len(keys)};", "",
+              "const SeasonFormatCap season_format_caps[] = {"]
+    caps = sorted(league_sizes.CAPS.items())
+    lines += [f"    {{{c_string(k)}, {v}}}," for k, v in caps]
+    lines += ["};", f"const int season_format_cap_count = {len(caps)};", "",
+              "/* encode_leagues.py SHORT_TRANSITIONS: rows whose season is a transition by their id. */",
+              "const char *const season_format_short_transitions[] = {"]
+    lines += [f"    {c_string(x)}," for x in sorted(encode_leagues.SHORT_TRANSITIONS)]
+    lines += ["};", f"const int season_format_short_transition_count = {len(encode_leagues.SHORT_TRANSITIONS)};", ""]
+    return "\n".join(lines)
+
+
+class Faults:
+    def __init__(self):
+        self.items = []
+
+    def add(self, line, rid, code, text):
+        assert code in CHECK_CODES
+        self.items.append((line, rid, code, text))
+
+
+def file_rows(text, faults):
+    """The rows of a format file as rows of make_rules.read_rows, with their line numbers; None when the text is
+    damaged (one fault "file")."""
+    lines = text.split("\n")
+    if not text.endswith("\n"):
+        faults.add(len(lines), "-", "file", "the last line has no line break")
+        return None
+    lines = [ln[:-1] if ln.endswith("\r") else ln for ln in lines[:-1]]
+    m = re.fullmatch(r"#bosman-formats\t1\t(\d+)", lines[0] if lines else "")
+    if not m:
+        faults.add(1, "-", "file", "line 1 is not #bosman-formats, 1 and the row count")
+        return None
+    if len(lines) < 2 or lines[1].split("\t") != make_rules.OUT_COLUMNS:
+        faults.add(2, "-", "file", "line 2 is not the columns of the rules table")
+        return None
+    out = []
+    for n, ln in enumerate(lines[2:], start=3):
+        cells = ln.split("\t")
+        if len(cells) != len(make_rules.OUT_COLUMNS):
+            faults.add(n, "-", "file", f"{len(cells)} fields")
+            return None
+        c = dict(zip(make_rules.OUT_COLUMNS, cells))
+        r = dict(c)
+        try:
+            r["season"] = int(c["season"])
+            r["tier"] = int(c["tier"]) if c["tier"].isdigit() else c["tier"]
+            for k in make_rules.COUNTS:
+                r[k] = int(c[k]) if c[k].isdigit() else c[k]
+        except ValueError:
+            faults.add(n, c["id"], "file", "a bad value")
+            return None
+        r["line"] = n
+        out.append(r)
+    if len(out) != int(m.group(1)):
+        faults.add(0, "-", "file", "the row count is not that of line 1")
+        return None
+    return out
+
+
+_CAPS = []
+
+
+def CAPS_OF():
+    if not _CAPS:
+        sys.path.insert(0, os.path.join(ROOT, "tools", "recomp"))
+        import league_sizes  # noqa: E402
+        _CAPS.append(dict(league_sizes.CAPS))
+    return _CAPS[0]
+
+
+def check_rows(frows, year, table, faults):
+    """The checks of G4 on the rows of a file (file_rows) for a game from year: see the comment above."""
+    comp_of = {r["line"]: ";".join(sorted(r["comp_file"].split(";"))) for r in frows}
+    counting = []
+    for r in frows:
+        # A row before the year counts from the year when it is the latest of its competition at or before the year.
+        if r["season"] < year and any(comp_of[x["line"]] == comp_of[r["line"]] and r["season"] < x["season"] <= year
+                                      for x in frows):
+            continue
+        counting.append(r)
+    for k, r in enumerate(counting):
+        if r["comp_file"].startswith("new_"):
+            continue
+        season = max(r["season"], year)
+        # The rows of a competition and season are its stages: the nth against the nth row of the table's season.
+        nth = sum(1 for x in counting[:k] if max(x["season"], year) == season and x["comp_file"] == r["comp_file"])
+        files = r["comp_file"].split(";")
+        for f in files:
+            t = table.structure_row(f, season, year, nth)
+            if t is None:
+                continue
+            if str(r["tier"]) != str(t["tier"]):
+                faults.add(r["line"], r["id"], "tier", f"tier {r['tier']}, but the game plays {f} at tier {t['tier']}")
+            if len(files) > 1 or f not in table.league_files or t["id"] not in table.facts:
+                continue
+            tf = table.facts[t["id"]]
+            clubs = r["clubs"]
+            cap = CAPS_OF().get(f, 0)
+            if isinstance(clubs, int) and clubs < 2:
+                faults.add(r["line"], r["id"], "size", f"{clubs} clubs: a league needs 2 or more")
+            if isinstance(clubs, int) and cap and clubs > cap:
+                faults.add(r["line"], r["id"], "cap", f"{clubs} clubs, more than the {cap} that {f} holds")
+            key = table.row_key(r, f, season)
+            if key is None:
+                faults.add(r["line"], r["id"], "text", f"the play-off text of {f} is not one that the game reads")
+            elif not same(key, tf["key"]):
+                faults.add(r["line"], r["id"], "shape", f"its shape {key} is not the shape {tf['key']} that the game "
+                           f"plays from {t['season']} (row {t['id']})")
+            if isinstance(clubs, int):
+                direct = sum(v for v in (r["up"], r["down"]) if isinstance(v, int))
+                if direct > clubs or tf["up_last"] > clubs or \
+                        (tf["exact"] and direct + tf["up_n"] + tf["down_n"] > clubs):
+                    faults.add(r["line"], r["id"], "places", f"{clubs} clubs cannot hold the promotion and relegation "
+                               f"places of {f}")
+                if tf["zones"] and clubs != tf["zones"]:
+                    faults.add(r["line"], r["id"], "zones", f"{clubs} clubs, but {f} plays zones of {tf['zones']}")
+                if tf["split"] and clubs > tf["split"]:
+                    faults.add(r["line"], r["id"], "split", f"{clubs} clubs, but the split of {f} holds {tf['split']}")
+
+
+def check_file(text, year, table=None):
+    """The faults of a format file for a game from year: a list of (line, id, code, text)."""
+    table = Table() if table is None else table
+    faults = Faults()
+    frows = file_rows(text, faults)
+    if frows is not None:
+        check_rows(frows, year, table, faults)
+    return faults.items
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out")
@@ -448,7 +768,28 @@ def main(argv):
     ap.add_argument("--open", action="store_true")
     ap.add_argument("--nations", default="")
     ap.add_argument("--slice", type=int)
+    ap.add_argument("--shapes-c", help="write the C table of the game's format checker (Bosman Editor G4)")
+    ap.add_argument("--check-file", help="check a format file as the game's checker does (with --year)")
+    ap.add_argument("--year", type=int)
     a = ap.parse_args(argv)
+    if a.shapes_c:
+        text = shapes_c()
+        os.makedirs(os.path.dirname(os.path.abspath(a.shapes_c)), exist_ok=True)
+        tmp = a.shapes_c + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp, a.shapes_c)
+        return 0
+    if a.check_file:
+        if a.year is None:
+            ap.error("--check-file needs --year")
+        with open(a.check_file, encoding="utf-8", newline="") as f:
+            faults = check_file(f.read(), a.year)
+        print("#bosman-format-check\t1")
+        for line, rid, code, text in faults:
+            print(f"fault\t{line}\t{rid}\t{code}\t{text}")
+        print(f"result\t{'refused' if faults else 'pass'}\t{len(faults)}")
+        return 1 if faults else 0
     if not (a.out or a.check or a.open):
         ap.error("give --out, --check or --open")
     table = format_rows()
