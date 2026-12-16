@@ -13,6 +13,7 @@ Run: `index.py <index folder> <database folders>` once, then `make_list.py <inde
 - Birth date: the birth shift of `databases-date-shifts.tsv` gives the real year. Measured: from October 2019 on, the day of the year counts 29 February of the stored year (97 to 99 % of the rows). Before that the databases are mixed. The date is the most common one of the 2019 and later databases, else of those whose stored year is not a leap year, else of all. 32 players have 1 January or 1 February, which can be a placeholder.
 - Entry season: the first database, or the first career row (no loan) when that is earlier. Never before 2002 or before the year he is 16.
 - First club: the club of that season. A second or youth side gives its first team. Only a club with a nation counts.
+- Six youth or reserve sides that the tool did not match to a first team have rows in `overrides.tsv` (0.8.9, F537). The index was not at hand, so the same rows were applied to the two list files directly.
 - CA at entry: his CA in the entry season's database. When the entry is earlier, the median growth per year of the listed players comes off (15, 12, 10, 6, 5 and 3 at ages 17 to 22), and it is at most the CA that three of four listed players reach at that age.
 - Game PA: the highest CA at 24 or older, else the latest PA from 22 on, else the highest PA (never below his highest CA). By this rule 600 or so players have a PA below a CA they had when younger.
 - Attributes: the first row from the entry on with at most 6 unknown (0) bytes, else the fullest row.
