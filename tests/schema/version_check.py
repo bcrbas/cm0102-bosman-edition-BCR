@@ -13,7 +13,9 @@ file of its version. When the checked file (default packaging/schema.json)
 has the version of a released file, everything in the released file must be in it unchanged: each key, each record
 with all its fields in order, each table, each table id, each part and each section. That is growth within a version:
 new keys (a record, a table, a save part, a sectioned part, the save key of a table whose layout became known), table
-ids and parts at the end of a list, a named record at the end of a list of named_records; only the top level, save, records, tables, types and sectioned_parts gain keys,
+ids and parts at the end of a list, a named record at the end of a list of named_records; only the top level, save,
+records, tables, types, sectioned_parts, named_records, text_files, player_setup.cfg and its line_types gain keys
+(and its injury lists gain items),
 and a table gains only its database or save key. Free text may change: the keys "note", "about" and "*_note". Each
 save part and table id belongs to one table. A changed or removed promise
 is a break and needs SCHEMA_VERSION + 1 in make_schema.c and a new file in tests/schema/released/ when that version
@@ -35,12 +37,17 @@ import fnmatch
 # Lists that may gain items at their end, by path: the parts of a table and the table ids. Rows keep their numbers
 # when a part comes after the last one.
 GROWING = ("schema.tables.*.save.parts", "schema.tables.*.database.table_ids", "schema.database.table_ids",
-           "schema.named_records.*")
+           "schema.named_records.*",
+           "schema.text_files.player_setup.cfg.injuries", "schema.text_files.player_setup.cfg.injury_aliases")
 # Objects that may gain keys, by path: new records, tables, types, sectioned parts, top-level and save keys, and the
 # save or database key of a table whose layout became known. Any other object (a record, a field, a section, a
 # sectioned part, the ratings) keeps its keys: a new key there would change how an old app reads what it knows.
 GROWING_OBJECTS = ("schema", "schema.records", "schema.tables", "schema.types", "schema.save",
-                   "schema.save.sectioned_parts", "schema.named_records")
+                   "schema.save.sectioned_parts", "schema.named_records", "schema.text_files",
+                   "schema.text_files.player_setup.cfg", "schema.text_files.player_setup.cfg.line_types")
+# text_files (editor slice G2): a text file of a database, its line types and its injury names may grow. A line type
+# and a field of a line keep their keys (consistent below). The paths are exact: fnmatch's * would also match the
+# objects inside.
 TABLE_KEYS = ("note", "database", "save")
 # Free text, which may change within a version: the keys "note", "about" and "*_note".
 
@@ -188,6 +195,27 @@ def consistent(schema):
             problems.append(f"sectioned part {part} has the key {k}, which no version knows")
         sections(d.get("sections", []), part)
     problems += named(schema)
+    setup = schema.get("text_files", {}).get("player_setup.cfg", {})
+    line_fields = {"name", "kind", "bytes_compared", "optional", "note"}
+    for f in setup.get("person_fields", []):
+        for k in set(f) - line_fields:
+            problems.append(f"person field {f.get('name')} has the key {k}, which no version knows")
+    for name, t in setup.get("line_types", {}).items():
+        for k in set(t) - {"mask", "applied", "fields", "note"}:
+            problems.append(f"line type {name} has the key {k}, which no version knows")
+        for f in t.get("fields", []):
+            for k in set(f) - line_fields:
+                problems.append(f"field {name}.{f.get('name')} has the key {k}, which no version knows")
+        if t.get("applied") not in ("start", "before_start", "national_teams", "front_end", "never"):
+            problems.append(f"line type {name} has the applied value {t.get('applied')}, which no version knows")
+    for f in setup.get("person_fields", []) + [f for t in setup.get("line_types", {}).values()
+                                               for f in t.get("fields", [])]:
+        if f.get("kind") not in ("text", "club", "number", "day_month_year"):
+            problems.append(f"field {f.get('name')} has the kind {f.get('kind')}, which no version knows")
+    for key in ("injuries", "injury_aliases"):
+        for e in setup.get(key, []):
+            for k in set(e) - {"name", "bytes_compared", "id"}:
+                problems.append(f"{key} item {e.get('name')} has the key {k}, which no version knows")
     ids = {}
     for name, t in schema.get("tables", {}).items():
         for tid in t.get("database", {}).get("table_ids", []):
