@@ -62,7 +62,7 @@ void groups_layout_hidden(int keeper, int page, int grouped, GroupLayout *out);
 
 /* The option hidden_attributes = column (issue 232): the base layout (groups_layout when grouped, else
  * groups_layout_original) and a fourth column. Page 0 shows the Hidden part of the one list of hidden attributes,
- * page 1 the Personality part (issue 301), each with a button in the third row from the end to the other page (On Loan is in the second or third row from the end of the third column). When
+ * page 1 the Personality part (issue 301), each with a button in the third row from the end to the other page (On Loan is in the last or the second last row of the third column). When
  * grouped the column starts with its heading, and a goalkeeper's Hidden part leaves out One On Ones and Consistency,
  * which his Goalkeeping group shows. The last row of the fourth column stays blank: On Loan, the last cell of the
  * third column, draws its text over it. */

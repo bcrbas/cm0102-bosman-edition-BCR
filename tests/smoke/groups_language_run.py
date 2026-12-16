@@ -13,11 +13,11 @@ Each run sets the language of game.cfg (the int at offset 8, 1 to 10 as database
 0x535930 counts them), turns attribute_groups on, opens the profile of the first player of the squad list (a
 goalkeeper) and of a later one (an outfield player), and logs the value labels of both profiles
 (RECOMP_COLOUR_LOG=1, columns.c). The check, in every language:
-    - the first column of the goalkeeper holds 7 values (the Goalkeeping group) and that of the outfield
+    - the first column of the goalkeeper holds 5 values (the Goalkeeping group with hidden_attributes off) and that of the outfield
       player 10 (the Technical group);
     - base only: the numbers of each profile, in the order of its labels, are the same as in English. The
       values are numbers in every language, so this holds only when each attribute has the cell it has in
-      English. The English run must show 26 numbers for the goalkeeper and 29 or more for the outfield player.
+      English. The English run must show 24 numbers for the goalkeeper and 29 or more for the outfield player.
 The season games pick the default club of the language's nation, so their players differ between languages.
     base     start.sav (tests/fixtures, 3.9.68, Arsenal, 14.7.01): Seaman, then Vieira
     season   a new game on our own 2006/07 database (Summer 2006.zip of --own-dbs, default
@@ -47,10 +47,10 @@ ENGLISH = 1
 VALUE = re.compile(r'recomp: profile value "([^"]*)" colour')
 DUMP = "recomp: screen saved to"
 ROWS = 13                    # rows of a column of a grouped profile (groups_layout.h)
-KEEPER_FIRST, OUTFIELD_FIRST = 7, 10
-# Numbers 1 to 20 on a grouped profile: a goalkeeper shows 7 + 12 + 7 attributes, an outfield player
+KEEPER_FIRST, OUTFIELD_FIRST = 5, 10
+# Numbers 1 to 20 on a grouped profile: a goalkeeper shows 5 + 12 + 7 attributes, an outfield player
 # 10 + 12 + 7 (groups_layout.c). Form and Morale may be numbers too, so these are lower bounds.
-KEEPER_NUMBERS, OUTFIELD_NUMBERS = 26, 29
+KEEPER_NUMBERS, OUTFIELD_NUMBERS = 24, 29
 SEASON_DB = "Summer 2006"
 OWN_DBS = "/Users/max/Projects/cm0102/own-dbs"
 

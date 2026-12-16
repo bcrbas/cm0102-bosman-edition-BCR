@@ -582,7 +582,9 @@ RT_WRAP(00804100, label_create)
      * attributes as "[button] text" (issue 227: tests/smoke/attribute_groups_run.py checks the layout). */
     uint32_t name_label = rd32(g_mem, cpu.esp) == rt_site_profile_name && getenv("RECOMP_COLOUR_LOG") ? rt_arg(8) : 0;
     if (groups_label_before()) {        /* the button of the hidden attributes took the label's place */
-        if (name_label) fprintf(stderr, "recomp: profile name \"[button] %s\"\n", win_str(name_label));
+        /* A cell with no labels (groups.c) keeps its mark bytes and is no button. */
+        if (name_label && !strchr(win_str(name_label), 1))
+            fprintf(stderr, "recomp: profile name \"[button] %s\"\n", win_str(name_label));
         if (!rt_unwinding) table_gd_label_after();
         return;
     }
