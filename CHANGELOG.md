@@ -9,6 +9,7 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 - In the column view, a shade no longer covers the loan line (issue 301).
 - The squad numbers screen no longer locks the game. A player who became a coach could stay in the saved team selection with no number. The game now takes him out on the day he changes job, and the screen does the same for older saves (issue 198, F528).
 - A new game no longer drops strong clubs from a league that the database fills with more clubs than the league takes. The weakest clubs by reputation leave now, not the last ones by name. With the October 2026 database, the Croatian First Division keeps Rijeka and Osijek (F528). A game that was started before keeps its clubs.
+- Computer clubs could stop signing players after they appointed a new manager, and their squads shrank to a few players. A bid that was open at the change never counted as ended, so the club waited for it for ever. The club now sees the end of the bid and shops again, in new games and in saved games. This fixes one cause only, and some squads can still shrink in long games (issue 290, F528).
 
 ## 0.8.7 (pre-release)
 
