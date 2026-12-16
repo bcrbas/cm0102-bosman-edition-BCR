@@ -286,7 +286,8 @@ SAME_SAVE_RUNS = [
     # From 0.6.2 (Q48) the history rows of editions after the start go in every game, which changes the first-season
     # holders and so the play of a new game: rules-on plays with that fix off and is compared with history-q48-off
     # (q48_runs below).
-    ("rules-on", {"faster_days": "off", "changing_rules": "on"}),
+    # The sweeper choice (F534) acts in season games only, so it is off here too.
+    ("rules-on", {"faster_days": "off", "changing_rules": "on", "_env": {"RECOMP_SWEEPER_CHOICE": "original"}}),
     ("rules-off", {"faster_days": "off", "changing_rules": "off"}),
     # Online play (0.7.0 slice 4): acts only in network games, so a single-player game must not change.
     ("online-on", {"faster_days": "off", "online_play": "on"}),
@@ -516,7 +517,7 @@ MATCH_RUNS = [
     ("saved-teams-off", {"saved_teams": "off"}),
     ("tactics-pick-on", {"tactics_pick": "on"}),
     ("tactics-pick-off", {"tactics_pick": "off"}),
-    ("rules-on", {"changing_rules": "on"}),
+    ("rules-on", {"changing_rules": "on", "_env": {"RECOMP_SWEEPER_CHOICE": "original"}}),
     ("rules-off", {"changing_rules": "off"}),
     ("online-on", {"online_play": "on"}),
     ("online-off", {"online_play": "off"}),
