@@ -2,6 +2,13 @@
 
 CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes bugs. A minor release (0.2.0) adds features. A major release (1.0.0 and later) can break saved games or settings. Releases below 1.0.0 are test releases.
 
+## 0.8.8 (pre-release)
+
+- The player profile shows the same hidden attributes, with the same names, in the page view and in the column view. The column has a button that changes between Hidden (with Corners and Penalties) and Personality (with Ambition, Pressure, Professionalism, Sportsmanship and Temperament). Important Matches is called Big Matches everywhere (issue 301).
+- With hidden attributes off, the Goalkeeping group of attribute groups no longer shows Consistency and One On Ones (issue 301).
+- In the column view, a shade no longer covers the loan line (issue 301).
+- The squad numbers screen no longer locks the game. A player who became a coach could stay in the saved team selection with no number. The game now takes him out on the day he changes job, and the screen does the same for older saves (issue 198, F528).
+
 ## 0.8.7 (pre-release)
 
 This release adds saved teams, team picking on the tactics screen, multi-select on the training screen and four holiday options, and every option now says what it does.

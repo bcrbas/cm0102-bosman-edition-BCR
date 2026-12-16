@@ -346,6 +346,7 @@ uint32_t rt_league_row_read_failed(uint32_t league);
 /* Squad numbers 1 to 99 (win/squad_numbers.c, tools/recomp/squad_numbers.py). */
 uint32_t rt_squad_number_top(void);
 void rt_squad_assign_begin(void);
+void rt_selection_leave(uint32_t staff);
 uint32_t rt_squad_assign_taken(uint32_t esp, uint32_t number);
 uint32_t rt_squad_assign_slot(uint32_t esp, uint32_t number);
 void rt_squad_assign_keep(uint32_t slot, uint32_t ebx, uint32_t player);

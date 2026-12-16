@@ -4525,6 +4525,16 @@
    "status": "fixed",
    "summary": "Opening the Rules tab of the Options box could change later days of the game.",
    "version": "0.8.6"
+  },
+  {
+   "fixed_in": "0.8.8",
+   "found": "2026-12-16",
+   "id": "F528",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "The squad numbers screen could lock the game when the saved team selection held a person who was no longer in the squad.",
+   "version": "0.7.2"
   }
  ],
  "fixed_per_release": [
@@ -4611,6 +4621,10 @@
   {
    "fixed": 2,
    "release": "0.8.7"
+  },
+  {
+   "fixed": 1,
+   "release": "0.8.8"
   },
   {
    "fixed": 5,
@@ -5062,11 +5076,11 @@
   }
  ],
  "totals": {
-  "fixed": 368,
-  "found": 378,
+  "fixed": 369,
+  "found": 379,
   "open": 10,
   "test_tool": 54,
   "turbo_only": 0
  },
- "updated": "2026-12-15"
+ "updated": "2026-12-16"
 }
