@@ -44,6 +44,7 @@
 #include "rules.h"
 #include "real_players.h"
 #include "player_log.h"
+#include "style_marks.h"
 #include "save_part.h"
 #include "season_shape.h"
 #include "editor_parts.h"
@@ -188,7 +189,8 @@ static int part_needed(void)
 
 static int add_part(const char *host);
 /* The parts of the runtime in a save, each only when it is needed: the season part, the rule options part (rules.c),
- * the part of the real new players (real_players.c), the player log (player_log.c) and the cup ages; then, in every
+ * the part of the real new players (real_players.c), the player log (player_log.c), the cup ages and the researched
+ * style marks (style_marks.c, 0.8.9: a failure is logged, not returned); then, in every
  * save from 0.8.4 and also with the season code off, the schema mark and the edited part of Bosman Editor
  * (editor_parts.c). They come last, so a container near its 999 parts (save_part.c) gives its last rows to the parts
  * that the game needs to load, as before 0.8.4.
@@ -203,6 +205,10 @@ static int add_parts(const char *host)
         if (real_players_part_needed() && real_players_write(host)) return 3;
         if (player_log_needed() && player_log_write(host)) return 4;
         if (season_cup_ages_needed() && season_cup_ages_write(host)) return 5;     /* 0.8.3 */
+        /* Issue 289: the researched style marks. The save is whole without them: its load takes the marks from the
+         * database files. So a failure is only logged and the parts after it go in. */
+        if (style_marks_needed() && style_marks_write(host))
+            fprintf(stderr, "cm0102_recomp: the researched style marks could not be added to the save %s.\n", host);
     }
     int mark = editor_parts_write(host);
     return mark == 2 ? 7 : mark ? 6 : 0;
@@ -537,6 +543,7 @@ RT_WRAP(0082a9c0, load_game)
         real_players_reset();
         player_log_reset();
         season_cup_ages_reset();
+        style_marks_reset();
         char off_host[2048];
         editor_parts_load(win_existing_file(win_str(rt_arg(0)), off_host, sizeof off_host) ? off_host : NULL);
         o_0082a9c0();
@@ -617,6 +624,12 @@ RT_WRAP(0082a9c0, load_game)
     if (!found) season_cup_ages_reset();
     else if (season_cup_ages_read(host) < 0)
         fprintf(stderr, "cm0102_recomp: the cup ages of the save %s are damaged and left out.\n", path);
+    /* Issue 289: the researched style marks. A damaged part is left out: after the load they come from the database
+     * files (style_marks_loaded). */
+    int style_part = found ? style_marks_read(host) : 0;
+    if (!found) style_marks_reset();
+    if (style_part < 0)
+        fprintf(stderr, "cm0102_recomp: the researched style marks of the save %s are damaged and left out.\n", path);
     if (year != SEASON_FIRST_YEAR || rules)
         fprintf(stderr, "recomp: the save is a game of %d/%02d with changing rules %s\n", year, (year + 1) % 100,
                 rules ? "on" : "off");
@@ -634,6 +647,7 @@ RT_WRAP(0082a9c0, load_game)
         season_change_loaded();
         season_orphan_fixtures_repair();            /* 0.8.5: issues 243 and 244 */
         if (rt_unwinding) return;
+        style_marks_loaded(style_part);             /* issue 289: reads memory only */
         season_calendar_log_entry("load");
         season_move_log_entries("load");
         teams_loaded(teams_path);
@@ -646,6 +660,7 @@ RT_WRAP(0082a9c0, load_game)
         real_players_reset();
         player_log_reset();
         season_cup_ages_reset();
+        style_marks_reset();
         season_change_reset();
         caps_wide_reset();
     }
@@ -665,6 +680,7 @@ RT_WRAP(00828110, create_game)
     real_players_reset();
     player_log_reset();
     season_cup_ages_reset();
+    style_marks_reset();                        /* issue 289: the player set-up 0x535a80 sets them (style_marks_game.c) */
     season_change_reset();
     caps_wide_reset();
     editor_parts_reset();                       /* a new game is not edited */
@@ -679,6 +695,7 @@ RT_WRAP(00828110, create_game)
         season_change_new_game();
     } else if (!rt_unwinding) {
         rules_reset();                          /* no game was made */
+        style_marks_reset();
     }
 }
 
@@ -698,6 +715,7 @@ RT_WRAP(0082ff40, free_game)
     real_players_reset();
     player_log_reset();
     season_cup_ages_reset();
+    style_marks_reset();
     season_change_reset();
     caps_wide_reset();
     editor_parts_reset();
