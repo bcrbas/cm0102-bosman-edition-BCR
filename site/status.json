@@ -4528,13 +4528,53 @@
   },
   {
    "fixed_in": "0.8.8",
-   "found": "2026-12-16",
+   "found": "2026-12-15",
    "id": "F528",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "A new game dropped strong clubs from a league with too many clubs, such as Rijeka and Osijek in Croatia.",
+   "version": "0.8.7"
+  },
+  {
+   "fixed_in": "",
+   "found": "2026-12-16",
+   "id": "F529",
+   "issues": [],
+   "kind": "game",
+   "status": "open",
+   "summary": "A new game with the May 2026 database showed \"comp_stats..CPP 1664\".",
+   "version": "0.8.7"
+  },
+  {
+   "fixed_in": "",
+   "found": "2026-12-16",
+   "id": "F530",
+   "issues": [],
+   "kind": "game",
+   "status": "open",
+   "summary": "A 2010 start on the October 2026 database showed \"bel_third..cpp 758\".",
+   "version": "0.8.7"
+  },
+  {
+   "fixed_in": "0.8.8",
+   "found": "2026-12-16",
+   "id": "F531",
    "issues": [],
    "kind": "game",
    "status": "fixed",
    "summary": "The squad numbers screen could lock the game when the saved team selection held a person who was no longer in the squad.",
    "version": "0.7.2"
+  },
+  {
+   "fixed_in": "0.8.8",
+   "found": "2026-12-15",
+   "id": "F532",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "Computer clubs could stop signing players after a change of manager, and their squads shrank to a few players.",
+   "version": "0.8.7"
   }
  ],
  "fixed_per_release": [
@@ -4623,7 +4663,7 @@
    "release": "0.8.7"
   },
   {
-   "fixed": 1,
+   "fixed": 3,
    "release": "0.8.8"
   },
   {
@@ -5076,9 +5116,9 @@
   }
  ],
  "totals": {
-  "fixed": 369,
-  "found": 379,
-  "open": 10,
+  "fixed": 371,
+  "found": 383,
+  "open": 12,
   "test_tool": 54,
   "turbo_only": 0
  },
