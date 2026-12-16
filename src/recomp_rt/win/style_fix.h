@@ -30,7 +30,9 @@
  * 0x20, 0x22), the group whose count 0x53a8b0 writes to its 4th argument. In a running game the other 8 are on another
  * scale: the mean over the English league managers of start.sav is -28.8 for +0x11, -34.9 for +0x1e, -0.5 for
  * Motivating +0x1b (run-logs/087-drift3/eng-managers-s1-fresh.txt). The load saw them on the database's 1..20 scale,
- * so in a running game they would only add noise to the score. */
+ * so in a running game they would only add noise to the score.
+ * The original's loops over the list stop at a value of -127 (its end mark); the rule reads every value. A value of -127
+ * in the first 13 of a record would make the original stop early. */
 #ifndef RECOMP_STYLE_FIX_H
 #define RECOMP_STYLE_FIX_H
 
@@ -82,5 +84,7 @@ int style_fix_refill(StyleFixPerson *p, int marks_known, int human, int national
 
 /* The game side (style_fix.c): after a writer of club +0xcf whose manager before was old. */
 void style_fix_seen(uint32_t club, uint32_t old, const char *where);
+/* A game ends, starts or loads (season.c): the test count takes the managers again at the next daily update. */
+void style_fix_reset(void);
 
 #endif

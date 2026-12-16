@@ -155,6 +155,80 @@ static void exact(void)
     CHECK(style_fix_refill(&p, 1, 0, 0, 0, highest) == STYLE_FIX_DONE && r[A] == 20);  /* 20 + 19 + 2 -> 20 */
 }
 
+/* A scripted generator: a draw of the pool's row count is a row pick (the first row 0, then row 1); every other draw
+ * takes the next value of the queue (0 when it is empty) and logs its n. */
+static int queue[8], queued, taken, logged[8], log_n, picks;
+static int scripted(int n)
+{
+    if (n == pool_rows) return picks++ ? 1 : 0;
+    if (log_n < 8) logged[log_n++] = n;
+    return taken < queued ? queue[taken++] : 0;
+}
+
+static void script(int a, int b)
+{
+    queue[0] = a, queue[1] = b, queued = 2, taken = 0, log_n = 0, picks = 0;
+}
+
+static int drew(int a, int b) { return log_n == (b ? 2 : 1) && logged[0] == a && (!b || logged[1] == b); }
+
+/* One open value (Attacking) of a person of ability 100, with rows 0 and 1 of the pool as given. */
+static int attack(int ability, int reputation, int key)
+{
+    uint8_t r[ROW];
+    record(r, ability, 10);
+    StyleFixPerson p = person(r, 0x02 | 0x08, reputation);
+    p.nation = STYLE_NATION_NONE;
+    p.key_nation = key;
+    CHECK(style_fix_refill(&p, 1, 0, 0, 0, scripted) == STYLE_FIX_DONE);
+    return (int8_t)r[A];
+}
+
+static void pinned(void)
+{
+    pool_rows = 40;
+    for (int i = 0; i < pool_rows; i++) pool[i][4] = 0;     /* rows with no record */
+    /* A tie keeps the first row drawn. */
+    record(pool[0], 100, 10), record(pool[1], 100, 10);
+    pool[0][A] = 5, pool[1][A] = 15;
+    script(3, 0);
+    CHECK(attack(100, 3000, 0) == 5 && drew(6, 0));
+    /* The score: 7 abilities apart is (int)17.5 = 17, one value 1 apart is 16, so row 1 wins. */
+    pool[0][4] = 107;
+    pool[1][0x0f] = 11;
+    script(3, 0);
+    CHECK(attack(100, 3000, 0) == 15);
+    /* (100 - 107) / 10 is 0, toward zero. */
+    pool[1][4] = 0;
+    script(3, 0);
+    CHECK(attack(100, 3000, 0) == 5);
+    /* A person of ability 0 counts as 1 + r(100): 10 + (50 - 100) / 10 + 3 - 3 = 5. */
+    record(pool[0], 100, 10);
+    script(49, 3);
+    CHECK(attack(0, 3000, 0) == 5 && drew(100, 6));
+    /* The winner's value out of 1..20: ability / 10 + r(6) - 3 = 10 + 5 - 3. */
+    pool[0][A] = 0;
+    script(5, 0);
+    CHECK(attack(100, 3000, 0) == 12 && drew(6, 0));
+    /* Step 3 by reputation and nation: the draw of Attacking, then step 5's r(6). */
+    pool[0][A] = 10;
+    script(0, 3);
+    attack(100, 6250, 0);
+    CHECK(drew(6, 0));
+    script(0, 3);
+    attack(100, 6251, 0);
+    CHECK(drew(9, 6));
+    script(0, 3);
+    attack(100, 7750, 1);
+    CHECK(drew(9, 6));
+    script(0, 3);
+    attack(100, 7751, 0);
+    CHECK(drew(8, 6));
+    script(0, 3);
+    attack(100, 7751, 1);
+    CHECK(drew(4, 6));
+}
+
 static void left_alone(void)
 {
     two_kinds();
@@ -188,6 +262,7 @@ int main(void)
     ranges();
     scored();
     exact();
+    pinned();
     left_alone();
     if (fails) printf("%d failed\n", fails);
     else printf("style_fix: all passed\n");

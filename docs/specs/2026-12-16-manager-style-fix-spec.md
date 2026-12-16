@@ -73,7 +73,7 @@ Settled in the interview Q670 to Q692. Q690 to Q692 change the decisions of the 
   MANAGER_MANAGER::daily_update 0x68f9c0 (stores it itself for an appointment that reaches its start date, line 475).
   0x6a4f80 sets it and puts it back for the news of a job offer, 0x68f130 puts back a staff row's link at a new game,
   and the others clear it.
-- A running game switches the option on with an On button in the game column of the Rules tab, after a confirm (Q687).
+- A running game switches the option on with a Turn on button in the game column of the Rules tab, after a confirm (Q687).
   It stays on in that game.
 - Repair: the Repair button shows while either repair has not run in this save. It runs the Positioning repair if
   that has not run, and the style refill if `manager_style_fix` is on and the refill has not run. A mark in the

@@ -45,6 +45,7 @@
 #include "real_players.h"
 #include "player_log.h"
 #include "style_marks.h"
+#include "style_fix.h"
 #include "save_part.h"
 #include "season_shape.h"
 #include "editor_parts.h"
@@ -539,6 +540,7 @@ RT_WRAP(0082a9c0, load_game)
     snprintf(teams_path, sizeof teams_path, "%.1023s", win_str(rt_arg(0)));
     season_dates_forget();                      /* slice 11b: the data comes from the save */
     caps_wide_reset();                          /* 0.6.2 slice 12: the season part below gives the caps back */
+    style_fix_reset();                          /* issue 289: the test count starts again */
     if (!season_code_on()) {
         rules_reset();
         real_players_reset();
@@ -685,6 +687,7 @@ RT_WRAP(00828110, create_game)
     player_log_reset();
     season_cup_ages_reset();
     style_marks_reset();                        /* issue 289: the player set-up 0x535a80 sets them (style_marks_game.c) */
+    style_fix_reset();
     season_change_reset();
     caps_wide_reset();
     editor_parts_reset();                       /* a new game is not edited */
@@ -720,6 +723,7 @@ RT_WRAP(0082ff40, free_game)
     player_log_reset();
     season_cup_ages_reset();
     style_marks_reset();
+    style_fix_reset();
     season_change_reset();
     caps_wide_reset();
     editor_parts_reset();

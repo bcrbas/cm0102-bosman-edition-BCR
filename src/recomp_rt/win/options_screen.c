@@ -169,7 +169,7 @@ extern const uint32_t rt_site_options_item, rt_site_main_poll;
 #define COPY_ID 0x7d63u             /* the Copy link button of the invite link (0.7.1, #137) */
 #define KICK_CODE 0x7d              /* the confirm's code; the original's codes are below 0x40 */
 #define REPAIR_CODE 0x7e            /* the confirm of a game button (Long game repair, the manager style fix) */
-#define REPAIR_WORD 15              /* RULE_ID data: the button of a running game (Repair, On), not a word of the row */
+#define REPAIR_WORD 15              /* RULE_ID data: the button of a running game (Repair, Turn on), not a word of the row */
 #define CONFIRM_PUSH 0x591840u      /* cdecl (title, heading, text, 1, colour, colour, code) */
 #define GAME_TITLE 0x839570u        /* cdecl (): the title text (0x7643a0) */
 #define HEADING_COLOUR 0x839590u    /* cdecl (x) (0x76437d) */
@@ -705,7 +705,7 @@ static int kick_answer(void)
 static int rules_open(void);
 
 /* The rule options with a button in a running game (rules_switch_on): Long game repair (Repair) and the manager style
- * fix (On, Q687 of issue 289). Each can go on in a running game that has it off: a game on this computer only, not
+ * fix (Turn on, Q687 of issue 289). Each can go on in a running game that has it off: a game on this computer only, not
  * online. */
 static int game_button(int id) { return id == RULE_LONG_GAME_REPAIR || id == RULE_MANAGER_STYLE_FIX; }
 
@@ -729,7 +729,7 @@ static void ask_repair(int id)
         win_put_str(heading, "Please Confirm", 32);
         win_put_str(question[0], "Repair this game? Every player's Positioning goes back to the range of a new 2001 game. "
                                  "The best stay the best. Save the game to keep it.", 160);
-        win_put_str(question[1], "Switch on for this game? From now on a new manager of a computer club gets a style that "
+        win_put_str(question[1], "Turn on for this game? From now on a new manager of a computer club gets a style that "
                                  "fits the club. It stays on. Save the game to keep it.", 160);
     }
     uint32_t one[1] = {1}, zero[1] = {0};
@@ -810,7 +810,10 @@ static void rules_list(int first, uint32_t green, uint32_t light)
         return;
     }
     int game = season_game_on(), open = rules_open();
-    const char *head = game && repair_open() ? "Grey: this game. Buttons: your next new game. Repair, On: this game."
+    int repair = game && repair_open_id(RULE_LONG_GAME_REPAIR), style = game && repair_open_id(RULE_MANAGER_STYLE_FIX);
+    const char *head = repair && style ? "Grey: this game. Buttons: your next new game. Repair, Turn on: this game."
+                       : repair ? "Grey: this game. Buttons: your next new game. Repair: this game."
+                       : style ? "Grey: this game. Buttons: your next new game. Turn on: this game."
                        : game ? "Grey: this game, fixed. Buttons: your next new game."
                        : open ? "For your next new game. A game keeps its rules from start to end."
                               : "Setup Game sets the rules of a new game.";
@@ -833,7 +836,7 @@ static void rules_list(int first, uint32_t green, uint32_t light)
         int word = rule_next_word(r), words = rule_words(r);
         char s[24];
         if (game && repair_open_id(r->id)) {
-            line_button(a, 1, line, green, r->id == RULE_LONG_GAME_REPAIR ? "Repair" : "On", i, REPAIR_WORD);
+            line_button(a, 1, line, green, r->id == RULE_LONG_GAME_REPAIR ? "Repair" : "Turn on", i, REPAIR_WORD);
         } else if (game) {
             rule_text(r, rule_game_word(r), s, sizeof s);
             line_label(a, 1, line, 1, 0, 0xc, 2, grey, s);

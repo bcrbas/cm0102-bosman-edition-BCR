@@ -23,6 +23,7 @@
 #include "win.h"
 #include "rules.h"
 #include "season.h"
+#include "season_change.h"
 #include "style_fix.h"
 #include "style_marks.h"
 #include "regen_rules_game.h"
@@ -58,7 +59,13 @@ static int log_on(void)
     return on;
 }
 
-static int fix_on(void) { return rule_on(RULE_MANAGER_STYLE_FIX) && season_game_on(); }
+/* A game runs and is not being made (create_game 0x828110 sets up its staff through 0x53bd10). */
+static int playing(void) { return season_game_on() && !season_change_is_creating(); }
+static int fix_on(void) { return rule_on(RULE_MANAGER_STYLE_FIX) && playing(); }
+static int log_now(void) { return log_on() && playing(); }
+
+/* The game's generator; no more draws once the game unwinds. */
+static int fix_random(int n) { return rt_unwinding ? 0 : regen_game_random(n); }
 
 /* The index of a club record, or -1. */
 static int64_t club_index(uint32_t club)
@@ -100,17 +107,20 @@ static int shared(uint32_t staff, uint32_t record)
     return 0;
 }
 
+/* The record of a staff row; the person's own record is his copy that the rule changes (ctx). */
+typedef struct { uint32_t record; const uint8_t *copy; } Own;
 static const uint8_t *row_record(void *ctx, int i)
 {
-    (void)ctx;
+    const Own *own = ctx;
     uint32_t table = rd32(g_mem, STAFF_TABLE);
     uint32_t r = table ? rd32(g_mem, table + (uint32_t)i * STAFF_SIZE + STAFF_NON_PLAYER) : 0;
-    return r ? g_mem + r : NULL;
+    return !r ? NULL : r == own->record ? own->copy : g_mem + r;
 }
 
 /* ---- The test count ---- */
 static uint32_t *seen, *day_before, *update_before;
 static uint32_t clubs_room;
+static int fresh = 1;               /* the count takes every club's manager at the next daily update */
 static unsigned long long n_hook, n_refill, n_day_changes, n_missed;
 
 static int room(void)
@@ -124,11 +134,13 @@ static int room(void)
     if (c) update_before = c;
     if (!c) return 0;
     memset(seen + clubs_room, 0, (n - clubs_room) * sizeof *seen);
-    for (uint32_t i = clubs_room; i < n; i++) day_before[i] = rd32(g_mem, rd32(g_mem, CLUB_TABLE) + i * CLUB_SIZE +
-                                                                      CLUB_MANAGER);
+    memset(day_before + clubs_room, 0, (n - clubs_room) * sizeof *day_before);
+    memset(update_before + clubs_room, 0, (n - clubs_room) * sizeof *update_before);
     clubs_room = n;
     return 1;
 }
+
+void style_fix_reset(void) { fresh = 1; }
 
 static void log_end(void)
 {
@@ -143,6 +155,7 @@ static void appointed(uint32_t club, uint32_t staff, const char *where)
 {
     int64_t c = club_index(club);
     if (c < 0 || !staff) return;
+    if (!playing()) return;
     int log = log_on(), computer = !national(club) && !human_row(staff);
     if (log && room()) {
         static int ended;
@@ -153,8 +166,12 @@ static void appointed(uint32_t club, uint32_t staff, const char *where)
     if (!fix_on() || !computer) return;
     uint32_t record = rd32(g_mem, staff + STAFF_NON_PLAYER);
     int64_t i = np_index(record);
+    uint8_t copy[STYLE_ROW];
+    Own own = {record, copy};
+    if (i >= 0) memcpy(copy, g_mem + record, STYLE_ROW);
     StyleFixPerson p = {0};
-    p.record = i >= 0 ? g_mem + record : NULL;
+    p.record = i >= 0 ? copy : NULL;
+    p.ctx = &own;
     p.marks = i >= 0 ? style_marks_get((uint32_t)i) : 0;
     uint32_t nation = rd32(g_mem, staff + STAFF_NATION), id = nation ? rd32(g_mem, nation) : 0;
     p.nation = STYLE_NATION_NONE;
@@ -169,9 +186,14 @@ static void appointed(uint32_t club, uint32_t staff, const char *where)
     p.row_record = row_record;
     uint8_t before[3] = {0};
     if (p.record) before[0] = p.record[0x0e], before[1] = p.record[0x13], before[2] = p.record[0x1f];
-    int why = style_fix_refill(&p, style_marks_needed(), 0, 0, i >= 0 && shared(staff, record), regen_game_random);
-    if (rt_unwinding) return;
-    if (why == STYLE_FIX_DONE) n_refill++;
+    int why = style_fix_refill(&p, style_marks_needed(), 0, 0, i >= 0 && shared(staff, record), fix_random);
+    if (rt_unwinding) return;                       /* the record stays as it was */
+    if (why == STYLE_FIX_DONE) {
+        n_refill++;
+        g_mem[record + 0x0e] = copy[0x0e];
+        g_mem[record + 0x13] = copy[0x13];
+        g_mem[record + 0x1f] = copy[0x1f];
+    }
     if (log)
         fprintf(stderr, "recomp: style fix: %s: club %lld (reputation %d) manager row %u, record %lld marks 0x%x: %s"
                 "%d/%d/%d -> %d/%d/%d\n", where, (long long)c, p.reputation,
@@ -183,7 +205,7 @@ static void appointed(uint32_t club, uint32_t staff, const char *where)
 
 void style_fix_seen(uint32_t club, uint32_t old, const char *where)
 {
-    if (rt_unwinding || !club || (!log_on() && !fix_on())) return;
+    if (rt_unwinding || !club || (!log_now() && !fix_on())) return;
     uint32_t now = rd32(g_mem, club + CLUB_MANAGER);
     if (now && now != old) {
         int64_t c = club_index(club);
@@ -198,7 +220,7 @@ void o_0053bd10(void);
 RT_WRAP(0053bd10, style_fix_add_staff)
 {
     uint32_t club = rt_arg(0);
-    int watch = club && (log_on() || fix_on());
+    int watch = club && (log_now() || fix_on());
     uint32_t old = watch ? rd32(g_mem, club + CLUB_MANAGER) : 0;
     o_0053bd10();
     if (watch) style_fix_seen(club, old, "add staff");
@@ -209,9 +231,14 @@ void o_0068f9c0(void);
 /* MANAGER_MANAGER::daily_update, thiscall. */
 RT_WRAP(0068f9c0, style_fix_daily)
 {
-    int log = log_on(), watch = log || fix_on();
+    int log = log_now(), watch = log || fix_on();
     uint32_t table = rd32(g_mem, CLUB_TABLE), n = rd32(g_mem, CLUB_TOTAL);
     if (watch && (!table || !room())) watch = 0;
+    if (watch && log && fresh) {                    /* a new game, a load: no day before */
+        memset(seen, 0, clubs_room * sizeof *seen);
+        for (uint32_t c = 0; c < n; c++) day_before[c] = rd32(g_mem, table + c * CLUB_SIZE + CLUB_MANAGER);
+    }
+    if (watch) fresh = 0;
     if (watch) {
         for (uint32_t c = 0; c < n; c++) {
             uint32_t now = rd32(g_mem, table + c * CLUB_SIZE + CLUB_MANAGER);
