@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
+#include <windows.h>
 #include <fcntl.h>
 #include <io.h>
 #else
@@ -239,6 +240,69 @@ static void play_report(void)
     _exit(pass ? 0 : 1);
 }
 
+#ifdef _WIN32
+/* A standard handle of this process for the child: a copy that the child inherits, or NUL when this process has none. */
+static HANDLE child_handle(DWORD which, HANDLE nul)
+{
+    HANDLE h = GetStdHandle(which), dup;
+    if (h == NULL || h == INVALID_HANDLE_VALUE ||
+        !DuplicateHandle(GetCurrentProcess(), h, GetCurrentProcess(), &dup, 0, TRUE, DUPLICATE_SAME_ACCESS))
+        return nul;
+    return dup;
+}
+
+/* A GUI program started with no stderr handle (from Explorer, or a launcher that passes none) has no stderr
+ * descriptor, and the CRT cannot freopen a stream with none (Wine's returns NULL). So the command runs again as a
+ * child that keeps each handle this process has and gets NUL for each missing one, and the child sends stderr to the
+ * log as usual. A job object ends the child when this process ends. Returns 0 and sets *code to the child's exit code
+ * (2 for a crash code), or -1 when the child cannot start. RECOMP_PLAY_CHILD stops a second start. */
+static int play_with_handles(int *code)
+{
+    SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
+    HANDLE nul = CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa,
+                             OPEN_EXISTING, 0, NULL);
+    if (nul == INVALID_HANDLE_VALUE) return -1;
+    wchar_t exe[MAX_PATH * 4];
+    DWORD n = GetModuleFileNameW(NULL, exe, sizeof exe / sizeof exe[0]);
+    wchar_t *line = _wcsdup(GetCommandLineW());
+    STARTUPINFOW si = {0};
+    PROCESS_INFORMATION pi;
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdInput = child_handle(STD_INPUT_HANDLE, nul);
+    si.hStdOutput = child_handle(STD_OUTPUT_HANDLE, nul);
+    si.hStdError = child_handle(STD_ERROR_HANDLE, nul);
+    HANDLE job = CreateJobObjectW(NULL, NULL);
+    if (job) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit = {0};
+        limit.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limit, sizeof limit);
+    }
+    SetEnvironmentVariableW(L"RECOMP_PLAY_CHILD", L"1");
+    BOOL ok = n > 0 && n < sizeof exe / sizeof exe[0] && line &&
+              CreateProcessW(exe, line, NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi);
+    free(line);
+    HANDLE mine[3] = {si.hStdInput, si.hStdOutput, si.hStdError};
+    for (int i = 0; i < 3; i++)
+        if (mine[i] != nul) CloseHandle(mine[i]);
+    CloseHandle(nul);
+    if (!ok) {
+        if (job) CloseHandle(job);
+        return -1;
+    }
+    if (job) AssignProcessToJobObject(job, pi.hProcess);    /* a refusal (a job with no breakaway) still plays */
+    ResumeThread(pi.hThread);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD rc = 2;
+    GetExitCodeProcess(pi.hProcess, &rc);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    if (job) CloseHandle(job);
+    *code = rc <= 2 ? (int)rc : 2;    /* the command's codes are 0, 1 and 2; a crash code is an error */
+    return 0;
+}
+#endif
+
 static int play_formats(int argc, char **argv)
 {
     static const char *const names[] = {"--work", "--nations", "--out", NULL};
@@ -251,6 +315,13 @@ static int play_formats(int argc, char **argv)
         return error(out, head, "usage: --play-formats <database folder> --work <empty folder> "
                                 "[--nations all|england] [--out <report>]");
     }
+#ifdef _WIN32
+    if (_fileno(stderr) < 0 && !getenv("RECOMP_PLAY_CHILD")) {
+        int code;
+        if (play_with_handles(&code) == 0) return code;
+        return error(report_to(out_path), head, "cannot start the test season with standard handles");
+    }
+#endif
     char db[1100];
     HostStat st;
     if (!host_realpath(argv[1], db, sizeof db) || host_stat(db, &st) || !st.is_dir)
@@ -305,8 +376,8 @@ static int play_formats(int argc, char **argv)
     if (!log) return error(report_to(out_path), head, "cannot write the log");
     fflush(stderr);
 #ifdef _WIN32
-    /* The game is a GUI program: started with no standard handles, its stderr has no file descriptor, and a _dup2 to
-     * 2 would not reach the stream. So the stream itself opens the log, and descriptor 2 follows it. */
+    /* The game is a GUI program, and a _dup2 to 2 does not reach the stderr stream. So the stream itself opens the
+     * log, and descriptor 2 follows it. The stream has a descriptor here: play_with_handles gave it one. */
     fclose(log);
     if (!host_freopen(play_log, "ab", stderr)) return error(report_to(out_path), head, "cannot write the log");
     if (_fileno(stderr) != 2) _dup2(_fileno(stderr), 2);

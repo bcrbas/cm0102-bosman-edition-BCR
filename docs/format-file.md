@@ -117,7 +117,7 @@ result	pass|refused	<number of faults>
 
 `<line>` is the line of the file (0 for the whole file; for a wrong row count, the line where the rows end), `<id>` the row's id (`-` for none and for every `file` fault). The text is for a person and may change; the code does not.
 
-`cm0102_recomp [--game <folder>] --play-formats <database folder> --work <folder> [--nations all|england] [--out <report>]` plays a test season: a new game (Arsenal, changing rules on) on a copy of the database folder with its format file, with all nations (the default) or England, on holiday at the test turbo with the daily checks on for 400 game days from the first day, through the season change, and then a save. The work folder must be new or empty. It gets the game's user folder (`user/`) and its log (`game.log`). On a busy Mac all nations took 35 minutes and England 4 minutes. The report:
+`cm0102_recomp [--game <folder>] --play-formats <database folder> --work <folder> [--nations all|england] [--out <report>]` plays a test season: a new game (Arsenal, changing rules on) on a copy of the database folder with its format file, with all nations (the default) or England, on holiday at the test turbo with the daily checks on for 400 game days from the first day, through the season change, and then a save. The work folder must be new or empty. It gets the game's user folder (`user/`) and its log (`game.log`). On Windows, a start with no stderr handle (from Explorer, or a program that passes none) runs the command again as a child, with NUL for each missing handle, so the log still gets the game's messages. On a busy Mac all nations took 35 minutes and England 4 minutes. The report:
 
 ```
 #bosman-format-play	1
