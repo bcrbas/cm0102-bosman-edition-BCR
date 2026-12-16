@@ -57,6 +57,8 @@ int win_list_files(const char *folder, const char *mask, void (*each)(const char
                    void *ctx);
 void win_find_hide(int (*hidden)(const char *name));
 int win_create_file(const char *winpath);
+/* 1 when the last load of a save wrote the temporary file name from the save (save_parts.c, F535). */
+int save_parts_loaded(const char *name);
 /* Deletes the user-folder file of a Windows path (not a save): 1 when a file was deleted (history_trim.c). */
 int win_delete_file(const char *winpath);
 /* The Windows path of a host folder (C:\ plus the host path). */

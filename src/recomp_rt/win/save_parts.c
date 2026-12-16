@@ -364,6 +364,34 @@ typedef struct {
     char name[NAME_SIZE];
 } Row;
 
+/* The names of the temporary files that the last load wrote from its save (F535, league_blank_row.c): the parts of
+ * their own that the pattern takes (the original writes them) and the files of the merged parts. */
+static char **loaded;
+static int loaded_n;
+
+static void loaded_add(const char *name)
+{
+    char **more = realloc(loaded, sizeof *loaded * (size_t)(loaded_n + 1));
+    if (!more) return;
+    loaded = more;
+    if ((loaded[loaded_n] = strdup(name)) != NULL) loaded_n++;
+}
+
+static void loaded_clear(void)
+{
+    for (int i = 0; i < loaded_n; i++) free(loaded[i]);
+    free(loaded);
+    loaded = NULL;
+    loaded_n = 0;
+}
+
+int save_parts_loaded(const char *name)
+{
+    for (int i = 0; i < loaded_n; i++)
+        if (!strcasecmp(loaded[i], name)) return 1;
+    return 0;
+}
+
 /* The rows of merged parts whose type matches pattern, and in *singles the count of other rows that match it. -1 when
  * the file is no container. */
 static int merged_rows(const char *host, const char *pattern, Row **rows, int *compressed, int *singles)
@@ -392,7 +420,10 @@ static int merged_rows(const char *host, const char *pattern, Row **rows, int *c
         memcpy(name, row + ROW_NAME, NAME_SIZE - 1);
         name[NAME_SIZE - 1] = 0;
         if (!ends_with(name, ENDING)) {
-            *singles += glob(pattern, name);
+            if (glob(pattern, name)) {
+                (*singles)++;
+                loaded_add(name);
+            }
             continue;
         }
         name[strlen(name) - strlen(ENDING)] = 0;
@@ -461,6 +492,7 @@ static int extract(const char *host, int compressed, const Row *row, const char 
             left -= take;
         }
         host_close(out);
+        loaded_add(name);
         (*files)++;
     }
     if (!bad && used != row->size) bad = 1;
@@ -478,6 +510,7 @@ RT_WRAP(00933320, extract_matching_files)
     snprintf(archive, sizeof archive, "%.1023s", win_str(rt_arg(0)));
     snprintf(dir, sizeof dir, "%.1023s", win_str(rt_arg(1)));
     snprintf(pattern, sizeof pattern, "%.259s", win_str(rt_arg(2)));
+    loaded_clear();
     o_00933320();
     if (rt_unwinding || !win_existing_file(archive, host, sizeof host)) return;
     Row *rows;

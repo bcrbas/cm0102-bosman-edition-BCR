@@ -15,6 +15,7 @@ This release fixes bugs, among them a squad numbers screen that locked the game,
 - A new game with the May 2026 database no longer stops at "comp_stats..CPP 1664" when the Coppa Italia is drawn (F529).
 - A 2010 start on the October 2026 database no longer stops at "bel_third..cpp 758": both groups of the Belgian third division get 16 clubs (F530).
 - In a season game, a computer club takes a sweeper tactic only when one of its picked players is a natural sweeper (rating 15 or more). A striker plays there much less often (F534).
+- A saved game whose league table has an empty row in place of one club of the division is repaired when you load it. The club gets its row back with the results of its played games, so the season can end. The repair is made only when the fixtures in the save give every played result of the table. It is not made before the first round, for a league that splits or keeps head-to-head results, or when the points of a club are not those of its results: such a save loads as before. A reported Ligue 1 table had an empty row in place of Angers, and the French divisions never changed season. The cause of the empty row is not found (F535).
 - News: a club that goes through from a Europa League or Conference League group or league phase no longer gets "ERROR: No league fate yet". The news now says that the club qualified, and in a league phase it names the League Phase, also in the Champions League. Saved games show the right text too (F533).
 
 ## 0.8.7 (pre-release)

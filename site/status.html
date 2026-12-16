@@ -136,9 +136,9 @@ td.st.turbo-only { color: var(--muted); }
     <h1 class="bar" id="title">Fault <em>tracker</em></h1>
     <p class="lead">Every fault we know of in the Bosman Edition, from the first release on, and the release that fixed it.</p>
     <div class="stats">
-      <div><b>385</b><span>faults found</span></div>
+      <div><b>386</b><span>faults found</span></div>
       <div><b>375</b><span>fixed</span></div>
-      <div><b>10</b><span>open</span></div>
+      <div><b>11</b><span>open</span></div>
     </div>
     <p class="updated">Last change to the list: 16 December 2026.</p>
   </div>
@@ -183,6 +183,7 @@ td.st.turbo-only { color: var(--muted); }
 <li><p>A fixture showed &quot;fix_man..cpp 3272&quot; because a match had no home or away team. The cause is not found.</p><p class="meta">F068, date not recorded, in 0.7.3</p></li>
 <li><p>A Copa Merconorte group game showed &quot;Database..cpp 13471&quot; because the home club was missing, probably an MLS club the game could not find.</p><p class="meta">F067, date not recorded, in 0.7.2</p></li>
 <li><p>An error box &quot;Database..cpp 17353&quot; came during transfer news because a player had a contract but no club. The cause is not proved.</p><p class="meta">F018, date not recorded, in 0.7.2</p></li>
+<li><p>A saved game whose league table had an empty row in place of one club is repaired when it loads, if the fixtures in the save give every played result of the table, so the season can end. The cause of the empty row is not known.</p><p class="meta">F535, found 16 December 2026, in 0.8.6</p></li>
 <li><p>A player who moved clubs on 1 July could stay in the squad of his old club, and later a match of that club could stop with a message box.</p><p class="meta">F471, found 9 December 2026, in 0.8.3</p></li>
 <li><p>Terminating the contract of a player with a part-exchange offer could later crash the original game; his offers are now withdrawn first.</p><p class="meta">F435, found 8 December 2026, in 0.8.2 &middot; <a href="https://github.com/maxevans60/cm0102-bosman-edition/issues/132">#132</a></p></li>
 <li><p>A player could be held twice in one squad, which led to the match_man..cpp 1225 box; saves are repaired at load, the cause is open.</p><p class="meta">F322, found 6 December 2026, in 0.8.0</p></li>
@@ -231,6 +232,7 @@ td.st.turbo-only { color: var(--muted); }
     <table>
       <thead><tr><th scope="col">Id</th><th scope="col">Found</th><th scope="col">What happened</th><th scope="col">Found in</th><th scope="col">Status</th><th scope="col">Fixed in</th><th scope="col">Issue</th></tr></thead>
       <tbody data-rows>
+<tr data-status="open" data-text="f535 a saved game whose league table had an empty row in place of one club is repaired when it loads, if the fixtures in the save give every played result of the table, so the season can end. the cause of the empty row is not known. 0.8.6 "><td class="id">F535</td><td class="when" data-label="Found">2026-12-16</td><td class="what">A saved game whose league table had an empty row in place of one club is repaired when it loads, if the fixtures in the save give every played result of the table, so the season can end. The cause of the empty row is not known.</td><td class="ver" data-label="Found in">0.8.6</td><td class="st open" data-label="Status">Open</td><td class="ver" data-label="Fixed in">&nbsp;</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
 <tr data-status="fixed" data-text="f534 a computer club could play a striker as its sweeper. 0.8.6 0.8.9"><td class="id">F534</td><td class="when" data-label="Found">2026-12-16</td><td class="what">A computer club could play a striker as its sweeper.</td><td class="ver" data-label="Found in">0.8.6</td><td class="st fixed" data-label="Status">Fixed</td><td class="ver" data-label="Fixed in">0.8.9</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
 <tr data-status="fixed" data-text="f533 news showed &quot;error: no league fate yet&quot; when a club qualified from a europa league or conference league group or league phase. 0.8.7 0.8.9"><td class="id">F533</td><td class="when" data-label="Found">2026-12-16</td><td class="what">News showed &quot;ERROR: No league fate yet&quot; when a club qualified from a Europa League or Conference League group or league phase.</td><td class="ver" data-label="Found in">0.8.7</td><td class="st fixed" data-label="Status">Fixed</td><td class="ver" data-label="Fixed in">0.8.9</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
 <tr data-status="fixed" data-text="f531 the squad numbers screen could lock the game when the saved team selection held a person who was no longer in the squad. 0.7.2 0.8.9"><td class="id">F531</td><td class="when" data-label="Found">2026-12-16</td><td class="what">The squad numbers screen could lock the game when the saved team selection held a person who was no longer in the squad.</td><td class="ver" data-label="Found in">0.7.2</td><td class="st fixed" data-label="Status">Fixed</td><td class="ver" data-label="Fixed in">0.8.9</td><td class="iss" data-label="Issue">&nbsp;</td></tr>

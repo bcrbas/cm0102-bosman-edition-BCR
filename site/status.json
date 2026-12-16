@@ -4595,6 +4595,16 @@
    "status": "fixed",
    "summary": "A computer club could play a striker as its sweeper.",
    "version": "0.8.6"
+  },
+  {
+   "fixed_in": "",
+   "found": "2026-12-16",
+   "id": "F535",
+   "issues": [],
+   "kind": "game",
+   "status": "open",
+   "summary": "A saved game whose league table had an empty row in place of one club is repaired when it loads, if the fixtures in the save give every played result of the table, so the season can end. The cause of the empty row is not known.",
+   "version": "0.8.6"
   }
  ],
  "fixed_per_release": [
@@ -5137,8 +5147,8 @@
  ],
  "totals": {
   "fixed": 375,
-  "found": 385,
-  "open": 10,
+  "found": 386,
+  "open": 11,
   "test_tool": 54,
   "turbo_only": 0
  },
