@@ -4603,7 +4603,7 @@
    "issues": [],
    "kind": "game",
    "status": "open",
-   "summary": "A saved game whose league table had an empty row in place of one club is repaired when it loads, so the season can end. The cause of the empty row is not known.",
+   "summary": "A saved game whose league table had an empty row in place of one club is repaired when it loads, if the fixtures in the save give every played result of the table, so the season can end. The cause of the empty row is not known.",
    "version": "0.8.6"
   }
  ],

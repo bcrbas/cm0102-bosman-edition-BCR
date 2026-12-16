@@ -546,6 +546,7 @@ RT_WRAP(0082a9c0, load_game)
             game_on = game_seen = 1;
             rt_squad_twice_repair();            /* F322 (original_faults.c) */
             league_blank_row_repair();          /* F535 (league_blank_row.c) */
+            if (rt_unwinding) return;
             teams_loaded(teams_path);
         editor_box_test();                  /* RECOMP_TEST_EDITOR_BOX (waits.c) */
         } else {                                /* a failed or unwound load: no edited game */
