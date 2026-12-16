@@ -41,7 +41,9 @@ extern const SeasonCompDef season_acn_qual_comp, season_asian_qual_comp;
 /* Test only (RECOMP_SEASON_COMPS_TEST=1, tests/seasons/season_comps_check.py): a new record "Test New Cup" with an
  * object of the Inter-American Cup class (Inter_Amer_Cup 0x632080, thiscall (year, record), ret 8, new 0xb2,
  * sweep-europe 2.1) in entry 2. It takes the rows of the Intercontinental Cup, so it is made in 2001/02 to
- * 2004/05. Without the variable the module skips it. */
+ * 2004/05. Without the variable the module skips it. With RECOMP_SEASON_COMPS_TEST=runtime the module skips this
+ * compiled def and takes a copy of it from the runtime list instead (test_runtime_def), which proves that a runtime
+ * def plays as a compiled one. */
 static uint32_t test_make(const SeasonCompDef *d, uint32_t rec, int year, int loading);
 static const SeasonCompDef test_new_cup = {"intercontinental_cup", "test_new_cup", "Test New Cup", 2, test_make,
                                            "UEFA Cup", "Test Cup", 10};
@@ -86,7 +88,7 @@ extern const SeasonCompDef season_bra_state_ma, season_bra_state_am, season_bra_
  * makes C2/A only with the extra division flag; without it the module makes the object. */
 extern const SeasonCompDef season_ita_group_c;
 
-const SeasonCompDef *const season_comp_defs[] = {
+static const SeasonCompDef *const compiled_defs[] = {
     &test_new_cup,                      /* test only, see above */
     /* slice 26c */
     &season_cup_sudamericana, &season_cup_recopa, &season_cup_suruga_bank, &season_cup_intercontinental,
@@ -118,7 +120,7 @@ const SeasonCompDef *const season_comp_defs[] = {
     &season_def_bra_centro, &season_def_bra_verde, &season_def_bra_sul, &season_def_bra_liga, &season_def_por_lge_cup,
     &season_def_fin_lge_cup,
 };
-const int season_comp_def_count = (int)(sizeof season_comp_defs / sizeof season_comp_defs[0]);
+#define COMPILED_COUNT ((int)(sizeof compiled_defs / sizeof compiled_defs[0]))
 
 static uint32_t test_make(const SeasonCompDef *d, uint32_t rec, int year, int loading)
 {
@@ -159,28 +161,103 @@ static uint32_t ecl_make(const SeasonCompDef *d, uint32_t rec, int year, int loa
     return obj;
 }
 
-static int test_on(void)
+/* The test switch: 0 off, 1 the compiled test def, 2 ("runtime") the test def from the runtime list. */
+static int test_mode(void)
 {
-    static int on = -1;
-    if (on < 0) on = getenv("RECOMP_SEASON_COMPS_TEST") && *getenv("RECOMP_SEASON_COMPS_TEST");
-    return on;
+    static int mode = -1;
+    if (mode < 0) {
+        const char *v = getenv("RECOMP_SEASON_COMPS_TEST");
+        mode = !v || !*v ? 0 : !strcmp(v, "runtime") ? 2 : 1;
+    }
+    return mode;
 }
 
-/* The defs of this game: the test def only with its variable. */
+/* ---- The def list: the compiled defs, then the runtime defs ----
+ *
+ * Index i of every state array below is the def's place in this list: the compiled defs first, in the order of
+ * compiled_defs, then the runtime defs in the order that season_comps_add_def took them. A runtime def keeps its
+ * index for the whole run, so its state and its vtable copy stay with it. The arrays hold every compiled def and
+ * SEASON_COMPS_MAX_RUNTIME runtime defs (72 with the 56 compiled defs of December 2026). */
+
+#define MAX_DEFS (COMPILED_COUNT + SEASON_COMPS_MAX_RUNTIME)
+
+static int loading_known;                    /* loading_records is filled (state of the game, below) */
+static const SeasonCompDef *runtime_defs[SEASON_COMPS_MAX_RUNTIME];
+static int runtime_count;
+static SeasonCompDef test_runtime_def;          /* the copy of test_new_cup that test mode 2 lists */
+
+static void test_runtime_once(void)
+{
+    static int done;
+    if (done) return;
+    done = 1;
+    if (test_mode() != 2) return;
+    test_runtime_def = test_new_cup;
+    season_comps_add_def(&test_runtime_def);
+}
+
+static int def_count(void)
+{
+    test_runtime_once();
+    return COMPILED_COUNT + runtime_count;
+}
+
+/* The def at index i, whether this game takes it or not. */
+static const SeasonCompDef *def_ptr(int i)
+{
+    if (i < 0) return NULL;
+    if (i < COMPILED_COUNT) return compiled_defs[i];
+    return i - COMPILED_COUNT < runtime_count ? runtime_defs[i - COMPILED_COUNT] : NULL;
+}
+
+/* The defs of this game: the compiled test def only with test mode 1. */
 static const SeasonCompDef *def_at(int i)
 {
-    const SeasonCompDef *d = season_comp_defs[i];
-    return d == &test_new_cup && !test_on() ? NULL : d;
+    const SeasonCompDef *d = def_ptr(i);
+    return d == &test_new_cup && test_mode() != 1 ? NULL : d;
+}
+
+int season_comps_def_count(void) { return def_count(); }
+
+const SeasonCompDef *season_comps_def(int i) { return i < def_count() ? def_at(i) : NULL; }
+
+const SeasonCompDef *season_comps_def_of_file(const char *file)
+{
+    for (int i = 0; file && i < def_count(); i++)
+        if (def_at(i) && !strcmp(def_at(i)->file, file)) return def_at(i);
+    return NULL;
+}
+
+int season_comps_add_def(const SeasonCompDef *d)
+{
+    int n = def_count();
+    const char *why = !d || !d->file || !d->make ? "no file or no make"
+                    : runtime_count >= SEASON_COMPS_MAX_RUNTIME ? "the runtime list is full" : NULL;
+    for (int i = 0; !why && i < n; i++) {
+        const SeasonCompDef *e = def_at(i);
+        if (def_ptr(i) == d) why = "listed already";
+        else if (e && !strcmp(e->file, d->file)) why = "another def has its file";
+        /* One record per def: season_comps_file and def_of_record find a def by its record, and a load makes the
+         * object of the first def whose record holds the saved file. */
+        else if (e && e->record && d->record && !strcmp(e->record, d->record)) why = "another def has its record";
+    }
+    if (why) {
+        fprintf(stderr, "recomp: new competitions: runtime def %s not taken: %s\n", d && d->file ? d->file : "(none)",
+                why);
+        return -1;
+    }
+    runtime_defs[runtime_count++] = d;
+    loading_known = 0;          /* season_comps_record_of fills loading_records again, with this def */
+    fprintf(stderr, "recomp: new competitions: runtime def %s at index %d\n", d->file, n);
+    return n;
 }
 
 /* ---- State of the game that runs ---- */
 
-#define MAX_DEFS 64
 static uint32_t objects[MAX_DEFS];      /* the object of each def, 0 when not made */
 static int made_season[MAX_DEFS];        /* the season whose change made the object (comps_entry), 0 otherwise */
 
 static uint32_t loading_records[MAX_DEFS];   /* season_comps_record_of before the objects of a load exist */
-static int loading_known;                    /* loading_records is filled */
 static int objects_made;                     /* season_comps_before_comp_table has run for this game */
 
 static void reset(void)
@@ -270,8 +347,8 @@ static int def_next_edition(const SeasonCompDef *d, int s)
 
 static int def_index(const SeasonCompDef *d)
 {
-    for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++)
-        if (season_comp_defs[i] == d) return i;
+    for (int i = 0; d && i < def_count(); i++)
+        if (def_ptr(i) == d) return i;
     return -1;
 }
 
@@ -300,7 +377,7 @@ const char *season_comps_file(uint32_t obj)
     uint32_t rec = rd32(g_mem, obj + 4);
     if (rec < 0x10000u || rec >= 0xfff00000u) return NULL;
     const char *n = season_change_data_name(rec);
-    for (int i = 0; n && i < season_comp_def_count; i++) {
+    for (int i = 0; n && i < def_count(); i++) {
         const SeasonCompDef *d = def_at(i);
         if (d && d->record && !strcmp(d->record, n)) return d->file;
     }
@@ -309,7 +386,7 @@ const char *season_comps_file(uint32_t obj)
 
 int season_comps_is_def_record(uint32_t rec)
 {
-    for (int i = 0; rec && i < season_comp_def_count && i < MAX_DEFS; i++) {
+    for (int i = 0; rec && i < def_count(); i++) {
         const SeasonCompDef *d = def_at(i);
         if (d && d->record && season_comps_record(d->record) == rec) return 1;
     }
@@ -375,8 +452,8 @@ const SeasonCompClass *season_comps_class(uint32_t vtable)
         if (!c) return NULL;
         out = *c;
         out.vtable = vtable;
-        for (int d = 0; d < season_comp_def_count && d < MAX_DEFS; d++)
-            if (season_comp_defs[d] && objects[d] && rd32(g_mem, objects[d]) == vtable) out.file = season_comp_defs[d]->file;
+        for (int d = 0; d < def_count(); d++)
+            if (def_at(d) && objects[d] && rd32(g_mem, objects[d]) == vtable) out.file = def_at(d)->file;
         return &out;
     }
     return NULL;
@@ -400,14 +477,14 @@ const char *season_comps_file_of(uint32_t obj)
 {
     if (obj < 0x10000u || obj >= 0xfff00000u) return NULL;
     uint32_t vt = rd32(g_mem, obj);
-    for (int i = 0; vt && i < season_comp_def_count && i < MAX_DEFS; i++)
-        if (def_vtables[i] == vt) return season_comp_defs[i]->file;
+    for (int i = 0; vt && i < def_count(); i++)
+        if (def_vtables[i] == vt && def_at(i)) return def_at(i)->file;
     return NULL;
 }
 
 uint32_t season_comps_base_vtable(uint32_t vtable)
 {
-    for (int i = 0; vtable && i < season_comp_def_count && i < MAX_DEFS; i++)
+    for (int i = 0; vtable && i < def_count(); i++)
         if (def_vtables[i] == vtable) return def_bases[i];
     return 0;
 }
@@ -513,7 +590,7 @@ static int played_before(const SeasonCompDef *d, int s)
 static void comps_entry(const SeasonChange *c)
 {
     if (!season_comps_on() || !entry_in_game(c->entry)) return;
-    for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++) {
+    for (int i = 0; i < def_count(); i++) {
         const SeasonCompDef *d = def_at(i);
         if (!d || d->entry != c->entry || objects[i]) continue;
         if (season_comps_def_held(d, c->season) != 1 &&
@@ -537,7 +614,7 @@ static void comps_entry(const SeasonChange *c)
 
 uint32_t season_comps_make_late(const SeasonCompDef *d, int season)
 {
-    for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++) {
+    for (int i = 0; i < def_count(); i++) {
         if (def_at(i) != d || objects[i]) continue;
         uint32_t obj = make(d, i, season, 0);
         if (!obj || rt_unwinding) return 0;
@@ -560,7 +637,7 @@ uint32_t season_comps_make_start(const SeasonCompDef *d, int season)
 
 int season_comps_made_in(uint32_t comp)
 {
-    for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++)
+    for (int i = 0; i < def_count(); i++)
         if (comp && objects[i] == comp) return made_season[i];
     return 0;
 }
@@ -569,7 +646,7 @@ int season_comps_made_in(uint32_t comp)
 static void comps_after(const SeasonChange *c)
 {
     if (!season_comps_on()) return;
-    for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++) {
+    for (int i = 0; i < def_count(); i++) {
         const SeasonCompDef *d = def_at(i);
         if (!d || !objects[i] || objects[i] != c->comp) continue;
         char name[64];
@@ -636,7 +713,7 @@ uint32_t season_comps_record_of(const SeasonCompDef *d)
     if (objects[i] || objects_made) return objects[i] ? rd32(g_mem, objects[i] + 4) : 0;
     if (!season_comps_on() || season_change_is_creating() || !rd32(g_mem, COMP_RECORDS)) return 0;
     if (!loading_known) {
-        for (int k = 0; k < season_comp_def_count && k < MAX_DEFS; k++) {
+        for (int k = 0; k < def_count(); k++) {
             const SeasonCompDef *e = def_at(k);
             uint32_t rec = e ? season_comps_record(e->record) : 0;
             loading_records[k] = rec && saved_in_user_folder(rec) ? rec : 0;
@@ -657,7 +734,7 @@ void season_comps_before_comp_table(void)
     if (season_comps_on() && !season_change_is_creating()) {
         reset();
         int year = (int16_t)rd16(g_mem, GAME_YEAR);
-        for (int i = 0; i < season_comp_def_count && i < MAX_DEFS; i++) {
+        for (int i = 0; i < def_count(); i++) {
             const SeasonCompDef *d = def_at(i);
             if (!d || !entry_in_game(d->entry)) continue;
             uint32_t rec = season_comps_record(d->record);
@@ -695,8 +772,8 @@ void season_comps_before_comp_table(void)
  * 0x838706) and grow adds the new records to that count, Club_History::get_league_comp_ids 0x443770 and get_cup_comp_ids
  * 0x443a20 allocate count * 4 (0x4437a3..0x4437b0, 0x443a53..0x443a60), and the other readers of the count are bounds
  * tests (0x447625, 0x59cd29, 0x7645e9, 0x7836dd, 0x79d423, 0x7aebac, 0x84a396, 0x88c76e). The 32 before was a guess of
- * this module. Two limits of ours stay: MAX_DEFS defs, and 4096 competitions (season_change.c, season_report.c). */
-_Static_assert(sizeof season_comp_defs / sizeof season_comp_defs[0] <= MAX_DEFS, "more defs than MAX_DEFS: no state");
+ * this module. Two limits of ours stay: MAX_DEFS defs (the compiled defs and SEASON_COMPS_MAX_RUNTIME runtime defs),
+ * and 4096 competitions (season_change.c, season_report.c). */
 
 static uint32_t call_cdecl(uint32_t fn, int nargs, const uint32_t *args)
 {
@@ -716,7 +793,7 @@ static int wanted(const char (*have)[52], int have_count, char (*names)[52])
 {
     int start = season_start_year(), rules = season_next_rules(), n = 0;
     if (!season_code_on() || (start == SEASON_FIRST_YEAR && !rules)) return 0;   /* the base game, Q152 */
-    for (int i = 0; i < season_comp_def_count; i++) {
+    for (int i = 0; i < def_count(); i++) {
         const SeasonCompDef *d = def_at(i);
         if (!d || !d->like || !d->record) continue;
         int h = season_comps_def_held(d, start);
@@ -746,8 +823,8 @@ static void put_name(uint32_t at, const char *name, uint32_t room)
 
 static const SeasonCompDef *def_of_record(const char *name)
 {
-    for (int i = 0; i < season_comp_def_count; i++)
-        if (season_comp_defs[i] && def_at(i) && def_at(i)->record && !strcmp(def_at(i)->record, name))
+    for (int i = 0; i < def_count(); i++)
+        if (def_at(i) && def_at(i)->record && !strcmp(def_at(i)->record, name))
             return def_at(i);
     return NULL;
 }

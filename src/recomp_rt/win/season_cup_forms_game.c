@@ -489,13 +489,6 @@ static uint32_t state_place(const CupFormSrc *s, int place)
     return 0;
 }
 
-static const SeasonCompDef *def_of(const char *file)
-{
-    for (int i = 0; i < season_comp_def_count; i++)
-        if (season_comp_defs[i] && !strcmp(season_comp_defs[i]->file, file)) return season_comp_defs[i];
-    return NULL;
-}
-
 /* The new clubs of every step, in the order of the form. The steps from the last to the first, so the places that the
  * form gives by name (the best clubs, which enter last) go first; within a step the sources in their order. `year` is
  * the year of the edition: the state championships decide the places of an edition after the first of a game (the
@@ -870,7 +863,7 @@ static int collect(uint32_t cup, const CupForm *f, int step, const CupFormPlan *
             break;
         }
         case 'C': {
-            const SeasonCompDef *d = def_of(src->file);
+            const SeasonCompDef *d = season_comps_def_of_file(src->file);
             uint32_t club = d ? placed(season_comps_record_of(d), 0) : 0;
             if (rt_unwinding) return 0;
             n = put(e, n, club, -1);
@@ -1450,7 +1443,7 @@ static int waits_for_cup(uint32_t cup, const CupFormStep *s)
     int year = year_of(cup);
     for (int x = 0; x < s->srcs; x++) {
         if (s->src[x].kind != 'C') continue;
-        const SeasonCompDef *d = def_of(s->src[x].file);
+        const SeasonCompDef *d = season_comps_def_of_file(s->src[x].file);
         uint32_t other = d ? season_comps_object(d) : 0;
         if (!rd(other) || season_new_cup_held(d->file, form_edition(d->file, year)) != 1) continue;
         if (year_of(other) > year) continue;
@@ -1666,8 +1659,8 @@ int season_cup_forms_starting(void) { return own_day; }
 void season_cup_forms_day(void)
 {
     if (!season_game()) return;
-    for (int i = 0; i < season_comp_def_count && !rt_unwinding; i++) {
-        const SeasonCompDef *d = season_comp_defs[i];
+    for (int i = 0; i < season_comps_def_count() && !rt_unwinding; i++) {
+        const SeasonCompDef *d = season_comps_def(i);
         if (!d || !season_cup_form_is(d->file)) continue;
         uint32_t cup = season_comps_object(d);
         if (!rd(cup)) continue;
