@@ -1,5 +1,5 @@
 # Manager style fix (issue 289)
-Status: Ready once the open decisions are answered
+Status: Ready
 
 ## Problem
 In a long game, goals in the English leagues fall from about 2.9 a match to about 2.65 even with `regen_fixes` and
@@ -35,7 +35,7 @@ The Repair button of a running game can do the same for every computer-run club'
 10. As a player who never switches the option on, I want the same game as before, decision for decision.
 
 ## Decisions
-Settled in the interview Q670 to Q689 (lead-notes record).
+Settled in the interview Q670 to Q689.
 - Rule option `manager_style_fix`, rule id 90, off by default. Options box row "Managers keep a style that fits
   their club", a settings.txt line and a description in the same form as the other rule options. A running game can
   switch it on at any time (Q687). It acts only from then on.
@@ -53,8 +53,12 @@ Settled in the interview Q670 to Q689 (lead-notes record).
     the load does.
   - It uses the game's own random numbers (Q684).
 - When it acts: when a person becomes the manager of a computer-run club (Q671). Not for the human's club (Q674),
-  not for national teams (Q686). Where in the code: open decision Q688.
-- Repair: open decision Q689.
+  not for national teams (Q686). It acts in database_add_staff_to_club 0x53bd10, which sets a club's manager for
+  every staff move. The one other writer of a club's manager, MANAGER_MANAGER::daily_update 0x68f9c0, is checked in
+  slice 2 and covered if it appoints a manager (Q688).
+- Repair: the Repair button shows while either repair has not run in this save. It runs the Positioning repair if
+  that has not run, and the style refill if `manager_style_fix` is on and the refill has not run. A mark in the
+  rules part records each (Q689).
 
 ## Testing
 - Unit seam: a ctest of the refill rule, in the form of the `regen_rules` test. Given a club's reputation, the
@@ -76,13 +80,7 @@ Settled in the interview Q670 to Q689 (lead-notes record).
 - Changing the AI instructions code itself.
 
 ## Open decisions
-- Q688. Where the fix acts. `MANAGER_MANAGER::appoint_manager_to_club` 0x69ebc0 (Q678) is the human's and the
-  national team's appointment only. Recommended: `database_add_staff_to_club` 0x53bd10, which sets a club's manager
-  for every staff move, with a check of the one other writer, `MANAGER_MANAGER::daily_update` 0x68f9c0.
-- Q689. Repair after an earlier repair. The Repair button shows only while `long_game_repair` is off, and runs once.
-  Recommended: the button shows while either repair has not run in this save. It runs the Positioning repair if
-  that has not run, and the style refill if `manager_style_fix` is on and the refill has not run. A mark in the rules
-  part records each.
+None.
 
 ## Slices
 ### 1. Researched style marks
