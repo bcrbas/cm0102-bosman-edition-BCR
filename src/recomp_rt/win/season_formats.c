@@ -11,6 +11,7 @@
 #include "season_formats.h"
 #include "season.h"
 #include "season_rules.h"
+#include "season_sizes.h"
 #include "save_part.h"
 #include "../host.h"
 
@@ -79,6 +80,17 @@ static int apply(const char *text, size_t len, int year, int strict, const char 
     active = copy;
     active_len = len;
     fprintf(stderr, "recomp: format file: %d rows from %s, from %d/%02d\n", n, from, year, (year + 1) % 100);
+    /* A league class holds a largest count (season_size_caps): the size step brings the league to that count at most
+     * (season_sizes.c step_want). G4 refuses such a row; until then the log says so. */
+    for (int i = 0; i < season_rules_count(); i++) {
+        const SeasonRule *r = season_rules_row(i);
+        if (!season_rules_is_format_row(r) || r->clubs <= 0) continue;
+        for (int k = 0; k < season_size_file_count; k++)
+            if (!strcmp(season_size_files[k], r->comp_file) && season_size_caps[k] > 0 && r->clubs > season_size_caps[k])
+                fprintf(stderr, "recomp: format file: row %s gives %s %d clubs, more than its class holds (%d): the "
+                        "league keeps at most %d.\n", r->id, r->comp_file, r->clubs, season_size_caps[k],
+                        season_size_caps[k]);
+    }
     return 1;
 }
 

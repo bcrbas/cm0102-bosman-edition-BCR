@@ -65,7 +65,9 @@ The file counts only in a game that reads the rules table: a start year after 20
 
 The game reads from a row of the file every value that it reads from a rules table row: the counts (`clubs`, `up`, `down`, `subs_used`, `bench`), the names, and the texts that the season code reads at run time.
 
-The structure of a league comes from a table that the build makes from the texts of the rules table (`season_league_table.c`: meetings, halves, zones, play-off places, split, calendar). For a league of the file, the game keeps the structure of the rules table row in force at Y for every season from Y on. So version 1 changes a league's clubs and its promotion and relegation counts, and the league keeps the shape it had at Y, in this game and in every later one. A later version of the file that takes the shape from its texts gets a new version number. Cups and continental competitions keep the forms of their build-time tables.
+The structure of a league comes from a table that the build makes from the texts of the rules table (`season_league_table.c`: meetings, halves, zones, play-off places, split, calendar). For a league of the file, the game keeps the structure of the rules table row in force at Y for every season from Y on. A league's class holds a largest count of clubs (`season_size_caps` in `season_size_wraps.c`, from `tools/recomp/league_sizes.py`; the Premier League holds 20). A row with more clubs than that plays the largest count, and the log says so (`recomp: format file: row <id> gives <file> <n> clubs, more than its class holds`). G4 refuses such a row.
+
+So version 1 changes a league's clubs and its promotion and relegation counts, and the league keeps the shape it had at Y, in this game and in every later one. A later version of the file that takes the shape from its texts gets a new version number. Cups and continental competitions keep the forms of their build-time tables.
 
 ## When the game refuses the file
 
