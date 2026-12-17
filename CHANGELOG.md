@@ -4,7 +4,7 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 
 ## 0.8.10 (pre-release)
 
-- With changing rules on, the game no longer sends the Intertoto Cup invitation each April from 2009 on, because the cup is not held then (issue 283, F539).
+- The daily call that sends the Intertoto Cup invitation has no check that the cup is held. With changing rules on, it now sends none from 2009 on. Found by reading the code and not yet shown in a run (issue 283, F539).
 
 ## 0.8.9 (pre-release)
 

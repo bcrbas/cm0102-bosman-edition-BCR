@@ -4639,15 +4639,15 @@
    "version": "0.8.6"
   },
   {
-   "fixed_in": "0.8.10",
+   "fixed_in": "",
    "found": "2026-12-17",
    "id": "F539",
    "issues": [
     283
    ],
    "kind": "game",
-   "status": "fixed",
-   "summary": "From 2009 the game no longer invites your club to the Intertoto Cup each April, because the cup is not held.",
+   "status": "open",
+   "summary": "From 2009 the game may still invite your club to the Intertoto Cup each April, although the cup is not held. A fix is made but not yet shown in a game.",
    "version": "0.8.3"
   },
   {
@@ -4751,10 +4751,6 @@
   {
    "fixed": 10,
    "release": "0.8.9"
-  },
-  {
-   "fixed": 1,
-   "release": "0.8.10"
   },
   {
    "fixed": 5,
@@ -5206,9 +5202,9 @@
   }
  ],
  "totals": {
-  "fixed": 379,
+  "fixed": 378,
   "found": 391,
-  "open": 12,
+  "open": 13,
   "test_tool": 54,
   "turbo_only": 0
  },
