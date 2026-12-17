@@ -168,9 +168,11 @@ Blocked by: 3
 Delivers: the refill copies a first-day manager of the same reputation band (Q694 to Q700). The rule of slice 2 goes.
 Merge danger: one-way door for saves (the style marks part goes to form 2). Blast radius: with the option on, the
 style of every new computer club manager; with it off, the list is only recorded and saved.
-- [ ] Unit test: one person for all three values, band choice, nearest band, researched kept, no ability term
-- [ ] Unit test: the part of form 2 keeps the list; a part of form 1 loads with no list; the database list by band
-- [ ] 2035 save of slice 3: after Repair, the English league managers' mean Attacking near 12, each band near its
-      first-day mean
-- [ ] The Repair row shows the Positioning repair done while the refill is due
+- [x] Unit test: one person for all three values, band choice, nearest band, researched kept, no ability term
+- [x] Unit test: the part of form 2 keeps the list; a part of form 1 loads with no list; the database list by band
+- [x] 2035 save of slice 3: after Repair, the English league managers' mean Attacking near 12, each band near its
+      first-day mean. 9.68 to 12.22 (2001: 12.16). The save has no list, so it comes from the 527 researched managers
+      of the database files; the refilled managers of each band are within sampling error of its list mean (8 to 21
+      people a band). 10 managers who also manage a national team stay.
+- [x] The Repair row shows the Positioning repair done while the refill is due
 - [ ] Same-save check PASS with the option off against the slice 3 build
