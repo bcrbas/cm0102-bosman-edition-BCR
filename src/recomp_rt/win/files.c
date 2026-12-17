@@ -873,6 +873,8 @@ RT_IMPORT(CreateFileA)
     if (fd < 0) fd = host_open(target, flags, 0644);
     WIN_TRACE("CreateFileA(%s -> %s, %#x, %u) = %d\n", name, target, access, disposition, fd);
     if (fd < 0) {
+        /* F543: a write that fails (game.cfg: the box "game_config..cpp 900") leaves its cause in the log. */
+        if (write_intent) fprintf(stderr, "recomp: cannot open %s for writing: %s\n", target, strerror(errno));
         win_error_from_errno();
         rt_ret_stdcall(INVALID_HANDLE, 7);
         return;

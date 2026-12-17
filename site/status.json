@@ -4671,6 +4671,16 @@
    "status": "fixed",
    "summary": "Real new players: Serbian, Montenegrin and Kosovan players of the list now join in their own season. Before they were left out, or came up to two seasons late.",
    "version": "0.8.0"
+  },
+  {
+   "fixed_in": "",
+   "found": "2026-12-17",
+   "id": "F543",
+   "issues": [],
+   "kind": "game",
+   "status": "open",
+   "summary": "A 0.8.6 save showed two error boxes on loading and then loaded. The cause is not known yet. It looks like a game.cfg file in the user folder that the game could not write.",
+   "version": "0.8.9"
   }
  ],
  "fixed_per_release": [
@@ -5217,8 +5227,8 @@
  ],
  "totals": {
   "fixed": 379,
-  "found": 392,
-  "open": 13,
+  "found": 393,
+  "open": 14,
   "test_tool": 54,
   "turbo_only": 0
  },
