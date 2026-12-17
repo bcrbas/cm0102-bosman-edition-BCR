@@ -175,4 +175,5 @@ style of every new computer club manager; with it off, the list is only recorded
       of the database files; the refilled managers of each band are within sampling error of its list mean (8 to 21
       people a band). 10 managers who also manage a national team stay.
 - [x] The Repair row shows the Positioning repair done while the refill is due
-- [ ] Same-save check PASS with the option off against the slice 3 build
+- [x] Same-save check PASS with the option off against the slice 3 build: new, start.sav, prematch.sav. Only the
+      ref-build pairs differ, only in bosman_style_marks.dat (form 2 against 1, the marks bytes equal)
