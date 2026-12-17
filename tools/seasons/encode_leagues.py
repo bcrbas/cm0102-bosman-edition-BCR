@@ -950,28 +950,42 @@ def encode_rounds(r, meetings, zones, extra, split):
     return meetings * (n + n % 2 - 1) + max(0, extra - rests)
 
 
-def encode():
-    rows = [r for r in make_rules.read_rows() if isinstance(r["tier"], int) and r["comp_file"] not in ("na", "new")]
+def encode_shape(r, last_po=None, last_clubs=None):
+    """(po, split, hand, split_gap) of one league row: the play-offs (encode_playoffs), the split and the by-hand
+    split; None when the tool does not know the play-off text. last_po: the play-offs of the file's last row, for a
+    text "as 2026/27"; last_clubs: the count of its last row with one. The format check of a format file (Bosman
+    Editor G4, make_format_table.py check_file) encodes a row of the file with it, as encode below a row of the table."""
+    po = encode_playoffs(r, last_clubs)
+    if po is None and re.match(r"as \d{4}", r["playoffs_text"].lower()) and last_po is not None:
+        po = last_po
+    if po is None:
+        return None
+    split = encode_split(r)
+    hand = split_by_hand(r)
+    if hand and hand[0]:
+        split = hand[0]
+    split_gap = SPLIT_GAPS.get((r["comp_file"], r["season"]))
+    if split_gap and not (hand and hand[0]):
+        split = "gap"
+    return po, split, hand, split_gap
+
+
+def encode(rows=None):
+    """rows: the rows of the rules table (make_rules.read_rows), read here when None."""
+    rows = make_rules.read_rows() if rows is None else rows
+    rows = [r for r in rows if isinstance(r["tier"], int) and r["comp_file"] not in ("na", "new")]
     out, gaps, problems = [], [], []
     last, last_clubs = {}, {}
     for r in rows:
         if isinstance(r["clubs"], int):
             last_clubs[r["comp_file"]] = r["clubs"]
-        po = encode_playoffs(r, last_clubs.get(r["comp_file"]))
-        if po is None and re.match(r"as \d{4}", r["playoffs_text"].lower()) and r["comp_file"] in last:
-            po = last[r["comp_file"]]
-        if po is None:
+        got = encode_shape(r, last.get(r["comp_file"]), last_clubs.get(r["comp_file"]))
+        if got is None:
             problems.append("%s (%s %d): play-off text not known: %r" % (r["id"], r["comp_file"], r["season"],
                                                                          r["playoffs_text"]))
             continue
+        po, split, hand, split_gap = got
         last[r["comp_file"]] = po
-        split = encode_split(r)
-        hand = split_by_hand(r)
-        if hand and hand[0]:
-            split = hand[0]
-        split_gap = SPLIT_GAPS.get((r["comp_file"], r["season"]))
-        if split_gap and not (hand and hand[0]):
-            split = "gap"
         e = {"id": r["id"], "season": r["season"], "comp_file": r["comp_file"], "tier": r["tier"],
              "clubs": r["clubs"] if isinstance(r["clubs"], int) else -1, "po_up": po[0], "po_down": po[1],
              "po_other": po[2], "po_status": po[3], "split": split, "calendar": encode_calendar(r),

@@ -83,6 +83,14 @@ FILE *host_fopen(const char *utf8_path, const char *mode)
     return _wfopen(w, m);
 }
 
+FILE *host_freopen(const char *utf8_path, const char *mode, FILE *stream)
+{
+    wchar_t w[WPATH], m[16];
+    if (!to_wide(utf8_path, w, WPATH)) return NULL;
+    if (MultiByteToWideChar(CP_UTF8, 0, mode, -1, m, 16) == 0) { errno = EINVAL; return NULL; }
+    return _wfreopen(w, m, stream);
+}
+
 int host_open(const char *path, int flags, int mode)
 {
     wchar_t w[WPATH];

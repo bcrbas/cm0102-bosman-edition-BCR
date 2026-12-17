@@ -145,6 +145,11 @@ FILE *host_fopen(const char *utf8_path, const char *mode)
     return fopen(utf8_path, mode);
 }
 
+FILE *host_freopen(const char *utf8_path, const char *mode, FILE *stream)
+{
+    return freopen(utf8_path, mode, stream);
+}
+
 #ifdef __linux__
 /* The game makes a host call for every call of the original, so it needs a deep stack (the Mac build
  * asks the linker for 256 MB). On Linux the stack limit is set before the program starts: raise it,

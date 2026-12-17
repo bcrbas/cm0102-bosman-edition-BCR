@@ -224,6 +224,10 @@ _Avoid_: schema (alone), format file, data map
 A record of the schema file, `<record>_names_<n>`, with the same bytes as another record and names for some of its unknown bytes. The key `named_records` lists them, so new names stay within one schema version.
 _Avoid_: v2 record, detail record
 
+**Needed name**:
+A name of a club, nation, competition, award, continent or colour that the game finds a record by when it loads a database. For most of them a load with no row of the name shows the box index.cpp 5809. The key `needed_names` of the schema file lists them as hashes, and Bosman Editor refuses a delete that removes the last row of one.
+_Avoid_: protected name, reserved name, hard-coded club
+
 **Link field**:
 A field of a record in the schema file that holds the row of a record in another table, or -1 for none. The game turns it into a pointer when it loads.
 _Avoid_: pointer (in a file), reference, foreign key
@@ -322,6 +326,10 @@ _Avoid_: rules screen, settings
 The researched season rules of every league and competition, one row per season, each fact with its source.
 _Avoid_: fact sheet
 
+**Format file**:
+The file `formats.tsv` in a database folder, in the shape of the rules table. Its rows replace the rules table rows of their competitions from the start year of a new game on (Q673). Version 2 adds nation rows, which replace a nation's foreign player limits of the nation rules from the same year on (G5). Bosman Editor writes it; a save keeps it. Contract: `docs/format-file.md`.
+_Avoid_: formats table, custom rules
+
 **Rules report**:
 A test file that lists the competitions a game holds at the start of each season (file, year, club count, rounds, substitutes), for a comparison with the rules table.
 
@@ -331,6 +339,10 @@ The words that say how a competition plays one season: its table structure (one 
 **Format table**:
 The rules table rows of every league, play-off, split, stage, cup and continental competition, each with its shape key and its status: checked, open with the slice that brings it, or accepted under L5 (0.7.4).
 _Avoid_: format list
+
+**Format check**:
+The check of a format file before a new game: the reader's checks, then the shape rules of the format table (a league keeps its tier, its shape and room for its places, and no more clubs than its class holds), and for a nation row that the game holds the nation's foreign player rules. A file that fails is refused with a message box, and the game plays the rules table. The command line `--check-formats` runs it for Bosman Editor (G4). Contract: `docs/format-file.md`.
+_Avoid_: format validation, the format-row check (that compares a played game with the format table)
 
 **Format-row check**:
 The check that compares the shape key that the game built with the format table for every format row, over season jumps from four starts (0.7.4).
@@ -421,7 +433,7 @@ The days of a year on which a club may sign players, kept by nation in the game'
 _Avoid_: registration period (a research text uses it for the same thing)
 
 **Nation rules**:
-The windows, foreign player limits and work permit rule of one nation in one season, as the encoder `tools/seasons/encode_rules.py` writes them.
+The windows, foreign player limits and work permit rule of one nation in one season, as the encoder `tools/seasons/encode_rules.py` writes them. A nation row of a format file replaces the foreign player limits (G5).
 _Avoid_: transfer rules (that is the game's own object)
 
 **Changing rules**:

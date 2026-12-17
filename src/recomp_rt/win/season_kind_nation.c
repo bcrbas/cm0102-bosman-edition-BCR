@@ -75,7 +75,7 @@
  * (season_nation_row_season, open item 258). */
 static int state_in(const char *nation, int season, SeasonNationState *out)
 {
-    return season_nation_state(nation, season_nation_row_season(nation, season, season_rules_moved("ire_prm")), out);
+    return season_nation_state_at(nation, season, season_rules_moved("ire_prm"), out);
 }
 
 static int readable(uint32_t p) { return p >= 0x10000u && p < 0xfff00000u; }
@@ -471,6 +471,11 @@ static int file_cached;
  * filler 0x579c50 sets the limit of 3 for all of them. */
 static const SeasonNation *file_nation(const char *file, int season, int *top)
 {
+    static int made_at = -1;                    /* the rows changed (a format file, Bosman Editor G3): start again */
+    if (made_at != season_rules_generation()) {
+        made_at = season_rules_generation();
+        file_cached = 0;
+    }
     for (int i = 0; i < file_cached; i++)
         if (file_cache[i].file == file && file_cache[i].season == season) {
             *top = file_cache[i].top;

@@ -34,6 +34,8 @@
  * files in tests/schema/released/.
  */
 #include "database.h"
+#include "exe_image.h"
+#include "key_index.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -48,9 +50,11 @@
     "Version rule: an app of schema_version n reads every file of version n and ignores keys it does "  \
     "not know. Within one version a later game release only adds: keys at the top level and in save, "   \
     "records, tables, types, sectioned parts, table ids and parts at the end of a table's lists, named "    \
-    "records at the end of a list of named_records, the database or save key of a table whose layout "     \
-    "became known, and in text_files: files, keys of a file, line types, and names at the end of a file's " \
-    "injury lists; a new kind or applied value is no addition. A table, part or record whose layout is "  \
+    "records at the end of a list of named_records, entries at the end of database_formats and of a "    \
+    "table's list in needed_names, the "                                                                 \
+    "database or save key of a table whose layout became known, and in text_files: files, keys of a "      \
+    "file, line types, and names at the end of a file's injury lists; a new kind or applied value is no "  \
+    "addition. A table, part or record whose layout is "                                                 \
     "not known has no key, never null, so a later layout is an addition. Notes (note, *_note) and this "  \
     "text may be reworded but say the same about the bytes. Any other change (a key in a record, field, "  \
     "section or sectioned part, a field's name, offset, size, type, count or target, a section, a value) " \
@@ -224,8 +228,9 @@ static const struct {
     {"nation", "nation", {DB_NATION, NONE}, "nation", {"nation.dat"}},
     {"stadium", "stadium", {DB_STADIUM, NONE}, "stadium", {"stadium.dat"}},
     {"staff", "staff_file", {DB_STAFF, NONE}, "staff", {"staff.dat"},
-     "The database holds the 157-byte staff_file form, the save the 110-byte staff form that "
-     "the load makes from it (0x52caa1)."},
+     "The database holds the 157-byte staff_file form (format 1), the save the 110-byte staff form that "
+     "the load makes from it (0x52caa1). Update Team databases hold the staff form itself (format 2, "
+     "database_formats)."},
     {"official", "official", {DB_OFFICIAL, NONE}, "official", {"officials.dat"}},
     {"non_player", "non_player", {DB_NON_PLAYER, NONE}, "non_player", {"nonplayer.dat"}},
     {"player", "player", {DB_PLAYER, NONE}, "player", {"player.dat"}},
@@ -241,11 +246,14 @@ static const struct {
     {"comp_history", "comp_history", {DB_COMP_HISTORY, DB_NATION_COMP_HISTORY}, "comp_history",
      {"club_comp_history.dat", "nation_comp_history.dat"}},
     {"city", "city", {DB_CITY, NONE}, "city", {"city.dat"}},
-    {"preferences", NULL, {NONE, NONE}, "preferences", {"Preferences.dat"},
-     "The load of a database builds it: row n holds preferences_clubs and preferences_staff of "
-     "staff_file record n (0x52caa1), and staff row n links to it. A save holds the rows in "
-     "Preferences.dat (read 0x54fc10, write 0x54fd00), and index.dat of the save lists that part "
-     "as table id 22."},
+    {"preferences", "preferences", {DB_PREFERENCES, NONE}, "preferences", {"Preferences.dat"},
+     "With staff in format 1 the load of a database builds it: row n holds preferences_clubs and "
+     "preferences_staff of staff_file record n (0x52caa1), and staff row n links to it. With staff in "
+     "format 2 (Update Team databases) the database holds it as table id 22 (read 0x54fc10, called at "
+     "0x52c370) and a staff row links to it by its prefs field. A load that finds both a format 1 staff "
+     "entry and a table id 22 entry stops at an error box (0x52cb21). A save holds the rows in "
+     "Preferences.dat (read 0x54fc10, write 0x54fd00), and index.dat of the save lists that part as "
+     "table id 22."},
     /* Slice 3: the save parts with one record per row */
     {"finance", NULL, {NONE, NONE}, "finance", {"finance.dat"},
      "Only a save holds it (read 0x59b2a0, write 0x59b3b0). Row n is the finance of club row n. "
@@ -582,6 +590,56 @@ static void put_formats(u32 mask)
 }
 
 /*
+ * Editor slice G7 (2026-12-15-bosman-editor-full-spec.md, Q684): the Update
+ * Team databases. Their index.dat lists staff (table id 6) in format 2 and a
+ * table id 22 entry in format 1. The original reads both with a plain fread
+ * and no conversion: 0x54e630 (called at 0x52c2b0) reads 110-byte staff
+ * records and stops at a box for any format but 2 (0x54e641); 0x54fc10
+ * (called at 0x52c370) reads 52-byte preferences records and stops at a box
+ * for any format but 1 (0x54fc21). The sizing loop gives table id 22 its
+ * rows (0x529b9a, count plus the manager rows). The staff_file conversion
+ * runs only when the format 1 block 0xae2404 exists (0x52caa1), so a format 2
+ * staff row keeps its bytes, and the id pass makes its links rows
+ * (0x532718: prefs is a row of the preferences table). The hand port of
+ * src/cm3/database.c does not read these two forms, so the formats are
+ * listed here; tests/schema/database_formats_check.py proves them against the
+ * original's load in the emulator. The staff form is the 110-byte record
+ * "staff". database.table_ids keeps one entry per table id (version 1), so a
+ * second form of a table id goes in the top-level list database_formats.
+ */
+static u32 g7_formats(s32 id)
+{
+    return id == DB_PREFERENCES ? 1u << 1 : 0;                /* 0x54fc10 */
+}
+
+static const struct {
+    s32 table_id;
+    s32 format;
+    const char *record;
+} g7_database_formats[] = {
+    {DB_STAFF, 2, "staff"},                                    /* 0x54e630 */
+};
+
+static void put_database_formats(void)
+{
+    put("  \"database_formats_note\": \"The records of a table id in a format that database.table_ids does not "
+        "list for it. An app reads the records of an index.dat entry with this table id and format with this "
+        "record, in place of the record of database.table_ids; they are rows of the table as any other. Staff "
+        "in format 2 (the Update Team databases): the 110-byte staff record, read as it is (0x54e630, called "
+        "at 0x52c2b0); the load makes no staff_file conversion for it (0x52caa1), and its prefs field links "
+        "to a row of the table id 22 entry (table preferences). Added within schema version 1. A later "
+        "release adds entries at the end of the list.\",\n");
+    put("  \"database_formats\": [\n");
+    for (s32 i = 0; i < COUNT(g7_database_formats); i++) {
+        put("    {\"table_id\": %d, \"table\": \"%s\", \"format\": %d, \"record\": \"%s\"}%s\n",
+            g7_database_formats[i].table_id, table_name(g7_database_formats[i].table_id),
+            g7_database_formats[i].format, g7_database_formats[i].record,
+            i + 1 < COUNT(g7_database_formats) ? "," : "");
+    }
+    put("  ],\n");
+}
+
+/*
  * The player attributes that a save holds relative to the current ability.
  * When a game starts, 0x538bc0 turns cells 14 to 31 of the attribute vector
  * (0x53a610) into this form, and the save keeps it. The profile getter
@@ -659,6 +717,8 @@ static void put_sections(const section_t *sec, s32 n, s32 indent)
 
 static void put_editor_parts(void);     /* slice 2, below */
 static void put_player_setup(void);     /* editor slice G2, below */
+static void put_needed_names(void);     /* editor slice G8, below */
+static bool g_needed_names;             /* write needed_names: make_schema has the exe */
 
 static void write_schema(void)
 {
@@ -770,10 +830,10 @@ static void write_schema(void)
     put("    ]},\n");
     put("    \"table_ids\": [\n");
     for (s32 id = 0; id < DB_TABLE_IDS; id++) {
-        if (database_schema_formats(id)) table_ids++;
+        if (database_schema_formats(id) | g7_formats(id)) table_ids++;
     }
     for (s32 id = 0, k = 0; id < DB_TABLE_IDS; id++) {
-        u32 mask = database_schema_formats(id);
+        u32 mask = database_schema_formats(id) | g7_formats(id);
         const char *t = table_name(id);
         const char *record = NULL;
 
@@ -787,6 +847,7 @@ static void write_schema(void)
         put("}%s\n", ++k < table_ids ? "," : "");
     }
     put("    ]\n  },\n");
+    put_database_formats();               /* editor slice G7: Update Team staff */
 
     put("  \"save\": {\n");
     put("    \"note\": \"A save is a container of parts (cm0102.exe 3.9.68: read 0x9326e0, write "
@@ -829,6 +890,7 @@ static void write_schema(void)
     }
     put("    }\n");
     put("  },\n");
+    if (g_needed_names) put_needed_names(); /* editor slice G8: names the game finds records by */
     put_player_setup();                   /* editor slice G2: player_setup.cfg */
     put("}\n");
 }
@@ -1180,6 +1242,184 @@ static int dump_database(const char *data, const char *dir)
     return 0;
 }
 
+/* Editor slice G8 (2026-12-15-bosman-editor-full-spec.md, Q687): the names that the game finds records by.
+   set_key_ids 0x601a40 (index.cpp, ported in src/cm3/key_index.c) runs at each load of a database or a save. It
+   sets its key ids to -1, then matches the name at +4 of each colour, nation, club comp (the club comps and nation
+   comps, without the 127 reserve rows: the loop at 0x604241), continent, staff comp and club row against fixed
+   chains of names (_stricmp 0x951c50, ASCII case only). In each chain the first equal name stores the row in its
+   key id. Then it checks 1,263 of the key ids (0x6043ac..0x60ba80, "cmp [id], edi" with edi -1) and for each one
+   still at -1 calls 0x60d780, which shows the box index.cpp 5809 (push 0x16b1 at 0x60d7c3). Southampton is the key
+   id 0x9d0260, checked at 0x60aa1b. 17 more key ids have names but no check: the game's own code reads them, for
+   example the Argentine second division at 0x4093f0 stores the row of Godoy Cruz. They are listed too, with the
+   reason "code" (docs/research/2026-12-16-needed-names.md).
+   The chains are src/cm3/key_ids_table.c, the table that the game's port uses, and the names are read from the
+   player's own cm0102.exe (exe_image.h), as the game does: the repo holds no data of the exe. So the schema lists
+   each name as a hash, not as text: the editor folds a record's name the same way and compares hashes.
+   The lists come from the code of one exe, in the order of the key ids' addresses. A later release that finds more
+   records by name adds its entries at the end of a list.
+   The season code of the Bosman Edition also finds clubs, nations and competitions by name, but every one of those
+   lookups skips a name that it does not find, so none is listed. */
+#include <CommonCrypto/CommonDigest.h>
+
+#define NEEDED_HASH_HEX 16
+#define NEEDED_NAME_MAX 256
+
+/* name with A..Z as a..z (the fold of _stricmp). Stops when the name is too long for out. */
+static size_t needed_fold(const char *name, u8 *out)
+{
+    size_t n = 0;
+
+    for (; name[n]; n++) {
+        u8 c = (u8)name[n];
+        if (n == NEEDED_NAME_MAX) {
+            fprintf(stderr, "make_schema: a name of cm0102.exe has more than %d bytes\n", NEEDED_NAME_MAX);
+            exit(1);
+        }
+        out[n] = c >= 'A' && c <= 'Z' ? (u8)(c + 0x20) : c;
+    }
+    return n;
+}
+
+/* The first NEEDED_HASH_HEX hex digits of SHA-256 of the folded name. */
+static void needed_hash(const char *name, char *hex)
+{
+    u8 folded[NEEDED_NAME_MAX], digest[CC_SHA256_DIGEST_LENGTH];
+    size_t n = needed_fold(name, folded);
+
+    CC_SHA256(folded, (CC_LONG)n, digest);
+    for (s32 i = 0; i < NEEDED_HASH_HEX / 2; i++) sprintf(hex + 2 * i, "%02x", digest[i]);
+}
+
+static const struct {
+    const char *table;                  /* the table of schema.json whose rows the chain matches */
+    const key_id_entry_t *chain;
+    const s32 *length;
+    bool season_save;                   /* season_load_check.c checks the checked names in a season save */
+} needed_chains[] = {
+    {"club", g_key_club_chain, &g_key_club_chain_length, false},
+    {"nation", g_key_nation_chain, &g_key_nation_chain_length, false},
+    {"club_comp", g_key_club_comp_chain, &g_key_club_comp_chain_length, true},
+    {"staff_comp", g_key_staff_comp_chain, &g_key_staff_comp_chain_length, false},
+    {"continent", g_key_continent_chain, &g_key_continent_chain_length, false},
+    {"colour", g_key_colour_chain, &g_key_colour_chain_length, false},
+};
+
+/* The table of a key id's names, or -1 when no name sets it. Stops when two tables set one key id, or when a name
+   comes after an equal name of its chain: the first one wins, so the later one never sets its key id. */
+static s32 needed_chain_of(s32 slot)
+{
+    s32 found = -1;
+
+    for (s32 c = 0; c < COUNT(needed_chains); c++) {
+        const key_id_entry_t *chain = needed_chains[c].chain;
+
+        for (s32 i = 0; i < *needed_chains[c].length; i++) {
+            if (chain[i].slot != slot && chain[i].slot2 != slot) continue;
+            if (found >= 0 && found != c) {
+                fprintf(stderr, "make_schema: key id %#x is set by two tables\n", g_key_id_globals[slot].address);
+                exit(1);
+            }
+            found = c;
+            for (s32 j = 0; j < i; j++) {
+                u8 a[NEEDED_NAME_MAX], b[NEEDED_NAME_MAX];
+                size_t na, nb;
+
+                if (chain[j].chain != chain[i].chain) continue;
+                na = needed_fold(exe_image_string(chain[i].name), a);
+                nb = needed_fold(exe_image_string(chain[j].name), b);
+                if (na == nb && memcmp(a, b, na) == 0) {
+                    fprintf(stderr, "make_schema: the name at %#x never sets key id %#x\n", chain[i].name,
+                            g_key_id_globals[slot].address);
+                    exit(1);
+                }
+            }
+        }
+    }
+    return found;
+}
+
+static void put_needed_names(void)
+{
+    s32 listed = 0, reported = 0, checked = 0;
+
+    for (s32 c = 0; c < COUNT(needed_chains); c++) {
+        for (s32 i = 0; i < *needed_chains[c].length; i++) {
+            if (!exe_image_string(needed_chains[c].chain[i].name)) {
+                fprintf(stderr, "make_schema: no name at %#x of cm0102.exe\n", needed_chains[c].chain[i].name);
+                exit(1);
+            }
+        }
+    }
+    put("  \"needed_names_note\": \"Names that the game finds a record by, added within schema version 1 (editor "
+        "slice G8). An entry is a key id of the game: its names are alternatives, and the game finds the record "
+        "when at least one row of the table has one of them. The game matches the whole name with A to Z equal to "
+        "a to z and every other byte exact (_stricmp of the C locale). The 127 reserve rows of a save's "
+        "competitions do not count. The names are not here as text, as they come from the player's cm0102.exe: "
+        "each one is a hash, the first %d hex digits of SHA-256 of the name's bytes in windows-1252, without the "
+        "zero byte, after A to Z become a to z. An app hashes a record's name the same way. A delete or a rename "
+        "that leaves an entry with no row of its names breaks the game, so an app refuses it and says why "
+        "(reasons). In a game whose names are in another language the game takes the English names of the "
+        "language file eng.lng, row for row; a new game writes each language file again in the rows of the "
+        "database when its counts differ from the database. A later release may add entries at the end of a "
+        "table's list.\",\n",
+        NEEDED_HASH_HEX);
+    put("  \"needed_names\": {\n");
+    put("    \"hash\": \"sha256, first %d hex digits, of the name with A to Z as a to z\",\n", NEEDED_HASH_HEX);
+    put("    \"reasons\": {\n");
+    put("      \"load\": \"The game needs this name to load the database. A load of a database or a saved game "
+        "with no row of these names shows the error box index.cpp 5809 (set_key_ids 0x601a40).\",\n");
+    put("      \"code\": \"The game finds this record by name and its code uses the record. The load shows no "
+        "box without it, but the code that uses it can fail.\",\n");
+    put("      \"season_save\": \"A saved season game with no season part and no competition of these names is "
+        "refused at load (season_load_check.c).\"\n");
+    put("    },\n");
+    put("    \"tables\": {\n");
+    for (s32 i = 0; i < KEY_ID_COUNT; i++) reported += g_key_id_globals[i].report;
+    for (s32 c = 0; c < COUNT(needed_chains); c++) {
+        bool first = true;
+
+        put("      \"%s\": [\n", needed_chains[c].table);
+        for (s32 slot = 0; slot < KEY_ID_COUNT; slot++) {
+            char seen[64][NEEDED_HASH_HEX + 1];
+            bool load = g_key_id_globals[slot].report;
+            s32 n = 0;
+
+            if (needed_chain_of(slot) != c) continue;
+            put("%s        {\"key\": \"%#x\", \"names\": [", first ? "" : ",\n", g_key_id_globals[slot].address);
+            for (s32 i = 0; i < *needed_chains[c].length; i++) {
+                const key_id_entry_t *e = &needed_chains[c].chain[i];
+                char hex[NEEDED_HASH_HEX + 1];
+                bool dup = false;
+
+                if (e->slot != slot && e->slot2 != slot) continue;
+                needed_hash(exe_image_string(e->name), hex);
+                for (s32 k = 0; k < n; k++) dup |= strcmp(seen[k], hex) == 0;
+                if (dup) continue;
+                if (n == COUNT(seen)) {
+                    fprintf(stderr, "make_schema: key id %#x has too many names\n", g_key_id_globals[slot].address);
+                    exit(1);
+                }
+                strcpy(seen[n], hex);
+                put("%s\"%s\"", n++ ? ", " : "", hex);
+            }
+            put("], \"why\": [%s]}", !load                      ? "\"code\""
+                                    : needed_chains[c].season_save ? "\"load\", \"season_save\""
+                                                                   : "\"load\"");
+            first = false;
+            listed++;
+            checked += load;
+        }
+        put("\n      ]%s\n", c + 1 < COUNT(needed_chains) ? "," : "");
+    }
+    put("    }\n");
+    put("  },\n");
+    if (checked != reported) {
+        fprintf(stderr, "make_schema: %d key ids are checked at load, %d have names\n", reported, checked);
+        exit(1);
+    }
+    (void)listed;
+}
+
 /* Editor slice G2 (2026-12-15-bosman-editor-full-spec.md): player_setup.cfg, where a database keeps injuries at the
    start, international retirement, loans and agreed future transfers. No .dat table holds them. The game reads the
    file at a new game: player_setup_cfg_load 0x7a30c0 calls player_setup_apply_line 0x7a3a10 for each line. The
@@ -1429,10 +1669,26 @@ int main(int argc, char **argv)
         printf("%s: %d layouts, %d failures\n", bad ? "FAIL" : "PASS", COUNT(records), bad);
         return bad ? 1 : 0;
     }
-    if (argc != 3 || (strcmp(argv[1], "--out") != 0 && strcmp(argv[1], "--check") != 0)) {
-        fprintf(stderr, "usage: make_schema --out <file> | --check <file> | --self-test\n");
+    /* needed_names (slice G8) reads its names from the player's cm0102.exe, as the game does. Without --exe the
+       file has no needed_names: --check then compares the rest and says so, and --out refuses. */
+    const char *exe = NULL;
+    if (argc == 5 && strcmp(argv[1], "--exe") == 0) {
+        char error[512];
+        exe = argv[2];
+        if (!exe_image_load(exe, error, sizeof(error))) {
+            fprintf(stderr, "make_schema: cannot read cm0102.exe: %s\n", error);
+            return 2;
+        }
+        argv += 2;
+        argc -= 2;
+    }
+    if (argc != 3 || (strcmp(argv[1], "--out") != 0 && strcmp(argv[1], "--check") != 0) ||
+        (!exe && strcmp(argv[1], "--out") == 0)) {
+        fprintf(stderr, "usage: make_schema --exe <cm0102.exe> --out <file> | [--exe <cm0102.exe>] --check <file> "
+                        "| --self-test\n");
         return 2;
     }
+    g_needed_names = exe != NULL;
     if (check_layouts() != 0 || check_sections() != 0) return 1;
     write_schema();
     if (strcmp(argv[1], "--check") == 0) {
@@ -1444,12 +1700,27 @@ int main(int argc, char **argv)
             printf("FAIL  cannot read %s\n", argv[2]);
             return 1;
         }
+        if (!g_needed_names) {
+            /* No exe: leave the shipped needed_names out of the compare (from its note to the close of its object,
+               as put_needed_names writes them). */
+            char *from = strstr(shipped, "\n  \"needed_names_note\": ");
+            char *key = from ? strstr(from, "\n  \"needed_names\": {\n") : NULL;
+            char *end = key ? strstr(key, "\n  },\n") : NULL;
+
+            if (end) {
+                from++;
+                end += strlen("\n  },\n");
+                memmove(from, end, len - (size_t)(end - shipped));
+                len -= (size_t)(end - from);
+            }
+        }
         while (i < len && i < out_len && shipped[i] == out[i]) {
             if (out[i] == '\n') line++;
             i++;
         }
         if (i == len && i == out_len) {
-            printf("PASS  %s matches the record tables\n", argv[2]);
+            printf("PASS  %s matches the record tables%s\n", argv[2],
+                   g_needed_names ? "" : " (needed_names not checked: no cm0102.exe, give --exe)");
             return 0;
         }
         printf("FAIL  %s differs from the record tables at line %zu. Run the target schema_update "

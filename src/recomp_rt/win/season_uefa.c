@@ -934,10 +934,7 @@ int32_t season_uefa_ecl_id(void)
 
 uint32_t season_uefa_ecl_object(void)
 {
-    for (int i = 0; i < season_comp_def_count; i++)
-        if (season_comp_defs[i] && !strcmp(season_comp_defs[i]->file, SEASON_UEFA_ECL_FILE))
-            return season_comps_object(season_comp_defs[i]);
-    return 0;
+    return season_comps_object(season_comps_def_of_file(SEASON_UEFA_ECL_FILE));
 }
 
 /* ---- The rules report ---- */

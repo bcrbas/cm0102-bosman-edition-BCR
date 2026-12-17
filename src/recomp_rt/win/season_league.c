@@ -8,6 +8,7 @@
 
 const SeasonLeagueRule *season_league_rule(const char *file, int season)
 {
+    season = season_rules_structure_season(file, season);   /* a league of the format file (Bosman Editor G3) */
     for (int i = 0; i < season_league_rule_count; i++)
         if (season_league_rules[i].season == season && !strcmp(season_league_rules[i].file, file))
             return &season_league_rules[i];
@@ -97,10 +98,16 @@ const SeasonLeagueRule *season_league_rule_of(const char *file, const SeasonRule
         if (!season_rules_find(r->season, file, k)) return NULL;
         k++;
     }
+    /* A row of the format file (Bosman Editor G3): the structure of the table's row in force at the start year, the
+     * k-th of that season when it has one, else its first. */
+    int season = season_rules_structure_season(file, r->season);
+    const SeasonLeagueRule *first = NULL;
     for (int i = 0; i < season_league_rule_count; i++)
-        if (season_league_rules[i].season == r->season && !strcmp(season_league_rules[i].file, file) && !k--)
-            return &season_league_rules[i];
-    return NULL;
+        if (season_league_rules[i].season == season && !strcmp(season_league_rules[i].file, file)) {
+            if (!first) first = &season_league_rules[i];
+            if (!k--) return &season_league_rules[i];
+        }
+    return season_rules_is_format_row(r) ? first : NULL;
 }
 
 int season_league_meetings_of(const char *file, const SeasonRule *r)

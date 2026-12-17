@@ -88,6 +88,14 @@ static int rules_counts(int season, const char *file, int *used, int *bench, int
 int season_subs_rule_from(int season, const char *file, int *used, int *bench, int *used_from, int *bench_from)
 {
     if (!file) return 0;
+    /* Bosman Editor G5 (Q673): a competition of the format file takes its counts from the file's rows from the start
+     * year on, as it takes every other value of its rows. After its last row that row stays (the after-table rule,
+     * docs/format-file.md), so a season with no row of its own reads the latest row at or before it. The tie rules
+     * table is a compiled table of the same rule, so it gives such a competition no count from the start year on. */
+    if (season_rules_formats_has(file) && season >= season_rules_formats_year()) {
+        int s = season_rules_last_season(season, file);
+        return s ? rules_counts(s, file, used, bench, used_from, bench_from) : 0;
+    }
     /* Slice 7 of 0.7.4 (L11): the counts of the tie rules table (tools/seasons/tie_rules.tsv, the cups and
      * continental competitions). A count of that table wins over a count of the rules table that comes from an
      * earlier season (a carried count, or none); the count of the season's own row of the rules table stays. No count

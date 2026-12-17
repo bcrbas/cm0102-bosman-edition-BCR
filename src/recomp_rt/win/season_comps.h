@@ -3,8 +3,9 @@
  *
  * A new competition is one that the original has no object for (the Copa Sudamericana, the Conference League,
  * the 3. Liga, the Nations League). This module makes its object, puts it into its league table entry and keeps
- * it across a save and a load. A slice adds one SeasonCompDef line per competition to season_comp_defs in
- * season_comps.c, in its own small block.
+ * it across a save and a load. A slice adds one SeasonCompDef line per competition to compiled_defs in
+ * season_comps.c, in its own small block. A def can also come at run time (season_comps_add_def), for a
+ * competition that a file creates; the module treats it as a compiled def.
  *
  * The shared rule for a season with no edition (lead, 2026-10-18), for the original's competitions and the new
  * ones alike. Never remove an object: other code reads it with no null test (0x4c41a0..0x4c41d0, 0x56fb08).
@@ -104,9 +105,26 @@ struct SeasonCompDef {
     int (*held)(const SeasonCompDef *d, int season);
 };
 
-/* The competitions. Each slice adds its lines in season_comps.c. */
-extern const SeasonCompDef *const season_comp_defs[];
-extern const int season_comp_def_count;
+/* The competitions. The compiled defs come first, in the order of compiled_defs in season_comps.c (each slice
+ * adds its lines there), then the runtime defs in the order that season_comps_add_def took them. Index i is the
+ * same for the whole run. season_comps_def gives NULL for a def that this game leaves out (the test def without its
+ * switch) and for an index past the count. */
+int season_comps_def_count(void);
+const SeasonCompDef *season_comps_def(int i);
+
+/* The def of this game whose `file` is file, or NULL. */
+const SeasonCompDef *season_comps_def_of_file(const char *file);
+
+/* The most runtime defs of one run: a format file creates at most 16 competitions. */
+#define SEASON_COMPS_MAX_RUNTIME 16
+
+/* Lists d after every def and returns its index; -1, with a log line, when d has no file or no make, is listed
+ * already, has the file or the record of another def of this game, or the list is full. The list is fixed for the
+ * run: no call removes or replaces a def, and the module keeps the pointer, so d must live for the run. Add a def
+ * before the database load of the new game or the load that needs it, as its record (`like`) and its saved object
+ * are found there. A runtime def with `like` counts against the limit of new records (MAX_NEW in season_comps.c,
+ * which logs a def that finds no room). */
+int season_comps_add_def(const SeasonCompDef *d);
 
 /* 1 in a season game (see above). */
 int season_comps_on(void);

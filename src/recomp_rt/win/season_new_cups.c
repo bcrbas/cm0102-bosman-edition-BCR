@@ -81,7 +81,7 @@ static void game_free(uint32_t p)
     if (readable(p)) call_cdecl(F_FREE, 1, a);
 }
 
-/* ---- The defs (listed in season_comp_defs of season_comps.c) ---- */
+/* ---- The defs (listed in compiled_defs of season_comps.c) ---- */
 
 static uint32_t new_make(const SeasonCompDef *d, uint32_t rec, int year, int loading);
 static int new_held(const SeasonCompDef *d, int season);
@@ -531,17 +531,10 @@ static uint32_t key_object(uint32_t key_global)
     return readable(o) ? o : 0;
 }
 
-static const SeasonCompDef *def_of_file(const char *file)
-{
-    for (int i = 0; file && i < season_comp_def_count; i++)
-        if (season_comp_defs[i] && !strcmp(season_comp_defs[i]->file, file)) return season_comp_defs[i];
-    return NULL;
-}
-
 static int source_held(const SuperSource *s)
 {
     if (s->kind == SUPER_DEF) {
-        const SeasonCompDef *d = def_of_file(s->def);
+        const SeasonCompDef *d = season_comps_def_of_file(s->def);
         return d && readable(season_comps_object(d));
     }
     return s->key && key_object(s->key) != 0;
@@ -605,7 +598,7 @@ static void source_clubs(const SuperSource *s, int edition, uint32_t *win, uint3
          * for edition E - 1 that is E - 1 plus the year offset of the final in its format (the Trofeo de Campeones
          * of edition E - 1 ends in March of E). A source with no format here (a cup of another module) counts from
          * E - 1. */
-        uint32_t rec = season_comps_record_of(def_of_file(s->def));
+        uint32_t rec = season_comps_record_of(season_comps_def_of_file(s->def));
         const SeasonNewCup *sf = season_new_cup(s->def, edition - 1);
         int lo = edition - 1 + (sf && sf->clubs >= 0 ? sf->round[0].year : 0);
         *win = history_place(rec, 0, 0, &year);
@@ -632,7 +625,7 @@ static int super_pick(const SeasonNewCup *f, const SuperClubs *k, const char *fi
     uint32_t a, a_ru, b, b_ru;
     for (int i = 0; i < 3; i++) {
         const SuperSource *s = i == 0 ? &k->a : i == 1 ? &k->b : &k->c;
-        if (s->kind == SUPER_DEF && !def_of_file(s->def)) super_log(file, edition, s->def);   /* not a def's file */
+        if (s->kind == SUPER_DEF && !season_comps_def_of_file(s->def)) super_log(file, edition, s->def);   /* not a def's file */
     }
     source_clubs(&k->a, edition, &a, &a_ru);
     if (rt_unwinding) return 0;
@@ -1254,8 +1247,8 @@ static void new_after(const SeasonChange *c)
 static void new_game(int start)
 {
     if (start != SEASON_RULE_FIRST || !season_changing_rules() || !season_game()) return;
-    for (int i = 0; i < season_comp_def_count && !rt_unwinding; i++) {
-        const SeasonCompDef *d = season_comp_defs[i];
+    for (int i = 0; i < season_comps_def_count() && !rt_unwinding; i++) {
+        const SeasonCompDef *d = season_comps_def(i);
         if (!d || d->held != new_held || season_cup_form_is(d->file) || season_new_cup_held(d->file, start) != 1)
             continue;
         if (season_comps_make_start(d, start))

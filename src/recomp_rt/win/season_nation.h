@@ -50,8 +50,13 @@ typedef struct {
     int brexit;
 } SeasonNationState;
 
-/* Fills *out. Returns 1 when the nation has a row up to the season, 0 when it has none (*out holds only KEEP). */
+/* Fills *out. Returns 1 when the nation has a row up to the season, 0 when it has none (*out holds only KEEP).
+ * season_nation_state_at takes the game season and the Irish calendar move (season_rules_moved("ire_prm")): it reads
+ * the table's rows of the row season (season_nation_row_season) and the nation rows of a format file of version 2 by
+ * the game season (Bosman Editor G5: from the file's start year on they replace the four foreign player values of the
+ * table's rows). season_nation_state is season_nation_state_at with the move off, so its season is both. */
 int season_nation_state(const char *nation, int season, SeasonNationState *out);
+int season_nation_state_at(const char *nation, int season, int moved, SeasonNationState *out);
 
 /* The season of the rows that a season of the game reads for a nation. The Republic of Ireland plays calendar seasons
  * from 2003 when the calendar move is on (moved: season_rules_moved, gap row 2 of 0.7.2), and its rows from 2003/04
@@ -71,8 +76,20 @@ int season_nation_squad_record(uint8_t rec[6], const SeasonNationState *st, int 
 
 /* The numbers of a competition below the first division, before season_nation_squad_record: gives the `top` to use and
  * can change *st. Poland 2015/16 to 2018/19: the Polish Cup (and the Super Cup, inference) has the Ekstraklasa's non-EU limit and the I liga one player
- * (insideworldfootball.com, 27 November 2013 and 20 July 2015). Any other competition: top as it is. */
+ * (insideworldfootball.com, 27 November 2013 and 20 July 2015). Any other competition: top as it is. A format file's
+ * nation row of Poland that counts in the season replaces this rule (G5). */
 int season_nation_comp_squad(const char *nation, const char *file, int season, SeasonNationState *st, int top);
+
+/* The kind of limit that the game's own match squad rule of the nation sets for its first division: the filler of the
+ * restriction lookup 0x8cf6b0 (vtable +0x1c of the nation's rules object; docs/research/2026-10-16-foreign-and-tactics-
+ * positions.md). season_nation_squad_record changes only a set slot, so a number of another kind does nothing.
+ * SEASON_NATION_KIND_NON_EU: bytes +3 to +5 (England 0x579c50, Spain 0x859570, Portugal 0x7d43c0 ...);
+ * SEASON_NATION_KIND_FOREIGN: bytes +0 to +2 (Croatia 0x518620, South Korea 0x66e750, United States 0x90ba60 ...);
+ * 0: neither (Finland 0x63c330, Italy 0x6619e0, Russia 0x7ec950 sets its limit for the second division only, ...),
+ * also for a nation that the table does not hold. */
+#define SEASON_NATION_KIND_NON_EU 1
+#define SEASON_NATION_KIND_FOREIGN 2
+int season_nation_squad_kind(const char *nation);
 
 /* The nation of the table with that name, or NULL. */
 const SeasonNation *season_nation_find(const char *name);
