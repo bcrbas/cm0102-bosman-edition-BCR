@@ -1113,6 +1113,7 @@ RT_IMPORT(DeleteFileA)
         else errno = ENOENT;
     }
     WIN_TRACE("DeleteFileA(%s) = %d\n", name, ok);
+    if (!ok && exists(u)) fprintf(stderr, "recomp: cannot delete %s: %s\n", u, strerror(errno));   /* F544, F545 */
     if (!ok) win_error_from_errno();
     rt_ret_stdcall((uint32_t)ok, 1);
 }
@@ -1128,7 +1129,11 @@ RT_IMPORT(MoveFileA)
     else if (ok && exists(fu)) {
         keep_drop(NULL);
         make_parents(tu);
-        if (host_rename(fu, tu)) { win_error_from_errno(); ok = 0; }
+        if (host_rename(fu, tu)) {
+            fprintf(stderr, "recomp: cannot rename %s to %s: %s\n", fu, tu, strerror(errno));   /* F544, F545 */
+            win_error_from_errno();
+            ok = 0;
+        }
     } else if (ok && exists(fh) && !is_dir(fh)) {
         /* The source is in the game folder: the new name appears in the user folder. */
         if (copy_file(fh, tu)) { win_error_from_errno(); ok = 0; }
