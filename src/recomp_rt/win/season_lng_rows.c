@@ -9,7 +9,9 @@
  * One pattern does not count: two neighbouring rows that hold each other's name. The 3.9.68 data holds its two
  * clubs Fenix (rows 3980 and 3981, "F\xe9nix" and "F\xeanix") in the other order than eng.lng. The original reads
  * them so, and the base game must take the same path as before (no file written). A delete or a create moves every
- * later row by one, which this pattern never matches. */
+ * later row by one. That matches the pattern only when two neighbouring rows then hold each other's name: a club
+ * deleted and created again under its own name with one club row after it, or a deleted club between two clubs
+ * of one name (rows A, X, A). Those two rows then read each other's translation, as the two Fenix clubs do. */
 #include "season_lng_rows.h"
 
 #include <stddef.h>

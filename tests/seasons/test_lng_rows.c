@@ -42,15 +42,21 @@ static void file_of(uint8_t *file, const char *const *names, int n, const char *
     for (int i = 0; i < ROOM; i++) name51(file + (size_t)i * ENTRY, i < n ? names[i] : past);
 }
 
-static int moved(const char *const *records, int rows, const uint8_t *file, int file_rows, int *first)
+/* The records give names[0 .. given - 1]; the function sees rows of them (a read past rows sees a real name). */
+static int moved_of(const char *const *records, int given, int rows, const uint8_t *file, int file_rows, int *first)
 {
     uint8_t store[ROOM][51];
-    const uint8_t *names[ROOM];
-    for (int i = 0; i < rows; i++) {
+    const uint8_t *names[ROOM] = {0};
+    for (int i = 0; i < given; i++) {
         if (records[i]) name51(store[i], records[i]), names[i] = store[i];
         else names[i] = NULL;
     }
     return lng_moved_rows(names, rows, file, ENTRY, file_rows, first);
+}
+
+static int moved(const char *const *records, int rows, const uint8_t *file, int file_rows, int *first)
+{
+    return moved_of(records, rows, rows, file, file_rows, first);
 }
 
 int main(void)
@@ -100,6 +106,11 @@ int main(void)
     static const char *const fenix_last_file[] = {"Arsenal", "Bury", "Hull City", "Leeds", "Wales"};
     file_of(file, fenix_last_file, 5, "F\xe9nix");
     expect(moved(fenix_last, 5, file, 5, &first), 1, "the last row with the name past the file");
+    /* The last record row, with more rows in the file: a pair with the row past the records is no pair. */
+    static const char *const end_file[] = {"Arsenal", "Bury", "Leeds", "Hull City", "Wales"};
+    static const char *const end_data[] = {"Arsenal", "Bury", "Leeds", "Wales", "Hull City"};
+    file_of(file, end_file, 5, "Wales");
+    expect(moved_of(end_data, 5, 4, file, 5, &first), 1, "the last record row and a file row past it");
     /* 4 */
     static const char *const swap[] = {"Arsenal", "Bury", "Grindav\xedk", "Hull City", "Bosman Town", "England"};
     file_of(file, base, 6, "Wales");
