@@ -28,8 +28,15 @@ int rule_value(int id);   /* 0 = off/original; else the value of the row as list
  * or loads, or with no game the value that the next new game gets. */
 int rule_data_value(int id);
 
-/* The one rule option that can go on in a running game: RULE_LONG_GAME_REPAIR (Rules tab, options_screen.c). 1 when it
- * went on. The game's next save holds it. */
+/* Marks of the running game: bytes of the part that have no row, so they are never a rule option and an older build
+ * keeps them as an id that it does not know. RULE_MARK_STYLE_REFILL: the Repair button refilled the style of every
+ * computer club's manager (issue 289 slice 3, Q689). A new game has none. */
+#define RULE_MARK_STYLE_REFILL 126
+int rules_mark(int id);       /* 1 when the mark is set in the running game */
+int rules_set_mark(int id);   /* 1 when it was set now: a game runs, id is a mark, and it was not set */
+
+/* The rule options that can go on in a running game: RULE_LONG_GAME_REPAIR and RULE_MANAGER_STYLE_FIX (Q687 of issue
+ * 289), from the Rules tab (options_screen.c). 1 when it went on. The game's next save holds it. */
 int rules_switch_on(int id);
 
 /* ---- The Rules tab ---- */

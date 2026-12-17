@@ -61,6 +61,7 @@
  * The tables below are read from 0x53a610..0x53a8a4 in that order. It pushes esi (esp - 4). It returns eax =
  * the vector, ecx = the upper half of the player pointer and the sign-extended byte at staff + 0x58 in cx, and
  * edx = the staff. */
+#include "style_marks.h"
 #include "regen_rules_game.h"
 #include "win.h"
 #include "native.h"
@@ -507,7 +508,18 @@ RT_WRAP(007a7f20, regen_writer_007a7f20) { ridx.valid = 0; o_007a7f20(); ridx.va
 void o_007a8050(void);
 RT_WRAP(007a8050, regen_writer_007a8050) { ridx.valid = 0; o_007a8050(); ridx.valid = 0; }
 void o_007a82b0(void); /* remove_spare_non_player_record */
-RT_WRAP(007a82b0, regen_writer_007a82b0) { ridx.valid = 0; o_007a82b0(); ridx.valid = 0; }
+/* thiscall (PLAYER_REGEN, id): every taker of a spare non-player record (process_retirements 0x7a59e0, process_regen_queue
+ * 0x7a65d0, take_spare_non_player_record 0x7a6e30) removes it here, to give it to a new person or to hold it for a
+ * contract offer. A spare record has no person, so it loses its researched style marks (style_marks.h, issue 289). */
+RT_WRAP(007a82b0, regen_writer_007a82b0)
+{
+    uint32_t id = rt_arg(0);
+    int spare = style_marks_spare(cpu.ecx, id);
+    ridx.valid = 0;
+    o_007a82b0();
+    ridx.valid = 0;
+    if (spare && !rt_unwinding) style_marks_spare_taken(id);
+}
 void o_007a8470(void); /* remove_player_data_from_pool */
 RT_WRAP(007a8470, regen_writer_007a8470) { ridx.valid = 0; o_007a8470(); ridx.valid = 0; }
 void o_007a8510(void); /* add_retirement */
@@ -526,7 +538,16 @@ RT_WRAP(007a8690, regen_writer_007a8690) { ridx.valid = 0; o_007a8690(); ridx.va
 void o_007a8780(void);
 RT_WRAP(007a8780, regen_writer_007a8780) { ridx.valid = 0; o_007a8780(); ridx.valid = 0; }
 void o_007ab340(void);
-RT_WRAP(007ab340, regen_writer_007ab340) { ridx.valid = 0; o_007ab340(); ridx.valid = 0; }
+/* player_regen_regenerate_as_non_player, stdcall (staff): the staff row's non-player record gets a new person, so it
+ * loses its researched style marks (style_marks.h, issue 289). */
+RT_WRAP(007ab340, regen_writer_007ab340)
+{
+    uint32_t staff = rt_arg(0);
+    ridx.valid = 0;
+    o_007ab340();
+    ridx.valid = 0;
+    if (!rt_unwinding) style_marks_reused(staff);
+}
 void o_007adcd0(void); /* load_retire_dat */
 RT_WRAP(007adcd0, regen_writer_007adcd0) { ridx.valid = 0; o_007adcd0(); ridx.valid = 0; }
 

@@ -4,6 +4,7 @@
  *   NAME     RULE_<NAME> (rules.h) and OPT_RULE_<NAME> (options.h)
  *   id       the byte of the save part (rules.c), 0 to 127. Fixed for ever: never change or use an id again.
  *            24 is reserved: the row of a loan protection, which the original does not have.
+ *            126 is reserved: a mark with no row (RULE_MARK_STYLE_REFILL, rules.h).
  *   heading  an index into the headings of rules.c
  *   key      the line of settings.txt, the default of a new game
  *   values   "off|on", or the words of a rule option with levels, the default (off) first
@@ -78,7 +79,7 @@
     X(REAL_PLAYERS,         41, 2, "real_new_players",        "off|on", 1, "Real new players", \
       "When an old player retires, a real player takes the place of the new player that the game makes, and joins his real first club, or a club of his nation if that one has 50 players.") \
     X(LONG_GAME_REPAIR,     42, 2, "long_game_repair",        "off|on", 1, "Long game repair (Positioning)", \
-      "In a game that you play on your own computer, the Repair button puts the Positioning of every player back to the range of a new game. Save a copy first. A new game never starts with it on.") \
+      "In a game on your own computer, Repair puts every player's Positioning back to the range of a new game. With the manager style fix on, it also gives computer clubs' managers a fitting style.") \
     X(REGEN_FRESH_SKILLS,   43, 2, "regen_fresh_skills",      "off|on", 1, "Fresh skills for regens", \
       "A new player gets Anticipation and Decisions from the range of a new game for his age, and a goalkeeper also Reflexes and Handling. Without it these drift each generation.") \
     X(JOBS_ABROAD,          50, 3, "easier_jobs_abroad",      "off|on", 1, "Easier jobs abroad", \
@@ -87,6 +88,8 @@
       "Your manager starts with ability and potential 10. A competitive win raises each by 1 with a chance of 1 in 3, a draw or defeat with a chance of 1 in 10, up to 200.") \
     X(MANAGE_ANY_TEAM,      52, 3, "manage_any_team",         "off|on", 1, "Manage any team", \
       "Apply for Job, Take Control and Job Information cover every club of every loaded league, background leagues too. A club must be vacant, and no computer club offers you a job unasked.") \
+    X(MANAGER_STYLE_FIX,    90, 3, "manager_style_fix",       "off|on", 1, "Managers keep a style that fits their club", \
+      "A new computer club manager takes the Attacking, Directness and Pressing of a first-day manager of a club of the same standing, unless the database gives them. Not for your club or national teams.") \
     X(CREATIVITY_MARKING,   60, 4, "creativity_marking_fix",  "off|on", 1, "Creativity and marking fixes", \
       "The match engine uses the Creativity of a player with a CA of 125 or more, where the original read a stale Reflexes value. A Positioning or Marking sum above 127 stays at 127.") \
     X(FITNESS,              61, 4, "fitness_fix",             "off|on", 1, "More real fitness", \
