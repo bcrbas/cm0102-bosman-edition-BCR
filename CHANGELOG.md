@@ -2,6 +2,10 @@
 
 CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes bugs. A minor release (0.2.0) adds features. A major release (1.0.0 and later) can break saved games or settings. Releases below 1.0.0 are test releases.
 
+## 0.8.10 (pre-release)
+
+- The game checks every league table at the end of new-game setup and on the first day of each season. If a row is empty or a club has no row, it writes the division, the club numbers and your settings to league-table-check.txt in the save folder. It changes nothing in the game. This helps to find why one reported Ligue 1 table had no row for Angers.
+
 ## 0.8.9 (pre-release)
 
 This release fixes bugs, among them a squad numbers screen that locked the game, computer clubs that stopped signing players and error boxes in some new games.

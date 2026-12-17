@@ -22,6 +22,7 @@ days (default 14) after the first news screen (RECOMP_SAVE_AFTER_DAYS) and stops
     silent   sound = off: sound changes no game decision
     off      every switch option off: no option changes a game decision
     training-off  RECOMP_TRAINING_MULTI=0: the multi-select of the training screen (issue 210) changes no game decision
+    table-check-off  RECOMP_TABLE_CHECK=off: the league table check (0.8.10) only reads, so it changes no game decision
     sleep-off  RECOMP_IDLE_SLEEP=0: the idle sleep (#58) changes no game decision
     version-mark-off  RECOMP_VERSION_MARK=off: the Bosman version on the start screen (issue 252) changes no game
                decision
@@ -319,6 +320,7 @@ SAME_SAVE_RUNS = [
     # The Bosman version under "Version 3.9.68" (issue 252, version_mark.c) has no option: it only draws on the
     # start screen's picture, and with its test switch off the save is that of normal.
     ("version-mark-off", {"faster_days": "off", "_env": {"RECOMP_VERSION_MARK": "off"}}),
+    ("table-check-off", {"faster_days": "off", "_env": {"RECOMP_TABLE_CHECK": "off"}}),
     # Open item 192 has no option: the trim to 50 seasons acts in every game, and keeps all with this variable.
     ("history-keep-all", {"faster_days": "off", "_env": {"RECOMP_HISTORY_SEASONS": "0"}}),
     # Q342: the season code off (slice 11 year sites, the season part, the Choose Season code) gives the save of

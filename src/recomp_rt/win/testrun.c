@@ -19,6 +19,7 @@
  * game state. In the same way it writes zeros in the word at the end of each row of the save's table
  * (+0x108 of the row), after the name of each row and in the unused rows, which the open of a part 0x9326e0 leaves as they were in
  * the heap (docs/research/2026-10-15-attribute-groups.md). */
+#include "league_table_check.h"
 #include "win.h"
 #include "state_dump.h"
 #include "season.h"
@@ -84,6 +85,7 @@ RT_WRAP(005cde40, human_turn)
     holiday_next_turn();
     net_session_turn();
     season_log_turn();
+    league_table_check_turn();     /* 0.8.10: only reads (league_table_check.c) */
     season_dates_log_turn();
     season_history_log_turn();
     state_dump_turn();             /* RECOMP_STATE_DUMP (state_dump.c): before the report, which may end the run */
