@@ -241,9 +241,15 @@ static void test_list_part(const char *save)
           l[2].attacking == 14 && l[2].directness == 7 && l[2].pressing == 11);
     /* style_marks_start keeps the list (the marks of a load come from the database apart from it). */
     CHECK(style_marks_start(7, STYLE_FROM_DATABASE) && style_list(&n) && n == 3);
-    /* An empty list is written and read as a list. */
-    CHECK(style_list_set(NULL, 0, STYLE_FROM_DATABASE) && style_marks_write(save) == 0);
-    CHECK(style_marks_read(save) == 1 && style_list_source() == STYLE_FROM_DATABASE && style_list(&n) && n == 0);
+    /* An empty list is no list (source 0), so a load builds it again; it is written and read so. */
+    CHECK(style_list_set(NULL, 0, STYLE_FROM_DATABASE) && style_list_source() == 0 && style_marks_write(save) == 0);
+    CHECK(style_marks_read(save) == 1 && style_list_source() == 0 && style_list(&n) == NULL && n == 0);
+    StyleFirstDay bad1[1] = {{3, 0, 4, 4}};
+    CHECK(style_list_set(bad1, 1, STYLE_FROM_NEW_GAME) && style_list_source() == 0);
+    /* style_marks_drop clears the marks and keeps the list. */
+    CHECK(style_marks_start(2, STYLE_FROM_NEW_GAME) && style_list_set(list, 5, STYLE_FROM_NEW_GAME));
+    style_marks_drop();
+    CHECK(!style_marks_needed() && style_list(&n) && n == 3 && style_list_source() == STYLE_FROM_NEW_GAME);
     /* Damaged lists: a value out of 1..20, a band over 9, a count that does not fit the length, no such source. */
     uint8_t part[16 + 2 + 8 + 8];
     for (int k = 0; k < 4; k++) {

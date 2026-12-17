@@ -131,7 +131,7 @@ static void from_database(const char *why, int marks)
     StyleDb *db = set && set[0] ? style_db_read(set, data, reason, sizeof reason) : style_db_read(data, NULL, reason,
                                                                                                     sizeof reason);
     if (!db) {
-        if (marks) style_marks_reset();
+        if (marks) style_marks_drop();          /* a list of the save stays */
         fprintf(stderr, "recomp: style marks: %s, and the database files cannot be read (%s); the game has no "
                 "%s\n", why, reason, marks ? "marks" : "first-day list");
         return;

@@ -246,8 +246,10 @@ static void appointed(uint32_t club, uint32_t staff, const char *where)
 int style_fix_repair_now(void)
 {
     if (!playing()) return 0;
+    uint32_t people = 0;
+    style_list(&people);                /* without a first-day list the refill changes no one: not due */
     return style_fix_repair_due(rule_on(RULE_LONG_GAME_REPAIR), rule_on(RULE_MANAGER_STYLE_FIX),
-                                rules_mark(RULE_MARK_STYLE_REFILL), style_marks_needed());
+                                rules_mark(RULE_MARK_STYLE_REFILL), style_marks_needed() && people > 0);
 }
 
 /* Every club in the table order, as the daily check reads them: each computer club's manager (club +0xcf) gets the

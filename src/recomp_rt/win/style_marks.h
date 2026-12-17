@@ -58,9 +58,11 @@ uint8_t style_marks_clear(uint32_t record);
 uint32_t style_marks_total(int bit);
 
 int style_marks_needed(void);
+void style_marks_drop(void);               /* the marks only: the game has no marks, the first-day list stays */
 
-/* The first-day list. style_marks_reset clears it too; style_marks_start does not. A person whose band is over 9 or
- * whose values are not all 1..20 is not taken. Returns 0 when there is no memory (the game then has no list). */
+/* The first-day list. style_marks_reset clears it too; style_marks_start and style_marks_drop do not. A person whose
+ * band is over 9 or whose values are not all 1..20 is not taken. A list with no person left has source 0: the game has
+ * no list, and a load builds it again. Returns 0 when there is no memory (the game then has no list). */
 int style_list_set(const StyleFirstDay *list, uint32_t n, uint32_t source);
 const StyleFirstDay *style_list(uint32_t *n);
 uint32_t style_list_source(void);          /* 0: the game has no list */

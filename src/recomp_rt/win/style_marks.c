@@ -46,7 +46,7 @@ int style_list_set(const StyleFirstDay *list, uint32_t n, uint32_t source)
     if (!sm.list) return 0;
     for (uint32_t i = 0; i < n; i++)
         if (person_ok(&list[i])) sm.list[sm.list_n++] = list[i];
-    sm.list_source = source;
+    sm.list_source = sm.list_n ? source : 0;      /* an empty list is no list: a load builds it again */
     return 1;
 }
 
@@ -74,6 +74,8 @@ static void marks_reset(void)
     sm.marks = NULL;
     sm.count = sm.source = 0;
 }
+
+void style_marks_drop(void) { marks_reset(); }
 
 void style_marks_reset(void)
 {

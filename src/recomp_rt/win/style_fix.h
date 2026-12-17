@@ -54,7 +54,7 @@ int style_fix_refill(StyleFixPerson *p, int marks_known, int human, int national
 
 /* The Repair button of a running game (issue 289 slice 3, Q689): what it still has to run. The Positioning repair
  * (Long game repair) when it has not run; the style refill when the manager style fix is on, the refill has not run and
- * the game has researched marks (without them the rule refills no one). 0: no button. */
+ * the game has researched marks and a first-day list (without them the rule refills no one). 0: no button. */
 enum { STYLE_REPAIR_POSITIONING = 1, STYLE_REPAIR_STYLE = 2 };
 int style_fix_repair_due(int positioning_done, int style_on, int style_done, int marks_known);
 /* The question of the confirm: Turn on (turn_on 1), else Repair by what it runs (STYLE_REPAIR_* bits). */
