@@ -26,8 +26,8 @@ Checks:
       profile draws more), and on-again (as on) gives the save of on
     - the saves of off and unmasked are the same except the part bosman_rules.dat: the rule changes no decision
     - on logs current and potential ability for each profile, off logs none
-    - on shows the eleven hidden attributes of the fourth column with the heading Hidden on the outfield profile,
-      original shows them with no heading, off shows none of them, and no run shows the button of the page
+    - on shows the nine hidden attributes of the fourth column with the heading Hidden on the outfield profile and
+      the Personality button, original shows them with no heading, off shows none of them
     - search-masked shows "-" for some values of Ben Abbey, search-unmasked as many values and "-" only where
       search-masked has one too (Form, before his first match), so fewer
     - box (classic): the clicks on the Squads tab of the options box set hidden_attributes = column and show_ability = on
@@ -83,8 +83,9 @@ RUNS = {
 }
 MODE_RUNS = {"classic": list(RUNS), "widescreen": ["off", "on", "on-again"]}
 OPTION_SET = re.compile(r"recomp: option (\w+) = (\w+) \(1\)")
-COLUMN = ["Adaptability", "Big Matches", "Consistency", "Corners", "Dirtiness", "Injury Proneness", "Loyalty",
-          "Natural Fitness", "One On Ones", "Penalties", "Versatility"]
+COLUMN = ["Big Matches", "Consistency", "Corners", "Dirtiness", "Injury Proneness", "Natural Fitness", "One On Ones",
+          "Penalties", "Versatility"]                     # the Hidden page of the fourth column (issue 301)
+PERSONALITY_BUTTON = "[button] Personality"
 DAYS = 2
 NAME = re.compile(r'recomp: profile name "([^"]*)"')
 VALUE = re.compile(r'recomp: profile value "([^"]*)" colour')
@@ -210,17 +211,16 @@ def main(argv):
             problems = [c for c in COLUMN if c not in got]
             if heading != ("Hidden" in got):
                 problems.append(f"heading Hidden {'missing' if heading else 'shown'}")
-            if any(x.startswith("[button]") for x in got):
-                problems.append("a button of the page")
+            if [x for x in set(got) if x.startswith("[button]")] != [PERSONALITY_BUTTON]:
+                problems.append(f"the button is not {PERSONALITY_BUTTON!r} alone")
             if heading == ("Technical" not in got):
                 problems.append("the groups of attribute_groups do not follow the option")
             if problems:
                 print(f"FAIL  column ({n}): {problems}")
                 failed += 1
             else:
-                print(f"ok    column ({n}): the eleven hidden attributes, heading {'shown' if heading else 'none'}")
-        # The Goalkeeping group of attribute_groups (0.4.0) shows Consistency and One On Ones for a goalkeeper.
-        shown = (set(COLUMN) - {"Consistency", "One On Ones"}) & set(names(logs["off"]))
+                print(f"ok    column ({n}): the nine hidden attributes, heading {'shown' if heading else 'none'}")
+        shown = set(COLUMN) & set(names(logs["off"]))
         if shown:
             print(f"FAIL  off shows hidden attributes: {sorted(shown)}")
             failed += 1

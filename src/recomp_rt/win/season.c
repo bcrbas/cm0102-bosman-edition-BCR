@@ -40,6 +40,7 @@
 #include "season_intl.h"
 #include "season_divisions.h"
 #include "season_load_check.h"
+#include "league_blank_row.h"
 #include "options.h"
 #include "rules.h"
 #include "real_players.h"
@@ -560,6 +561,8 @@ RT_WRAP(0082a9c0, load_game)
             game_on = game_seen = 1;
             season_formats_forget();            /* Bosman Editor G3: the data of the last data load is gone */
             rt_squad_twice_repair();            /* F322 (original_faults.c) */
+            league_blank_row_repair();          /* F535 (league_blank_row.c) */
+            if (rt_unwinding) return;
             teams_loaded(teams_path);
         editor_box_test();                  /* RECOMP_TEST_EDITOR_BOX (waits.c) */
         } else {                                /* a failed or unwound load: no edited game */
@@ -665,6 +668,8 @@ RT_WRAP(0082a9c0, load_game)
         season_shape_load(found ? host : NULL);     /* the format-row check: the notes of the save, by slot */
         season_change_loaded();
         season_orphan_fixtures_repair();            /* 0.8.5: issues 243 and 244 */
+        if (rt_unwinding) return;
+        league_blank_row_repair();                  /* F535: a league table with a blank row (league_blank_row.c) */
         if (rt_unwinding) return;
         season_calendar_log_entry("load");
         season_move_log_entries("load");

@@ -7,6 +7,7 @@
 #include "season_closed.h"
 #include "season_closed_step.h"
 #include "season_clubs.h"
+#include "season_cut.h"
 #include "season_den_groups.h"
 #include "season_second_teams.h"
 #include "season_fin_first.h"
@@ -37,6 +38,7 @@
 #define CLUB_COUNT 0xae235cu
 #define NATION_COUNT 0xae2350u      /* the last 2 x nations rows are national teams (0x53b900) */
 #define CLUB_SIZE 0x245u
+#define CLUB_LAST_PLACE 0x5fu       /* place of the last season, 0 or less: none */
 #define CLUB_ZONE 0x60u             /* zone record of an Argentine club (club_comp pointer; 0 when the data has none) */
 #define CLUB_NAME 4u                /* long name, 52 bytes */
 #define CLUB_SHORT 0x38u            /* short name */
@@ -224,7 +226,8 @@ static int same_name(uint32_t record, uint32_t field, const char *name)
  * - classes that count the clubs of the data: IrePrm 0x63a740, IreFirst 0x635910, NorFirst 0x7909a0 (PolFirst
  *   0x7c9450 stores a register, but it holds 8, and the class takes 16: it is in the table);
  * - classes that take groups: BraNatThird 0x42dc90, FraLower 0x5be230, SpaLower 0x8533d0,
- *   and the Belgian, Portuguese, Spanish, Swedish, Italian C2 and Turkish group classes;
+ *   and the Portuguese, Spanish, Swedish, Italian C2 and Turkish group classes and the Belgian Fourth Divisions
+ *   (BelThird's two groups are in the table below);
  * - classes that take no club by the division pointer: the Brazilian state classes (BraRegSp::create_table
  *   0x43cc40 and the others take the clubs of a region, BraRegCentral::load_region_clubs 0x430ef0), and
  *   FraCfa 0x5b9fa0, a stub with no table (the French CFA clubs go to "A Lower Division", see the doc). */
@@ -236,6 +239,11 @@ static const ClassSize CLASS_SIZE[] = {
     {"Australian National Soccer League", "aus_nsl", 13, 13},       /* AusNsl 0x411b82 */
     {"Belgian First Division", "bel_first", 18, 18},                  /* 0x41e8c2 */
     {"Belgian Second Division", "bel_second", 18, 18},                 /* 0x41fd82 */
+    /* BelThird's own two groups of 16: create_group_b_stage 0x422970 takes the B clubs into 16 places and stops at
+     * bel_third..cpp 758 with fewer (0x422add). A form of the season's own counts its clubs before this table
+     * (season_bel_third_class_size). Without these rows a 2010 start left group B at 14 (F530). */
+    {"Belgian Third Division A", "bel_third", 16, 16},
+    {"Belgian Third Division B", "bel_third", 16, 16},
     {"Brazilian National First Division", "bra_nat_first", 28, 28},       /* 0x42a492 */
     {"Brazilian National Second Division", "bra_nat_second", 28, 28},      /* 0x42ca82 */
     {"Croatian First Division", "cro_a1", 16, 16},                 /* 0x5147c2 */
@@ -314,7 +322,10 @@ static int class_size(const char *name, int season)
     }
     for (size_t k = 0; k < sizeof CLASS_SIZE / sizeof CLASS_SIZE[0]; k++)
         if (!strncmp(name, CLASS_SIZE[k].name, 52)) {
-            int table = season_sizes_clubs(CLASS_SIZE[k].file, season);
+            /* A form of the season's own with one group takes no count here (season_bel_third_class_size). */
+            if (!strcmp(CLASS_SIZE[k].file, "bel_third") && !season_bel_third_class_form(season)) return -1;
+            /* The Belgian third tier's row counts both groups: each of the class's groups takes 16. */
+            int table = strcmp(CLASS_SIZE[k].file, "bel_third") ? season_sizes_clubs(CLASS_SIZE[k].file, season) : -1;
             if (table > 0) return table;
             return season == SEASON_FIRST_YEAR ? CLASS_SIZE[k].first_season : CLASS_SIZE[k].size;
         }
@@ -690,7 +701,7 @@ int season_clubs_in_spare(uint32_t club)
  * English Conference) sends the clubs that it does not keep out of that division. Its former clubs are the clubs
  * of the nation nearest to the division above, so they take its open places first, best first. The spare
  * divisions (A Lower Division, A Premier Division) hold the nation's small clubs in alphabetical order; the club
- * table trim 0x5267c0 keeps clubs by reputation (0x526afd..0x526b9e, inference), so a fill that took the first of
+ * table trim 0x5267c0 keeps clubs by reputation (0x526afd..0x526b9e), so a fill that took the first of
  * them lost the weakest at the trim. A 2025/26 start on data of 2002 (England, changing rules on) gave League Two
  * seven clubs of A Lower Division (Abbey Hey to Almondsbury Town). The trim then dropped four, League Two
  * played with 20 clubs, and the FA Cup and the League Cup filled 4 empty places each season. */
@@ -707,6 +718,50 @@ static int best_fill(const Club *club, int count, const Division *div, int ncomp
 }
 
 /* The moves of a season. */
+/* A move writes a club's database division as its last division (+0x5b) and leaves its last place (+0x5f), so the
+ * places of one last division get a gap or a double. ItaCup::select_entrants 0x63faf0 takes its upper places by them
+ * (places 9 to 14 and below 9 of Serie A, below 3 of Serie B, 0x63fdca..0x63feee): a May 2026 database then had no
+ * club at place 12 of Serie A, one entrant stayed empty and the draw stopped at "comp_stats..CPP 1664" (F529). The
+ * clubs with a place of such a last division are numbered again, 1 to n, in their old order (a tie: the higher
+ * reputation first). A club with no place keeps it. */
+static void number_last_places(const Club *club, int count, uint32_t division)
+{
+    static int order[256];
+    int n = 0, moved = 0;
+    for (int i = 0; division && i < count; i++)
+        moved |= club[i].div != club[i].db_div && (club[i].db_div == division || club[i].div == division ||
+                 rd32(g_mem, club[i].at + CLUB_LAST_DIVISION) == division);
+    for (int i = 0; moved && i < count && n < 256; i++) {
+        if (rd32(g_mem, club[i].at + CLUB_LAST_DIVISION) != division || (int8_t)g_mem[club[i].at + CLUB_LAST_PLACE] < 1)
+            continue;
+        int place = g_mem[club[i].at + CLUB_LAST_PLACE], rep = (int16_t)rd16(g_mem, club[i].at + CLUB_REPUTATION);
+        int j = n++;
+        for (; j > 0; j--) {
+            uint32_t before = club[order[j - 1]].at;
+            int p = g_mem[before + CLUB_LAST_PLACE];
+            if (p < place || (p == place && (int16_t)rd16(g_mem, before + CLUB_REPUTATION) >= rep)) break;
+            order[j] = order[j - 1];
+        }
+        order[j] = i;
+    }
+    for (int i = 0; i < n; i++) g_mem[club[order[i]].at + CLUB_LAST_PLACE] = (uint8_t)(i + 1);
+}
+
+/* The clubs that the cut of a full division can take (season_cut.h). */
+typedef struct {
+    const Club *club;
+    uint32_t division;
+} CutScan;
+
+static int cut_reputation(int i, const void *ctx)
+{
+    const CutScan *s = ctx;
+    const Club *c = &s->club[i];
+    if (c->div != s->division || c->kept) return SEASON_CUT_STAYS;
+    return season_cut_rank((int16_t)rd16(g_mem, c->at + CLUB_REPUTATION),
+                           season_clubs_reserve_name(season_english_field(c->at, CLUB_NAME)));
+}
+
 /* 0.7.3 slice 6 (issue 157, decision L7): the first edition of a closed league holds the clubs of its real season.
  * The list of season S names the clubs of the next real season of a league that plays in one calendar year (list 2024
  * holds San Diego FC, who first play in 2025), and a database can lack a club of the list. The plan of the season
@@ -1104,14 +1159,16 @@ static void move_clubs(int season)
         Division *d = order[o];
         int now = 0;
         for (int i = 0; i < count; i++) now += club[i].div == d->at;
-        /* Too many (a class that takes fewer than the database holds): the last clubs of the table leave, as the
-         * class would leave them out. */
-        for (int i = count - 1; i >= 0 && now > d->want; i--)
-            if (club[i].div == d->at && !club[i].kept) {
-                club[i].div = 0;
-                now--;
-                cut++;
-            }
+        /* Too many (a class that takes fewer than the database holds): the weakest clubs leave, the same rule
+         * as the table trim 0x5267c0 (season_cut.h). A lower division with open places takes them later. */
+        const CutScan scan = {club, d->at};
+        while (now > d->want) {
+            int pick = season_cut_pick(count, cut_reputation, &scan);
+            if (pick < 0) break;
+            club[pick].div = 0;
+            now--;
+            cut++;
+        }
         /* Too few. First the clubs that the database had there and that no list keeps. Then two kinds of place:
          * - the place of a real club of the list that the database lacks (Q359): below the top two tiers it takes
          *   one of the nation's clubs that the database has in no division (no national team, and no reserve or
@@ -1243,6 +1300,9 @@ static void move_clubs(int season)
             moved++;
         }
     }
+    for (int k = 0; k < ncomps; k++)
+        if (same_name(div[k].at, COMP_NAME, "Italian Serie A") || same_name(div[k].at, COMP_NAME, "Italian Serie B"))
+            number_last_places(club, count, div[k].at);
     /* O259 net B2 (O375): a club of the Argentine second division that the database holds with no zone record (club
      * +0x60) takes the zone that a later database gives it (season_arg_zones.h). ArgSecond::fill_league_table
      * 0x407cd0 counts only clubs with a zone record, so without it the division is a club short and its table takes

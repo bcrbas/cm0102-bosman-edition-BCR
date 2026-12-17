@@ -28,6 +28,11 @@ it reads the screen's list of at most 50 players, so a player with no number alw
 """
 
 INSNS = {
+    # CONTRACT_MANAGER::daily_update 0x4c7ac0 makes a player with a second job staff (12 to 5, 13 to 6, 15 to 8). It takes
+    # them out of the club squad by hand and leaves the team selection, so the Submit check can lock the game (issue 198).
+    0x4C8752: ("mov byte ptr [ebx + 0x3d], 5", "SYNC(); rt_selection_leave(ebx); RT_AFTER_CALL(); W8(ebx + 0x3du, 5u);"),
+    0x4C87B9: ("mov byte ptr [ebx + 0x3d], 6", "SYNC(); rt_selection_leave(ebx); RT_AFTER_CALL(); W8(ebx + 0x3du, 6u);"),
+    0x4C8822: ("mov byte ptr [ebx + 0x3d], 8", "SYNC(); rt_selection_leave(ebx); RT_AFTER_CALL(); W8(ebx + 0x3du, 8u);"),
     # set_squad_number: the range. The cmp before each jump stays and its flags are not read.
     0x85A882: ("jl 0x85a940", "if ((int8_t)ebx < -99) goto L_85a940;"),
     0x85A88B: ("jg 0x85a940", "if ((int8_t)ebx > 99) goto L_85a940;"),

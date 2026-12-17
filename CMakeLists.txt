@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(cm0102-mac VERSION 0.8.7 LANGUAGES C)
+project(cm0102-mac VERSION 0.8.9 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 
@@ -504,6 +504,10 @@ if(NOT WIN32)
         src/recomp_rt/win/season_nl_table.c)
     target_include_directories(season_nl_test PRIVATE src/recomp_rt/win)
     add_test(NAME season_nl COMMAND season_nl_test)
+    # The group news of the base fate text (0.8.9).
+    add_executable(comp_fate_test tests/recomp/comp_fate_test.c src/recomp_rt/win/comp_fate.c)
+    target_include_directories(comp_fate_test PRIVATE src/recomp_rt src/recomp_rt/win)
+    add_test(NAME comp_fate COMMAND comp_fate_test)
     # Domestic cups (0.6.0 slice 21): the round types, the cup table, and the C table matches cup_formats/ (one file per nation).
     add_executable(season_cups_test tests/seasons/test_season_cups.c src/recomp_rt/win/season_cups.c
         src/recomp_rt/win/season_cups_table.c)
@@ -881,6 +885,13 @@ if(NOT WIN32)
     add_executable(youth_pool_test tests/seasons/test_youth_pool.c src/recomp_rt/win/youth_pool_rule.c)
     target_include_directories(youth_pool_test PRIVATE src/recomp_rt/win)
     add_test(NAME youth_pool COMMAND youth_pool_test)
+    add_executable(shortlist_marks_test tests/seasons/test_shortlist_marks.c src/recomp_rt/win/shortlist_marks.c)
+    target_include_directories(shortlist_marks_test PRIVATE src/recomp_rt/win)
+    add_test(NAME shortlist_marks COMMAND shortlist_marks_test)
+    # 0.8.9: a computer club takes a sweeper tactic only with a natural sweeper.
+    add_executable(sweeper_choice_test tests/options/test_sweeper_choice.c src/recomp_rt/win/sweeper_choice_rule.c)
+    target_include_directories(sweeper_choice_test PRIVATE src/recomp_rt/win)
+    add_test(NAME sweeper_choice COMMAND sweeper_choice_test)
     # 0.8.0 slices 10 and 28: the rule options for new players.
     add_executable(regen_rules_test tests/seasons/test_regen_rules.c src/recomp_rt/win/regen_rules_rule.c)
     target_include_directories(regen_rules_test PRIVATE src/recomp_rt/win)
@@ -1115,6 +1126,10 @@ if(NOT WIN32)
     add_executable(path_utf8_test tests/pathutf8/test_path_utf8.c)
     target_include_directories(path_utf8_test PRIVATE src/recomp_rt/win)
     add_test(NAME path_utf8 COMMAND path_utf8_test)
+    # 0.8.8: a division with too many clubs loses the weakest (season_cut.h).
+    add_executable(club_cut_test tests/clubcut/test_club_cut.c)
+    target_include_directories(club_cut_test PRIVATE src/recomp_rt/win)
+    add_test(NAME club_cut COMMAND club_cut_test)
     add_executable(draw_test tests/draw/test_draw.c src/recomp_rt/win/draw.c)
     target_include_directories(draw_test PRIVATE src/recomp_rt/win)
     add_test(NAME draw COMMAND draw_test)

@@ -412,28 +412,26 @@ b, strong { color: var(--ink); }
 </section>
 
 <!-- One "New in" section, for the newest release. At the next release, its list folds into All releases as a closed panel with the same id. -->
-<section class="screen" id="news-087" aria-labelledby="news-087-title">
+<section class="screen" id="news-089" aria-labelledby="news-089-title">
   <div class="inner">
-    <h2 class="bar" id="news-087-title">New in <em>0.8.7</em></h2>
-    <p class="lead" data-in>This release adds saved teams, team picking on the tactics screen, multi-select on the training screen and four holiday options. Every option now says what it does. Version 0.8.7 came out in December 2026.</p>
+    <h2 class="bar" id="news-089-title">New in <em>0.8.9</em></h2>
+    <p class="lead" data-in>This release fixes bugs, among them a squad numbers screen that locked the game, computer clubs that stopped signing players and error boxes in some new games. Version 0.8.9 came out in December 2026.</p>
     <div class="preview">
       <div class="release">
         <div class="panel" data-in>
-          <h3 class="sub">What it adds</h3>
-          <ul class="adds">
-            <li>Saved teams, an option on the Squads tab. Save your XI and subs under a name, then load them with one click on the squad screen or the tactics screen. The captain comes back too. A player who is injured, suspended or gone is skipped, the assistant fills his place, and a box lists the changes.</li>
-            <li>Pick on tactics, an option on the Squads tab. Click a player's number box or shirt on the tactics screen to choose who plays there, from a list with position, condition and rating.</li>
-            <li>On the training screen, shift click selects a range of players, cmd click (ctrl on Windows and Linux) adds or removes one, and Select all takes the whole list. Drag one selected name onto a schedule and they all move.</li>
-            <li>Four holiday rule options: come back on a set date, sell only transfer-listed players, keep the assistant from moving players between the first team and the reserves, and stop the holiday when a national squad is due. The return date is not kept in a save.</li>
-            <li>Move the mouse over a row of Bosman Edition Options and a line under the rows says what it does. <code>settings.txt</code> and this site show the same text.</li>
-          </ul>
-        </div>
-        <div class="panel" data-in>
           <h3 class="sub">What it fixes</h3>
           <ul class="adds">
-            <li>With No unprotected contracts on, the game no longer announces the new transfer regulations, and the player screen no longer says a contract was signed before them. The transfer windows and the compensation for young players stay.</li>
-            <li>Opening the Rules tab of Bosman Edition Options could change later days of the game. It no longer does.</li>
-            <li>The new options are off by default. With them off, 0.8.7 plays the same game as 0.8.6.</li>
+            <li>The squad numbers screen no longer locks the game when a player in your saved team selection has become a coach. This works in older saves too.</li>
+            <li>Computer clubs could stop signing players after they appointed a new manager, and their squads shrank to a few players. They now shop again, in new and saved games. This fixes one cause, and some squads can still shrink in long games.</li>
+            <li>A new game no longer drops strong clubs, such as Rijeka and Osijek, from a league that the database fills with too many clubs. A game that you already started keeps its clubs.</li>
+            <li>Two error boxes are gone: "comp_stats..CPP 1664" in a new game with the May 2026 database, and "bel_third..cpp 758" at a 2010 start on the October 2026 database.</li>
+            <li>In a season game, a computer club takes a sweeper tactic only when one of its picked players is a natural sweeper, so a striker plays there much less often.</li>
+            <li>News of a club that goes through from a Europa League or Conference League group or league phase now says that it qualified, and no longer shows "ERROR: No league fate yet".</li>
+            <li>A saved game with an empty row in a league table, in place of one club, is repaired when you load it, so the season can end. The cause of the empty row is not found yet. The repair is not made for every league, and then the game loads as before.</li>
+            <li>A saved game in a language other than English no longer stops at "index..cpp 5809" when you load it, after the game renames a nation, such as Yugoslavia to Serbia and Montenegro. Saves that already show this box load again.</li>
+            <li>With Real new players on, a new player with no known injury proneness or dirtiness now gets a typical value, and six players listed at a youth or reserve side now join the first team, among them António Silva at Benfica.</li>
+            <li>The player profile shows the same hidden attributes, with the same names, in the page view and the column view. A button on the column changes between Hidden and Personality, and Important Matches is now called Big Matches everywhere.</li>
+            <li>With hidden attributes off, the Goalkeeping attribute group no longer shows Consistency and One On Ones. In the column view, a shade no longer covers the loan line.</li>
           </ul>
         </div>
       </div>
@@ -637,6 +635,7 @@ b, strong { color: var(--ink); }
     <div class="release history">
     <div class="panel" data-in>
       <ul>
+        <li><b>0.8.9</b> (December 2026): fixes for a squad numbers screen that locked the game, computer clubs that stopped signing players, strong clubs missing from new games, error boxes in some new games, strikers as sweepers, wrong qualification news and the hidden attributes on the player profile.</li>
         <li><b>0.8.7</b> (December 2026): Saved teams, team picking on the tactics screen, training multi-select, four holiday options and a description for every option.</li>
         <li><b>0.8.6</b> (December 2026): Long game repair and Fresh skills for regens against goals that fall away in long games, and a fix for an error box in the Champions League group draw.</li>
         <li><b>0.8.5</b> (December 2026): fixes for the error box in games in other languages, white bars beside the picture and downloaded databases missing on Choose Season, and a Star style option for the squad list.</li>
@@ -664,6 +663,19 @@ b, strong { color: var(--ink); }
       </ul>
     </div>
       <div class="faq more notes" data-in>
+        <details id="news-087"><summary>Version 0.8.7 in full</summary>
+          <p>This release adds saved teams, team picking on the tactics screen, multi-select on the training screen and four holiday options. Every option now says what it does. Version 0.8.7 came out in December 2026.</p>
+          <ul class="adds">
+            <li>Saved teams, an option on the Squads tab. Save your XI and subs under a name, then load them with one click on the squad screen or the tactics screen. The captain comes back too. A player who is injured, suspended or gone is skipped, the assistant fills his place, and a box lists the changes.</li>
+            <li>Pick on tactics, an option on the Squads tab. Click a player's number box or shirt on the tactics screen to choose who plays there, from a list with position, condition and rating.</li>
+            <li>On the training screen, shift click selects a range of players, cmd click (ctrl on Windows and Linux) adds or removes one, and Select all takes the whole list. Drag one selected name onto a schedule and they all move.</li>
+            <li>Four holiday rule options: come back on a set date, sell only transfer-listed players, keep the assistant from moving players between the first team and the reserves, and stop the holiday when a national squad is due. The return date is not kept in a save.</li>
+            <li>Move the mouse over a row of Bosman Edition Options and a line under the rows says what it does. <code>settings.txt</code> and this site show the same text.</li>
+            <li>With No unprotected contracts on, the game no longer announces the new transfer regulations, and the player screen no longer says a contract was signed before them. The transfer windows and the compensation for young players stay.</li>
+            <li>Opening the Rules tab of Bosman Edition Options could change later days of the game. It no longer does.</li>
+            <li>The new options are off by default. With them off, 0.8.7 plays the same game as 0.8.6.</li>
+          </ul>
+        </details>
         <details id="news-086"><summary>Version 0.8.6 in full</summary>
           <p>This release adds two rule options against the goals that fall away in long games, and fixes an error box in the Champions League group draw.</p>
           <ul class="adds">
@@ -880,14 +892,14 @@ b, strong { color: var(--ink); }
       <details><summary>Can I open a saved game of 0.8.2 in an older version?</summary>
         <p>No. A saved game of 0.8.0, 0.8.1 or 0.8.2 does not go back to an older version, and a season game can show an error box there. Saves from 0.8.0 and 0.8.1 load in 0.8.2. Saves from 0.7.2 and 0.7.3 load with every rule option off.</p></details>
       <details><summary>What are rule options?</summary>
-        <p>A rule option changes how a game plays, for example no foreign player limits, inflation or real new players. Each is off by default. You set it in Setup Game with the Rules button or on the Rules tab of Bosman Edition Options. The game keeps it for its whole life, so one save keeps one set of rules. With every rule option off and Changing rules off, the first season of a 2001/02 game plays as in 0.7.3.</p></details>
+        <p>A rule option changes how a game plays, for example no foreign player limits, inflation or real new players. Each is off by default. You set it in Setup Game with the Rules button or on the Rules tab of Bosman Edition Options. The game keeps it for its whole life, so one save keeps one set of rules. With every rule option off and Changing rules off, the first season of a 2001/02 game plays as in 0.7.3, except where a later release fixed a fault. From 0.8.9, for example, computer clubs shop again after a new manager.</p></details>
       <details><summary>Does inflation change my wages?</summary>
         <p>Only with the <code>inflation</code> rule option on. Wages, fees and club income then grow each July by a table of the real growth. A new game gives the database wages of players and staff the wage factor of the start season once: 1.00 in 2001/02 and 7.08 in 2026/27. Club cash from the database stays as it is.</p></details>
       <details><summary>How do I update the game?</summary>
         <p>From 0.8.4, the game checks once a day at start for a new version and shows a notice on the start screen. On Mac and Windows, click Update now: the game downloads the new version, checks it, installs it and starts again. On Linux, click Download and replace the AppImage. To update from 0.8.3 or older, download the new version and install it as above. On Windows, run the new Setup.exe over the old one. Your saves, settings and databases stay as they are. To turn the check off, set Check for updates to Off on the Network tab of Bosman Edition Options.</p></details>
       <details><summary>How do I get the 800 × 600 layout back?</summary>
         <p>Open Bosman Edition Options from Setup Game or from Game Options, and set Display mode to Classic. Then start the game again. You can also change the line in <code>settings.txt</code> in the save folder to <code>display = classic</code>.</p></details>
-      <details><summary>Which settings can I change in version 0.8.7?</summary>
+      <details><summary>Which settings can I change in version 0.8.9?</summary>
         <p>Open Bosman Edition Options from Setup Game or from Game Options in the side bar, or open <code>settings.txt</code> in the save folder. Each option has one line in the file, and a switch takes <code>on</code> or <code>off</code>. Each option, its default and what it does:</p>
         <p>The rule options are off by default. Each has a row on the Rules tab of Bosman Edition Options and a line in <code>settings.txt</code>, for example <code>inflation = off</code>. The line sets the default of the next new game. A game keeps the rule options it started with, and its rows on the Rules tab are grey.</p>
         <!-- options:begin (made by options_doc from options.c and rules_list.h: build/options_doc --write site/index.html) -->
@@ -940,7 +952,7 @@ b, strong { color: var(--ink); }
           <li>Hide unavailable, <code>hide_grey = off</code> (or <code>on</code>). The Best XI screen leaves out players who cannot play the next match for a reason other than injury, such as a ban, a loan or a national team.</li>
           <li>Goal difference, <code>goal_difference = off</code> (or <code>on</code>). Adds a GD column, goals for minus goals against, to the league tables.</li>
           <li>Squad columns, <code>squad_columns = two</code> (or <code>three</code>). Three lists the players of the Position(s) squad view in three columns. Widescreen only.</li>
-          <li>Hidden attributes, <code>hidden_attributes = off</code> (or <code>page</code>, <code>column</code>). Page adds a button to the profile for a second page with the attributes that the original hides. Column shows eleven of them in a fourth column.</li>
+          <li>Hidden attributes, <code>hidden_attributes = off</code> (or <code>page</code>, <code>column</code>). Page adds a button to the profile for a second page with the attributes that the original hides. Column shows them in a fourth column, with a button for the personality ones.</li>
           <li>Clean sheets, <code>clean_sheets = off</code> (or <code>on</code>). Counts the clean sheets of goalkeepers from now on and shows them in a CS column of their statistics, in place of the shots on target percentage. The counts go into the save.</li>
           <li>Last scout rating, <code>scout_rating = off</code> (or <code>on</code>). Keeps the stars of the last scout report on each player from now on and shows them on the profile. The ratings go into the save.</li>
           <li>Ability, <code>show_ability = off</code> (or <code>on</code>). Shows the current and potential ability of a player, 1 to 200, after the Born line of his profile. The original shows neither.</li>

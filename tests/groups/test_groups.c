@@ -31,7 +31,7 @@ static int column_is(const GroupLayout *l, int c, const int *want)
 static int occurs(const GroupLayout *l, int cell)
 {
     int n = 0;
-    for (int c = 0; c < GROUP_COLUMNS; c++)
+    for (int c = 0; c < GROUP_COLUMNS_MAX; c++)
         for (int r = 0; r < GROUP_ROWS; r++) n += l->cell[c][r] == cell;
     return n;
 }
@@ -58,7 +58,7 @@ int main(void)
     GroupLayout l;
 
     /* 1. Outfield player: Technical, Mental, Physical with heading rows (Q122, Q124). */
-    groups_layout(0, &l);
+    groups_layout(0, 1, &l);
     static const int tech[] = {CELL_HEAD_TECHNICAL, ATTR_CROSSING, ATTR_DRIBBLING, ATTR_FINISHING, ATTR_HEADING,
         ATTR_LONG_SHOTS, ATTR_MARKING, ATTR_PASSING, ATTR_SET_PIECES, ATTR_TACKLING, ATTR_TECHNIQUE, -1};
     static const int mental[] = {CELL_HEAD_MENTAL, ATTR_AGGRESSION, ATTR_ANTICIPATION, ATTR_BRAVERY,
@@ -79,12 +79,20 @@ int main(void)
 
     /* 2. Goalkeeper: one Goalkeeping group with One On Ones, Consistency, Set Pieces and Technique, and no
      * Technical heading (Q129, Max 2026-10-21). */
-    groups_layout(1, &l);
+    groups_layout(1, 1, &l);
     static const int keeper[] = {CELL_HEAD_GOALKEEPING, ATTR_HANDLING, ATTR_REFLEXES, CELL_ONE_ON_ONES,
         CELL_CONSISTENCY, ATTR_PASSING, ATTR_SET_PIECES, ATTR_TECHNIQUE, -1};
     CHECK(column_is(&l, 0, keeper));
     CHECK(column_is(&l, 1, mental));
     CHECK(column_is(&l, 2, physical));
+    /* Issue 301: with hidden_attributes off the Goalkeeping group holds no hidden attribute. */
+    {
+        GroupLayout off;
+        groups_layout(1, 0, &off);
+        static const int plain[] = {CELL_HEAD_GOALKEEPING, ATTR_HANDLING, ATTR_REFLEXES, ATTR_PASSING,
+            ATTR_SET_PIECES, ATTR_TECHNIQUE, -1};
+        CHECK(column_is(&off, 0, plain));
+    }
     static const int hidden[] = {ATTR_CROSSING, ATTR_DRIBBLING, ATTR_FINISHING, ATTR_HEADING, ATTR_LONG_SHOTS,
         ATTR_MARKING, ATTR_TACKLING};
     for (int i = 0; i < 7; i++) CHECK(occurs(&l, hidden[i]) == 0);
@@ -125,7 +133,7 @@ int main(void)
     /* Hidden attributes (0.8.0 slice 21, issue 122): page 0 changes one free cell, page 1 holds each of them once. */
     for (int keeper = 0; keeper < 2; keeper++) {
         GroupLayout base, h;
-        groups_layout(keeper, &base);
+        groups_layout(keeper, 1, &base);
         CHECK(base.cell[0][GROUP_ROWS - 1] == CELL_BLANK);
         groups_layout_hidden(keeper, 0, 1, &h);
         CHECK(h.cell[0][GROUP_ROWS - 1] == CELL_BUTTON_HIDDEN && groups_button(CELL_BUTTON_HIDDEN));
@@ -173,33 +181,40 @@ int main(void)
         CHECK(groups_hidden_source(CELL_CORNERS, &w, &o) && w == 0 && o == 0x22);
         CHECK(groups_hidden_source(CELL_PENALTIES, &w, &o) && w == 2 && o == 0x38);
     }
-    /* Issue 232: hidden_attributes = column keeps the three columns of the base layout and adds a fourth with eleven
-     * hidden attributes in alphabetical order, a heading when grouped, and a blank last row beside On Loan. */
+    /* Issue 232: hidden_attributes = column keeps the three columns of the base layout and adds a fourth. Issue 301:
+     * its two pages hold the same attributes as the two parts of the page view, a button in the row before the last
+     * changes them, and the row beside On Loan stays blank. */
     for (int grouped = 0; grouped < 2; grouped++)
         for (int keeper = 0; keeper < 2; keeper++) {
-            GroupLayout base, h;
-            if (grouped) groups_layout(keeper, &base);
+            GroupLayout base, h, pages;
+            if (grouped) groups_layout(keeper, 1, &base);
             else groups_layout_original(&base);
-            groups_layout_column(keeper, grouped, &h);
-            CHECK(h.fourth == 1 && !base.fourth);
-            CHECK(!memcmp(base.cell, h.cell, sizeof h.cell[0] * GROUP_COLUMNS));
-            int r = 0;
-            if (grouped) CHECK(h.cell[3][r++] == CELL_HEAD_HIDDEN);
-            const char *last = "";
-            int n = 0;
-            for (; r < GROUP_ROWS && h.cell[3][r] != CELL_BLANK; r++, n++) {
-                const char *name = groups_column_name(h.cell[3][r]);
-                CHECK(name && strcmp(last, name) < 0);
-                last = name ? name : last;
+            groups_layout_hidden(keeper, 1, grouped, &pages);
+            for (int page = 0; page < 2; page++) {
+                groups_layout_column(keeper, page, grouped, &h);
+                CHECK(h.fourth == 1 && !base.fourth);
+                CHECK(!memcmp(base.cell, h.cell, sizeof h.cell[0] * GROUP_COLUMNS));
+                CHECK(h.cell[3][GROUP_ROWS - 3] == (page ? CELL_BUTTON_COLUMN_HIDDEN : CELL_BUTTON_PERSONALITY));
+                CHECK(groups_button(h.cell[3][GROUP_ROWS - 3]));
+                CHECK(h.cell[3][GROUP_ROWS - 1] == CELL_BLANK);
+                if (grouped) CHECK(h.cell[3][0] == pages.cell[page][0]);
+                /* every attribute of the page view's part is here or in the goalkeeper's group */
+                for (int r = 1; r < GROUP_ROWS; r++) {
+                    int k = pages.cell[page][r];
+                    if (k == CELL_BLANK || groups_button(k)) continue;
+                    CHECK(occurs(&h, k) == 1);
+                }
+                const char *last = "";
+                for (int r = grouped; r < GROUP_ROWS - 3 && h.cell[3][r] != CELL_BLANK; r++) {
+                    const char *name = groups_hidden_name(h.cell[3][r]);
+                    CHECK(name && strcmp(last, name) < 0);
+                    last = name ? name : last;
+                }
             }
-            CHECK(n == (grouped && keeper ? 9 : 11));
-            for (; r < GROUP_ROWS; r++) CHECK(h.cell[3][r] == CELL_BLANK);
             int loan = -1;      /* the row of On Loan in the third column: the game's cell 35 or the groups' cell */
             for (int k = 0; k < GROUP_ROWS; k++)
                 if (h.cell[2][k] == CELL_ON_LOAN || h.cell[2][k] == CELL_TABLE + GROUP_TABLE_CELLS - 1) loan = k;
             CHECK(loan >= 0 && h.cell[3][loan] == CELL_BLANK);
-            for (int c = 0; c < GROUP_COLUMNS; c++)
-                for (int k = 0; k < GROUP_ROWS; k++) CHECK(!groups_button(h.cell[c][k]));
         }
 
     if (failures) printf("%d failures\n", failures);

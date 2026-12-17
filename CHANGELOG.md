@@ -2,6 +2,25 @@
 
 CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes bugs. A minor release (0.2.0) adds features. A major release (1.0.0 and later) can break saved games or settings. Releases below 1.0.0 are test releases.
 
+## 0.8.9 (pre-release)
+
+This release fixes bugs, among them a squad numbers screen that locked the game, computer clubs that stopped signing players and error boxes in some new games.
+
+- The player profile shows the same hidden attributes, with the same names, in the page view and in the column view. The column has a button that changes between Hidden (with Corners and Penalties) and Personality (with Ambition, Pressure, Professionalism, Sportsmanship and Temperament). Important Matches is called Big Matches everywhere (issue 301).
+- With hidden attributes off, the Goalkeeping group of attribute groups no longer shows Consistency and One On Ones (issue 301).
+- In the column view, a shade no longer covers the loan line (issue 301).
+- The squad numbers screen no longer locks the game. A player who became a coach could stay in the saved team selection with no number. The game now takes him out on the day he changes job, and the screen does the same for older saves (issue 198, F531).
+- A new game no longer drops strong clubs from a league that the database fills with more clubs than the league takes. Reserve sides leave first, then the weakest clubs by reputation, not the last ones by name. With the October 2026 database, the Croatian First Division keeps Rijeka and Osijek (F528). A game that was started before keeps its clubs.
+- Computer clubs could stop signing players after they appointed a new manager, and their squads shrank to a few players. A bid that was open at the change never counted as ended, so the club waited for it for ever. The club now sees the end of the bid and shops again, in new games and in saved games. This fixes one cause only, and some squads can still shrink in long games (issue 290, F532).
+- A new game with the May 2026 database no longer stops at "comp_stats..CPP 1664" when the Coppa Italia is drawn (F529).
+- A 2010 start on the October 2026 database no longer stops at "bel_third..cpp 758": both groups of the Belgian third division get 16 clubs (F530).
+- In a season game, a computer club takes a sweeper tactic only when one of its picked players is a natural sweeper (rating 15 or more). A striker plays there much less often (F534).
+- A saved game whose league table has an empty row in place of one club of the division is repaired when you load it. The club gets its row back with the results of its played games, so the season can end. The repair is made only when the fixtures in the save give every played result of the table. It is not made before the first round, for a league that splits or keeps head-to-head results, or when the points of a club are not those of its results: such a save loads as before. A reported Ligue 1 table had an empty row in place of Angers, and the French divisions never changed season. The cause of the empty row is not found (F535).
+- A saved game in another language than English no longer stops at "index..cpp 5809" when you load it. The box came for every save made after the season change renamed a nation, first Yugoslavia to Serbia and Montenegro (20 June 2002 in a 2001/02 game). Saves that already give the box load again (issue 288, F538).
+- News: a club that goes through from a Europa League or Conference League group or league phase no longer gets "ERROR: No league fate yet". The news now says that the club qualified, and in a league phase it names the League Phase, also in the Champions League. Saved games show the right text too (F533).
+- Real new players: a player with no known Injury Proneness or Dirtiness now gets a typical value of the database (8 and 9), not one that rises with his ability. Players who joined before keep their values (F536).
+- Real new players: six players listed at a youth or reserve side now join the first team, among them António Silva at Benfica (F537).
+
 ## 0.8.7 (pre-release)
 
 This release adds saved teams, team picking on the tactics screen, multi-select on the training screen and four holiday options, and every option now says what it does.

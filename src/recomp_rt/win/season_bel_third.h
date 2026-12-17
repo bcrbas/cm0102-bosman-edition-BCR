@@ -40,6 +40,8 @@ int season_bel_third_takes(uint32_t club, uint32_t rec);
 uint32_t season_bel_third_below(const char *file);
 
 /* The club moves of a new game: the clubs of Belgian Third Division A or B in a start season, or -1. */
+/* 1 when the season plays the class's own two groups of 16. */
+int season_bel_third_class_form(int season);
 int season_bel_third_class_size(const char *division, int season);
 
 /* The names of the groups VV and ACFF, or NULL. */

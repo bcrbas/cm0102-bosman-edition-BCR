@@ -40,6 +40,8 @@ enum { LOW_TOP = 50, HIGH_TOP = 99, HIGH_COUNT = HIGH_TOP - LOW_TOP };
 static uint32_t assign_high[HIGH_COUNT];   /* the holder of each number 51 to 99 in assign_club_squad_numbers */
 static uint8_t allocate_high[HIGH_COUNT];  /* 1 when allocate_squad_number found the number 51 to 99 in the squad */
 
+static uint32_t squad_slot(uint32_t club, int i);
+
 static int is_high(int32_t n) { return n > LOW_TOP && n <= HIGH_TOP; }
 
 /* The highest number that the game gives or keeps from the database. */
@@ -225,9 +227,57 @@ static void strip_button(uint32_t area, int column, int row, int number, uint32_
     display_call(WIDGET_CREATE, 18, w);
 }
 
+#define SELECTIONS 0xde1d08u            /* the stored match selections */
+#define SELECTION_REMOVE 0x00896c60u     /* thiscall (club, staff, team, 1) */
+#define SELECTION_GET 0x008968f0u       /* thiscall (club, slot, team): the player of a slot, or 0 */
+enum { SELECTION_SLOTS = 20 };
+
+/* The original's own removal: the team, the substitutes and the tactic roles of one team (0 or 1) of the club. */
+static void selection_remove(uint32_t club, uint32_t person, uint32_t team)
+{
+    uint32_t args[4] = {club, person, team, 1};
+    cpu.ecx = rd32(g_mem, SELECTIONS);
+    rt_callback(SELECTION_REMOVE, 4, args);
+}
+
+/* daily_update 0x4c7ac0: the person at [staff] leaves the playing squad of their club (tools/recomp/squad_numbers.py). */
+void rt_selection_leave(uint32_t staff)
+{
+    uint32_t club = rd32(g_mem, staff + 0x39u);
+    if (!club || !rd32(g_mem, SELECTIONS)) return;
+    Cpu saved = cpu;
+    selection_remove(club, staff, 0);
+    selection_remove(club, staff, 1);
+    cpu = saved;
+}
+
+/* A save from before that repair can hold such a person in the selection. The squad numbers screen lists the squad only,
+ * and its Submit button (0x47bd62..0x47bda8) refuses a selected player with no number. Exactly those leave here. */
+static void drop_left_selections(uint32_t club)
+{
+    Cpu saved = cpu;
+    for (uint32_t team = 0; team < 2; team++)
+        for (uint32_t slot = 0; slot < SELECTION_SLOTS; slot++) {
+            uint32_t get[3] = {club, slot, team};
+            cpu.ecx = rd32(g_mem, SELECTIONS);
+            uint32_t person = rt_callback(SELECTION_GET, 3, get);
+            int i = 0;
+            while (person && i < 50 && squad_slot(club, i) != person) i++;
+            if (!person || i < 50 || !rd32(g_mem, person + 0x61u)) continue;
+            uint32_t number[2] = {person, club};
+            cpu.ecx = rd32(g_mem, 0xdd7ef0u);
+            if (rt_callback(0x0085a760u, 2, number) & 0xffu) continue;
+            selection_remove(club, person, team);
+            fprintf(stderr, "recomp: squad numbers screen: staff %u left the squad, removed from the selection\n",
+                    rd32(g_mem, person));
+        }
+    cpu = saved;
+}
+
 /* 0x477640: draws both strips with the option on and returns the lower area. 0x80000000: the original draws them. */
 uint32_t rt_squad_screen_strips(uint32_t club, uint32_t list)
 {
+    drop_left_selections(club);
     if (rt_squad_number_top() <= LOW_TOP) return 0x80000000u;
     const char *test = getenv("RECOMP_TEST_SQUAD_NUMBERS");
     int log_rows = test && !strcmp(test, "screen");

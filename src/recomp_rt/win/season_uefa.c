@@ -601,6 +601,8 @@ void o_005851d0(void);
 void o_00586900(void);
 void o_00586c00(void);
 void o_00584550(void);
+uint32_t season_round_name_enter(uint32_t comp);   /* season_round_names_game.c */
+void season_round_name_leave(uint32_t saved);
 void o_00584ae0(void);
 
 void o_00583c50(void);
@@ -801,7 +803,9 @@ RT_WRAP(00586c00, cl_set_club_progress)
 RT_WRAP(00584550, cl_fate_news)
 {
     map_stage_arg(cpu.ecx, 2);
+    uint32_t outer = season_round_name_enter(cpu.ecx);     /* the league phase's name in a group item */
     o_00584550();
+    season_round_name_leave(outer);
 }
 
 /* EuropeanCup::update_staff_records_for_status, thiscall (club, outcome, stage, ...). */

@@ -59,6 +59,7 @@
  * lost) 0.60 with 54%; a cap that shows the 48 most valuable rows the budget pays for 0.55 with 38%, and 256 of them
  * 0.52 with 47%; a random window of 256 rows 0.59 with 45%. After level 2 with the cap of 48 the market was a quarter of
  * a day: matches (0x6b4360) 21%, background matches (0x84be20) 15% and the daily staff pass (0x5ce2d0) 15%. */
+#include "shortlist_marks.h"
 #include "win.h"
 #include "native.h"
 #include "tier_a.h"
@@ -170,6 +171,9 @@ void o_00844540(void);
 
 RT_WRAP(00844540, turbo_count_slots_with_bids)
 {
+    uint32_t mgr = cpu.ecx, shop = rt_arg(0);          /* issue 290: the stale marks of a computer club */
+    if (shortlist_marks_waiting(g_mem, mgr, shop) && shortlist_marks_computer_club(g_mem, shop))
+        shortlist_marks_drop(g_mem, mgr, shop);
     if (in_play() && rd32(g_mem, cpu.esp) == 0x5cdce4u) {
         uint32_t club = rt_arg(0);
         int id = club_id(club);

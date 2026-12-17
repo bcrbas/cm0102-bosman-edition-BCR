@@ -29,7 +29,7 @@ Run these three while you build a feature or a fix.
 2. Run `ctest` in the build folder. Every test must pass.
 3. Run the same-save check (`tests/smoke/smoke_run.py --same-save`, see "Same-save checks" below) when the change must not change the game. That covers every speed step and every option that is off.
 
-A change to the season code that finds a nation, club or competition by name also runs `python3 tests/smoke/language_draws_run.py <cm0102_recomp> <game folder>` (four new games of about a minute: English, French, Portuguese and a forced failed draw). Add `--database <October 2026 folder>` for the club moves of a new game in English and Italian. In another language the records hold translated names, so read an English name with `season_english_name` (`season_english.h`), not from the record.
+A change to the season code that finds a nation, club or competition by name also runs `python3 tests/smoke/language_draws_run.py <cm0102_recomp> <game folder>` (four new games of about a minute: English, French, Portuguese and a forced failed draw). Add `--database <October 2026 folder>` for the club moves of a new game in English and Italian. In another language the records hold translated names, so read an English name with `season_english_name` (`season_english.h`), not from the record. A change to a nation rename or a key id match also runs `python3 tests/smoke/renamed_nation_load_run.py <cm0102_recomp> <game folder>` (about 3 minutes): a Danish and an English game saved after the 2002 rename of Yugoslavia must load with no box (issue 288).
 
 A fix of a fault also gets its replay: the save before the fault, played on the fixed build past the date of the fault. Add a row to the fault register (`docs/faults/README.md`).
 

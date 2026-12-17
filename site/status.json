@@ -4525,6 +4525,118 @@
    "status": "fixed",
    "summary": "Opening the Rules tab of the Options box could change later days of the game.",
    "version": "0.8.6"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-15",
+   "id": "F528",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "A new game dropped strong clubs from a league with too many clubs, such as Rijeka and Osijek in Croatia.",
+   "version": "0.8.7"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
+   "id": "F529",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "A new game with the May 2026 database showed \"comp_stats..CPP 1664\".",
+   "version": "0.8.7"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
+   "id": "F530",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "A 2010 start on the October 2026 database showed \"bel_third..cpp 758\".",
+   "version": "0.8.7"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
+   "id": "F531",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "The squad numbers screen could lock the game when the saved team selection held a person who was no longer in the squad.",
+   "version": "0.7.2"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-15",
+   "id": "F532",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "Computer clubs could stop signing players after a change of manager, and their squads shrank to a few players.",
+   "version": "0.8.7"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
+   "id": "F533",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "News showed \"ERROR: No league fate yet\" when a club qualified from a Europa League or Conference League group or league phase.",
+   "version": "0.8.7"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
+   "id": "F534",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "A computer club could play a striker as its sweeper.",
+   "version": "0.8.6"
+  },
+  {
+   "fixed_in": "",
+   "found": "2026-12-16",
+   "id": "F535",
+   "issues": [],
+   "kind": "game",
+   "status": "open",
+   "summary": "A saved game whose league table had an empty row in place of one club is repaired when it loads, if the fixtures in the save give every played result of the table, so the season can end. The cause of the empty row is not known.",
+   "version": "0.8.6"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
+   "id": "F536",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "With Real new players, a new player with no known Injury Proneness or Dirtiness now gets a typical value.",
+   "version": "0.8.0"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
+   "id": "F537",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "Six real new players listed at a youth or reserve side now join the first team, among them Antonio Silva at Benfica.",
+   "version": "0.8.0"
+  },
+  {
+   "fixed_in": "0.8.9",
+   "found": "2026-12-16",
+   "id": "F538",
+   "issues": [
+    288
+   ],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "A saved game in another language than English stopped at \"index..cpp 5809\" when loaded after the 2002 rename of Yugoslavia. It loads now, also a save made before the fix.",
+   "version": "0.8.6"
   }
  ],
  "fixed_per_release": [
@@ -4611,6 +4723,10 @@
   {
    "fixed": 2,
    "release": "0.8.7"
+  },
+  {
+   "fixed": 10,
+   "release": "0.8.9"
   },
   {
    "fixed": 5,
@@ -5062,11 +5178,11 @@
   }
  ],
  "totals": {
-  "fixed": 368,
-  "found": 378,
-  "open": 10,
+  "fixed": 378,
+  "found": 389,
+  "open": 11,
   "test_tool": 54,
   "turbo_only": 0
  },
- "updated": "2026-12-15"
+ "updated": "2026-12-16"
 }
