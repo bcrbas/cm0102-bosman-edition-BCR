@@ -160,7 +160,7 @@ Blocked by: 2 (3 for the repair check)
 Delivers: the 4 against 4 long games, the research note `docs/research/2026-12-1x-long-game-drift3.md`, the CHANGELOG
 line and the glossary entries.
 Merge danger: two-way door. Blast radius: documents only.
-- [ ] Goals and managers' Attacking by decade in the note
+- [x] Goals and managers' Attacking by decade in the note
 - [ ] Turbo 6 fan-out PASS
 
 ### 5. The first-day rule (round 4)

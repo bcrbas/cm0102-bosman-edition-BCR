@@ -2,6 +2,10 @@
 
 CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes bugs. A minor release (0.2.0) adds features. A major release (1.0.0 and later) can break saved games or settings. Releases below 1.0.0 are test releases.
 
+## Next release
+
+- `manager_style_fix` (off), on the Rules tab, row Managers keep a style that fits their club. When a computer-run club appoints a manager, he gets the Attacking, Directness and Pressing that the game gives a manager of that club at the start of a new game, unless the database gives his own. Without it, every new manager keeps the style he had, so by about 2017 the English league managers are less attacking than in 2001 and their clubs give fewer attacking instructions. With it, the biggest clubs keep an attacking manager. In eight long games to 2050 the goals a match were the same with and without it, and goals still fall after 2037 (issue 289).
+
 ## 0.8.7 (pre-release)
 
 This release adds saved teams, team picking on the tactics screen, multi-select on the training screen and four holiday options, and every option now says what it does.
