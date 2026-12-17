@@ -4671,6 +4671,16 @@
    "status": "fixed",
    "summary": "Real new players: Serbian, Montenegrin and Kosovan players of the list now join in their own season. Before they were left out, or came up to two seasons late.",
    "version": "0.8.0"
+  },
+  {
+   "fixed_in": "0.8.10",
+   "found": "2026-12-17",
+   "id": "F542",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "The French fixtures of a damaged game were squeezed into three weeks of June and July because the leagues had missed a season change. A league that is a year late now starts its next season on the right dates.",
+   "version": "0.8.9"
   }
  ],
  "fixed_per_release": [
@@ -4763,7 +4773,7 @@
    "release": "0.8.9"
   },
   {
-   "fixed": 1,
+   "fixed": 2,
    "release": "0.8.10"
   },
   {
@@ -5216,8 +5226,8 @@
   }
  ],
  "totals": {
-  "fixed": 379,
-  "found": 392,
+  "fixed": 380,
+  "found": 393,
   "open": 13,
   "test_tool": 54,
   "turbo_only": 0
