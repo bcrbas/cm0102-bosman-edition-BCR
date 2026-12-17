@@ -43,7 +43,11 @@ Researched 17 December 2026. Own wording. Every fact has a source. Facts that I 
 
 With the date of the rule moved to 2099 (control) no EU player reaches the decision, and the non-EU counts stay near the same (Scotland 2 and 20, England 21 and 45). So the game does treat an EU player at an English or Scottish club as needing a permit, and the decision refuses most of them.
 
-## Why the game was not changed
+## What was changed (Max chose option 1, 17 December 2026)
+
+See the options below. Option 1 is built: in the wrap of 0x8c7560 an EU player whose own club (+0x39) is a club of a UK nation is not sent to the permit decision. A turbo run from October 2026 then has no EU decision for a player at a UK club. Ten decisions for EU players from abroad stay, all refused. The same-save new game check passes against a build of the commit before. The proxy is wider than the real rule: it also exempts a player who joined a UK club after 2021 with a GBE.
+
+## Why the first version did not change the game
 
 A change needs a way to tell a player who came before 2021 from one who came later. A 2026 start has no such date in the data that I found. "Plays at a UK club now" would exempt players who signed after 2021 under the points system, so it is wider than the real rule. The real points system is not in the game. Max decides:
 

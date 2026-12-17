@@ -964,8 +964,16 @@ RT_WRAP(008c7560, player_needs_work_permit)
         if (!rt_unwinding) cpu = saved;
         if (rt_unwinding) return;
         if (eu) {
+            /* F546 (0.8.10): an EU player who already plays at a club of a UK nation keeps no permit, as a player with
+             * settled status needed no endorsement. The game has no arrival date, so his club stands for it. */
             int rule = season_brexit_blocks(nation, current_season(), (int16_t)rd16(g_mem, GAME_DATE + 2), brexit_year(), 1,
                                             nationality_of(player, 0), nationality_of(player, 1));
+            if (rule && uk_permit_nation(rd32(g_mem, player + 0x39u)) != NULL) {
+                rule = 0;
+                if (log_on() && permit_signings[0]++ < 8)
+                    fprintf(stderr, "recomp: season nation: Brexit: an EU player of a UK club signs for a club of %s: goes through\n",
+                            nation);
+            }
             if (!rule && (nationality_of(player, 0) && !strcmp(nationality_of(player, 0), "Republic of Ireland")) &&
                 log_on())
                 fprintf(stderr, "recomp: season nation: Brexit: an Irish player signs for a club of %s: goes through\n", nation);
