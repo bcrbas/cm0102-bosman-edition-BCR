@@ -41,6 +41,7 @@
 #include "season_divisions.h"
 #include "season_load_check.h"
 #include "league_blank_row.h"
+#include "league_table_check.h"
 #include "options.h"
 #include "rules.h"
 #include "real_players.h"
@@ -545,6 +546,7 @@ RT_WRAP(0082a9c0, load_game)
         if (!rt_unwinding && cpu.eax) {
             game_on = game_seen = 1;
             rt_squad_twice_repair();            /* F322 (original_faults.c) */
+            league_table_check_load();
             league_blank_row_repair();          /* F535 (league_blank_row.c) */
             if (rt_unwinding) return;
             teams_loaded(teams_path);
@@ -637,6 +639,7 @@ RT_WRAP(0082a9c0, load_game)
         season_change_loaded();
         season_orphan_fixtures_repair();            /* 0.8.5: issues 243 and 244 */
         if (rt_unwinding) return;
+        league_table_check_load();                  /* test aid, reads only */
         league_blank_row_repair();                  /* F535: a league table with a blank row (league_blank_row.c) */
         if (rt_unwinding) return;
         season_calendar_log_entry("load");
@@ -682,6 +685,7 @@ RT_WRAP(00828110, create_game)
     if (!rt_unwinding && cpu.eax) {
         game_on = game_seen = 1;
         season_change_new_game();
+        league_table_check_new_game();          /* 0.8.10: only reads (league_table_check.c) */
     } else if (!rt_unwinding) {
         rules_reset();                          /* no game was made */
     }
@@ -694,6 +698,7 @@ void o_0082ff40(void);
 RT_WRAP(0082ff40, free_game)
 {
     saved_teams_reset();                        /* 0.8.7: the saved teams end with the game */
+    league_table_check_reset();
     net_session_game_ends();                    /* 0.7.0 slice 6: the game ends */
     game_on = 0;
     season_dates_forget();
