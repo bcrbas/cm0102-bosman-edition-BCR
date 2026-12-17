@@ -451,7 +451,7 @@ A style value that the database gives for a person. Most staff have none, and th
 _Avoid_: real style, database style
 
 **Manager style fix**:
-The rule option `manager_style_fix`. When a computer-run club appoints a manager, each of his Attacking, Directness and Pressing that is not researched gets the value of one manager of the first-day list, drawn at random from clubs of the same reputation band. It keeps clubs' managers as attacking as they are in 2001.
+The rule option `manager_style_fix`. When a computer-run club appoints a manager, each of his Attacking, Directness and Pressing that is not researched gets the value of one manager of the first-day list, drawn at random from clubs of the same reputation band, or of the nearest band with managers. It aims to keep clubs' managers as attacking as they are in 2001.
 _Avoid_: style reset, attacking fix
 
 **First-day list**:

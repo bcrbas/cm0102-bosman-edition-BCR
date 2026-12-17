@@ -29,7 +29,7 @@
 #define STYLE_NAME 51               /* the text of a name record (first_names.dat, second_names.dat) */
 
 /* The first-day list (issue 289 slice 5, Q696, Q698): one person, the manager of a club when a new game starts, with
- * his club's reputation band (style_fix_band) and his three style values after the load. */
+ * his club's reputation band (style_band) and his three style values after the load. */
 #define STYLE_BANDS 10
 typedef struct { uint8_t band; int8_t attacking, directness, pressing; } StyleFirstDay;
 /* The band of a club's reputation (+0x80): 1000 each, 9000 and over band 9, under 0 band 0. */

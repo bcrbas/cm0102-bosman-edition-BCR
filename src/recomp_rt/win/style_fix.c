@@ -20,8 +20,10 @@
  * unless the person also manages a national team or shares his record with a national team's manager (Q694).
  *
  * The first-day list (slice 5, Q696, Q698): after create_game 0x828110 made a new game, the manager (+0xcf) of each
- * club that is no national team, with his club's reputation band and his three values after the load. The human's
- * rows and a value out of 1..20 are left out. It goes into the style marks part (style_marks.c).
+ * club that is no national team, with his club's reputation band and his three values after the load. A value out of
+ * 1..20 is left out. No human manages a club yet at that point (he takes one later, at 0x826f20), so the club he
+ * takes keeps its real manager on the list; the human rows are skipped only as a guard. It goes into the style marks
+ * part (style_marks.c).
  *
  * Repair (slice 3, Q689): style_fix_repair gives every computer club's current manager the same refill, once, from
  * the Repair button of the Rules tab (options_screen.c), and sets RULE_MARK_STYLE_REFILL in the rules part.

@@ -81,21 +81,23 @@ static void same_person(void)
 /* No ability term: the value is the person's value at any ability; the band decides. */
 static void no_ability(void)
 {
-    StyleFirstDay list[] = {{1, 9, 9, 9}, {8, 16, 14, 12}};
+    StyleFirstDay list[] = {{1, 9, 9, 9}, {8, 16, 14, 12}, {8, 3, 4, 5}};
     for (int ability = 1; ability <= 200; ability += 199) {
         uint8_t r[ROW];
         record(r, ability, 3);
-        StyleFixPerson p = person(r, 0, 8200, list, 2);
+        StyleFixPerson p = person(r, 0, 8200, list, 3);
         answer = 0;
         CHECK(style_fix_refill(&p, 1, 0, 0, 0, fixed) == STYLE_FIX_DONE);
-        CHECK(r[A] == 16 && r[D] == 14 && r[P] == 12);
+        CHECK(r[A] == 16 && r[D] == 14 && r[P] == 12 && last_n == 2);
         record(r, ability, 3);
-        p = person(r, 0, 1500, list, 2);
+        p = person(r, 0, 1500, list, 3);
         CHECK(style_fix_refill(&p, 1, 0, 0, 0, fixed) == STYLE_FIX_DONE);
         CHECK(r[A] == 9 && r[D] == 9 && r[P] == 9);
         record(r, ability, 3);
-        p = person(r, 0, 5000, list, 2);                     /* band 5: 1 is 4 away, 8 is 3 away */
-        CHECK(style_fix_refill(&p, 1, 0, 0, 0, fixed) == STYLE_FIX_DONE && r[A] == 16);
+        p = person(r, 0, 5000, list, 3);                     /* band 5: 1 is 4 away, 8 is 3 away */
+        answer = 1;
+        CHECK(style_fix_refill(&p, 1, 0, 0, 0, fixed) == STYLE_FIX_DONE && last_n == 2);
+        CHECK(r[A] == 3 && r[D] == 4 && r[P] == 5);
     }
 }
 

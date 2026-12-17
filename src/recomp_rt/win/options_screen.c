@@ -718,8 +718,10 @@ static int game_button(int id) { return id == RULE_LONG_GAME_REPAIR || id == RUL
 static int repair_open_id(int id)
 {
     if (!game_button(id) || !rules_open() || !season_game_on() || net_session_hosting()) return 0;
-    /* Turn on needs the researched marks: without them the fix refills no one (style_fix_refill). */
-    return id == RULE_LONG_GAME_REPAIR ? style_fix_repair_now() != 0 : !rule_on(id) && style_marks_needed();
+    /* Turn on needs the researched marks and a first-day list: without them the fix refills no one (style_fix_refill). */
+    uint32_t people = 0;
+    style_list(&people);
+    return id == RULE_LONG_GAME_REPAIR ? style_fix_repair_now() != 0 : !rule_on(id) && style_marks_needed() && people;
 }
 
 static int repair_open(void)
