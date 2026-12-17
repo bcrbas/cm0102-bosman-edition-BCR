@@ -761,6 +761,31 @@ void o_009035a0(void);
 RT_WRAP(009035a0, europe_po_seeding)
 {
     uint32_t self = cpu.ecx;
+    /* Issue 283. The daily call (flag not 0) on day 100 (10 April) asks each human club of the English table to apply
+     * for the one English Intertoto place (news type 0x16, 0x903601..0x9036a5), whether or not an Intertoto Cup is
+     * held. In a season whose row has no Intertoto Cup (2009/10 on) nobody asks: the call keeps only what it does on
+     * the other days, the registration deadlines (0x9058e0, 0x9036aa). */
+    if (rt_arg(0) && rd16(g_mem, 0xae2c90u) == 0x64 && season_uefa_intertoto_not_held()) {
+        /* The test line counts the human clubs that the original would ask (the loop of 0x903634..0x90369c). */
+        int asked = 0;
+        uint32_t comps = rd32(g_mem, 0xadadfcu), cup = readable(comps) ? rd32(g_mem, comps + 4u * rd32(g_mem, 0x9cf5bcu)) : 0;
+        uint32_t uic = readable(comps) ? rd32(g_mem, comps + 4u * rd32(g_mem, 0x9cf6f8u)) : 0;
+        if (uic && readable(cup)) {
+            uint32_t rows = rd32(g_mem, cup + 0xb1u);
+            int n = (int16_t)rd16(g_mem, cup + 0x3eu);
+            for (int i = 0; readable(rows) && i < n && i < 64; i++) {
+                uint32_t a1[1] = {rd32(g_mem, rows + 0x3bu * (uint32_t)i)};
+                if (call_this(0x007875e0u, rd32(g_mem, 0xb7431cu), 1, a1)) asked++;
+                if (rt_unwinding) return;
+            }
+        }
+        fprintf(stderr, "recomp: uefa: season %d, no Intertoto Cup: no invitation (the original asks %d human clubs)\n",
+                (int16_t)rd16(g_mem, 0xae2c92u), asked);
+        call_this(0x009058e0u, self, 0, NULL);
+        if (rt_unwinding) return;
+        rt_ret_stdcall(0, 1);
+        return;
+    }
     int before = readable(self) ? (int16_t)rd16(g_mem, self + 0x439) : 0;
     in_seeding = 1;
     o_009035a0();

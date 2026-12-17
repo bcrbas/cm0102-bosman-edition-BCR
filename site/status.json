@@ -4637,6 +4637,30 @@
    "status": "fixed",
    "summary": "A saved game in another language than English stopped at \"index..cpp 5809\" when loaded after the 2002 rename of Yugoslavia. It loads now, also a save made before the fix.",
    "version": "0.8.6"
+  },
+  {
+   "fixed_in": "0.8.10",
+   "found": "2026-12-17",
+   "id": "F539",
+   "issues": [
+    283
+   ],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "From 2009 the game no longer invites your club to the Intertoto Cup each April, because the cup is not held.",
+   "version": "0.8.3"
+  },
+  {
+   "fixed_in": "",
+   "found": "2026-12-17",
+   "id": "F540",
+   "issues": [
+    287
+   ],
+   "kind": "game",
+   "status": "open",
+   "summary": "A saved game showed an error box on loading. The cause is not known yet and needs the save.",
+   "version": "0.8.6"
   }
  ],
  "fixed_per_release": [
@@ -4727,6 +4751,10 @@
   {
    "fixed": 10,
    "release": "0.8.9"
+  },
+  {
+   "fixed": 1,
+   "release": "0.8.10"
   },
   {
    "fixed": 5,
@@ -5178,11 +5206,11 @@
   }
  ],
  "totals": {
-  "fixed": 378,
-  "found": 389,
-  "open": 11,
+  "fixed": 379,
+  "found": 391,
+  "open": 12,
   "test_tool": 54,
   "turbo_only": 0
  },
- "updated": "2026-12-16"
+ "updated": "2026-12-17"
 }

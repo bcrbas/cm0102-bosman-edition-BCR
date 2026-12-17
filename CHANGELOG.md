@@ -2,6 +2,10 @@
 
 CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes bugs. A minor release (0.2.0) adds features. A major release (1.0.0 and later) can break saved games or settings. Releases below 1.0.0 are test releases.
 
+## 0.8.10 (pre-release)
+
+- With changing rules on, the game no longer sends the Intertoto Cup invitation each April from 2009 on, because the cup is not held then (issue 283, F539).
+
 ## 0.8.9 (pre-release)
 
 This release fixes bugs, among them a squad numbers screen that locked the game, computer clubs that stopped signing players and error boxes in some new games.

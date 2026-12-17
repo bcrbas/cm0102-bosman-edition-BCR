@@ -1570,6 +1570,14 @@ static int uic_not_held(uint32_t uic)
     return r && r->uic_clubs < 0;
 }
 
+/* 1 when the game year has a row with no Intertoto Cup (2009/10 on, changing rules on). The daily call of
+ * Uefa_Seeding::update_season asks for the English place with this (season_europe_po.c, issue 283). */
+int season_uefa_intertoto_not_held(void)
+{
+    const SeasonUefa *r = season_uefa_row((int16_t)rd16(g_mem, GAME_YEAR));
+    return r && r->uic_clubs < 0;
+}
+
 /* The last season up to S whose row holds the Intertoto Cup (2008), or S. */
 static int uic_last_year(int season)
 {
