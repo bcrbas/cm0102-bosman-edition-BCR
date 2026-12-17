@@ -3,7 +3,8 @@
  * The part bosman_rules.dat of a save, version 1, 136 bytes, little endian:
  *   +0  u32 format version (1)
  *   +4  u32 length of the part in bytes (136)
- *   +8  128 bytes, one for each id of rules_list.h: 0 off, else the value
+ *   +8  128 bytes, one for each id of rules_list.h: 0 off, else the value. Id 126 is a mark, not a rule option
+ *       (rules.h): 1 when set.
  * The part is written only when a byte is not 0, so a save with every rule option off has no such part. A byte of an
  * id that this version does not know, and a value that its row does not have, count as off, stay in the game and go
  * back into its saves. A later version only adds fields after the bytes and makes the length larger: this version
@@ -172,6 +173,18 @@ int rules_switch_on(int id)
     return 1;
 }
 
+static int is_mark(int id) { return id == RULE_MARK_STYLE_REFILL; }
+
+int rules_mark(int id) { return is_mark(id) && now.value[id] != 0; }
+
+int rules_set_mark(int id)
+{
+    if (!active || !is_mark(id) || now.value[id]) return 0;
+    now.value[id] = 1;
+    fprintf(stderr, "recomp: running game: mark %d set\n", id);
+    return 1;
+}
+
 static void log_rules(const char *what)
 {
     for (int i = 0; i < rule_row_count; i++) {
@@ -209,6 +222,7 @@ void rules_take(RuleSet *set)
     test_set();
     active = 1;
     log_rules("loaded game");
+    if (rules_mark(RULE_MARK_STYLE_REFILL)) fprintf(stderr, "recomp: loaded game: the style refill of Repair ran\n");
 }
 
 static uint32_t get32(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }

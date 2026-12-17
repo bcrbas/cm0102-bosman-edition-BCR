@@ -82,9 +82,22 @@ enum {
  * Returns STYLE_FIX_DONE or the reason. */
 int style_fix_refill(StyleFixPerson *p, int marks_known, int human, int national, int shared, StyleFixRandom random);
 
+/* The Repair button of a running game (issue 289 slice 3, Q689): what it still has to run. The Positioning repair
+ * (Long game repair) when it has not run; the style refill when the manager style fix is on, the refill has not run and
+ * the game has researched marks (without them the rule refills no one). 0: no button. */
+enum { STYLE_REPAIR_POSITIONING = 1, STYLE_REPAIR_STYLE = 2 };
+int style_fix_repair_due(int positioning_done, int style_on, int style_done, int marks_known);
+/* The question of the confirm: Turn on (turn_on 1), else Repair by what it runs (STYLE_REPAIR_* bits). */
+const char *style_fix_confirm_text(int turn_on, int due);
+
 /* The game side (style_fix.c): after a writer of club +0xcf whose manager before was old. */
 void style_fix_seen(uint32_t club, uint32_t old, const char *where);
 /* A game ends, starts or loads (season.c): the test count takes the managers again at the next daily update. */
 void style_fix_reset(void);
+/* The game's Repair: what it still has to run (style_fix_repair_due for the running game). */
+int style_fix_repair_now(void);
+/* The style refill of Repair: the rule for every computer club's current manager, once; sets the mark in the rules
+ * part. Returns the count of managers refilled, or -1 when it may not run. */
+int style_fix_repair(void);
 
 #endif

@@ -17,6 +17,9 @@
  * An appointment that gives a club a person other than its manager before, while a game runs (season_game_on), calls
  * style_fix_rule's refill for a club that is no national team (0x53b900: the last 2 rows per nation of the club table).
  *
+ * Repair (slice 3, Q689): style_fix_repair gives every computer club's current manager the same refill, once, from
+ * the Repair button of the Rules tab (options_screen.c), and sets RULE_MARK_STYLE_REFILL in the rules part.
+ *
  * Test count: RECOMP_STYLE_FIX_LOG=1 logs each appointment, and at each daily update compares every club's manager
  * with the day before; a change to a new manager that no hook saw is "missed". At exit: the counts. It needs no rule
  * option, and with the option off it only reads memory. */
@@ -151,19 +154,11 @@ static void log_end(void)
 /* ---- Appointments ---- */
 static int in_update;
 
-static void appointed(uint32_t club, uint32_t staff, const char *where)
+/* The refill of the manager staff of a computer club (club). Returns STYLE_FIX_DONE or why not; the record changes
+ * only on STYLE_FIX_DONE. log: one line, with where. */
+static int refill(uint32_t club, uint32_t staff, int log, const char *where)
 {
     int64_t c = club_index(club);
-    if (c < 0 || !staff) return;
-    if (!playing()) return;
-    int log = log_on(), computer = !national(club) && !human_row(staff);
-    if (log && room()) {
-        static int ended;
-        if (!ended) atexit(log_end), ended = 1;
-        seen[c] = staff;
-        n_hook += computer;
-    }
-    if (!fix_on() || !computer) return;
     uint32_t record = rd32(g_mem, staff + STAFF_NON_PLAYER);
     int64_t i = np_index(record);
     uint8_t copy[STYLE_ROW];
@@ -187,9 +182,8 @@ static void appointed(uint32_t club, uint32_t staff, const char *where)
     uint8_t before[3] = {0};
     if (p.record) before[0] = p.record[0x0e], before[1] = p.record[0x13], before[2] = p.record[0x1f];
     int why = style_fix_refill(&p, style_marks_needed(), 0, 0, i >= 0 && shared(staff, record), fix_random);
-    if (rt_unwinding) return;                       /* the record stays as it was */
+    if (rt_unwinding) return STYLE_FIX_NO_RECORD;   /* the record stays as it was */
     if (why == STYLE_FIX_DONE) {
-        n_refill++;
         g_mem[record + 0x0e] = copy[0x0e];
         g_mem[record + 0x13] = copy[0x13];
         g_mem[record + 0x1f] = copy[0x1f];
@@ -201,6 +195,79 @@ static void appointed(uint32_t club, uint32_t staff, const char *where)
                 why == STYLE_FIX_DONE ? "" : "left, ", (int8_t)before[0], (int8_t)before[1], (int8_t)before[2],
                 p.record ? (int8_t)p.record[0x0e] : 0, p.record ? (int8_t)p.record[0x13] : 0,
                 p.record ? (int8_t)p.record[0x1f] : 0);
+    return why;
+}
+
+static void appointed(uint32_t club, uint32_t staff, const char *where)
+{
+    int64_t c = club_index(club);
+    if (c < 0 || !staff) return;
+    if (!playing()) return;
+    int log = log_on(), computer = !national(club) && !human_row(staff);
+    if (log && room()) {
+        static int ended;
+        if (!ended) atexit(log_end), ended = 1;
+        seen[c] = staff;
+        n_hook += computer;
+    }
+    if (!fix_on() || !computer) return;
+    if (refill(club, staff, log, where) == STYLE_FIX_DONE) n_refill++;
+}
+
+/* ---- Repair (slice 3, Q689) ---- */
+int style_fix_repair_now(void)
+{
+    if (!playing()) return 0;
+    return style_fix_repair_due(rule_on(RULE_LONG_GAME_REPAIR), rule_on(RULE_MANAGER_STYLE_FIX),
+                                rules_mark(RULE_MARK_STYLE_REFILL), style_marks_needed());
+}
+
+/* Every club in the table order, as the daily check reads them: each computer club's manager (club +0xcf) gets the
+ * rule of an appointment, by the club's reputation of today. The human's club (a human manager) and national teams
+ * stay; the rule leaves researched values and shared records. A person who also manages a national team stays (Q686),
+ * and a person who manages two clubs gets one refill, by the first. */
+static int listed(const uint32_t *list, int n, uint32_t staff)
+{
+    for (int k = 0; k < n; k++)
+        if (list[k] == staff) return 1;
+    return 0;
+}
+
+int style_fix_repair(void)
+{
+    if (!(style_fix_repair_now() & STYLE_REPAIR_STYLE) || rt_unwinding) return -1;
+    uint32_t table = rd32(g_mem, CLUB_TABLE), n = rd32(g_mem, CLUB_TOTAL);
+    if (!table) return -1;
+    uint32_t *seen_staff = malloc((n ? n : 1) * sizeof *seen_staff);
+    if (!seen_staff) return -1;
+    int log = log_on(), done = 0, managers = 0, kept = 0, why_count[STYLE_FIX_RESEARCHED + 1] = {0}, listed_n = 0;
+    for (uint32_t c = 0; c < n; c++) {                /* the national managers first: they stay */
+        uint32_t club = table + c * CLUB_SIZE, staff = rd32(g_mem, club + CLUB_MANAGER);
+        if (staff && national(club) && !listed(seen_staff, listed_n, staff)) seen_staff[listed_n++] = staff;
+    }
+    for (uint32_t c = 0; c < n; c++) {
+        uint32_t club = table + c * CLUB_SIZE, staff = rd32(g_mem, club + CLUB_MANAGER);
+        if (!staff || national(club) || human_row(staff)) continue;
+        managers++;
+        if (listed(seen_staff, listed_n, staff)) {
+            kept++;
+            continue;
+        }
+        seen_staff[listed_n++] = staff;
+        int why = refill(club, staff, log, "repair");
+        if (rt_unwinding) {
+            free(seen_staff);
+            return -1;
+        }
+        if (why >= 0 && why <= STYLE_FIX_RESEARCHED) why_count[why]++;
+        done += why == STYLE_FIX_DONE;
+    }
+    free(seen_staff);
+    rules_set_mark(RULE_MARK_STYLE_REFILL);
+    fprintf(stderr, "recomp: style fix: repair: %d computer club managers, %d refilled, %d researched, %d shared, "
+            "%d no record, %d kept (a national team or a second club)\n", managers, done,
+            why_count[STYLE_FIX_RESEARCHED], why_count[STYLE_FIX_SHARED], why_count[STYLE_FIX_NO_RECORD], kept);
+    return done;
 }
 
 void style_fix_seen(uint32_t club, uint32_t old, const char *where)

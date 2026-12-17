@@ -96,6 +96,8 @@
 #include "rules.h"
 #include "regen_rules_game.h"
 #include "season.h"
+#include "style_fix.h"
+#include "style_marks.h"
 #include "../host.h"
 
 #include <SDL.h>
@@ -263,6 +265,7 @@ static uint32_t scratch;
 static uint32_t password_field;     /* the buffer of the game password field */
 static int kick_slot;               /* the player slot of the open Kick confirm, 0 with none */
 static int repair_asked;            /* the confirm of a game button is open: the rule id, else 0 */
+static int repair_due_asked;        /* for Repair: the repairs that its confirm named (STYLE_REPAIR_*) */
 static int test_asked;              /* the connection test started while this box is open */
 static int test_built;              /* the box was built while the test ran */
 static int invite_built;            /* the box was built with the invite link row (the game was in the lobby) */
@@ -704,14 +707,19 @@ static int kick_answer(void)
 
 static int rules_open(void);
 
-/* The rule options with a button in a running game (rules_switch_on): Long game repair (Repair) and the manager style
- * fix (Turn on, Q687 of issue 289). Each can go on in a running game that has it off: a game on this computer only, not
- * online. */
+/* The rule options with a button in a running game, in a game on this computer only, not online:
+ *  - Long game repair: Repair, while one of its repairs has not run in this game (Q689 of issue 289,
+ *    style_fix_repair_now): the Positioning repair, which turns long_game_repair on, and with the manager style fix on
+ *    the style refill of every computer club's current manager, which sets a mark in the rules part.
+ *  - The manager style fix: Turn on, while it is off (Q687). It acts from then on; Repair then offers the refill of the
+ *    current managers. */
 static int game_button(int id) { return id == RULE_LONG_GAME_REPAIR || id == RULE_MANAGER_STYLE_FIX; }
 
 static int repair_open_id(int id)
 {
-    return game_button(id) && rules_open() && season_game_on() && !net_session_hosting() && !rule_on(id);
+    if (!game_button(id) || !rules_open() || !season_game_on() || net_session_hosting()) return 0;
+    /* Turn on needs the researched marks: without them the fix refills no one (style_fix_refill). */
+    return id == RULE_LONG_GAME_REPAIR ? style_fix_repair_now() != 0 : !rule_on(id) && style_marks_needed();
 }
 
 static int repair_open(void)
@@ -721,28 +729,30 @@ static int repair_open(void)
 
 static void ask_repair(int id)
 {
-    static uint32_t heading, question[2];
+    /* 0 Turn on; Repair by what it runs: 1 Positioning, 2 styles, 3 both (style_fix_confirm_text). */
+    static uint32_t heading, question[4];
     if (!heading) {
         heading = win_static_alloc(32);
-        question[0] = win_static_alloc(160);
-        question[1] = win_static_alloc(160);
         win_put_str(heading, "Please Confirm", 32);
-        win_put_str(question[0], "Repair this game? Every player's Positioning goes back to the range of a new 2001 game. "
-                                 "The best stay the best. Save the game to keep it.", 160);
-        win_put_str(question[1], "Turn on for this game? From now on a new manager of a computer club gets a style that "
-                                 "fits the club. It stays on. Save the game to keep it.", 160);
+        for (int k = 0; k < 4; k++) {
+            question[k] = win_static_alloc(256);
+            win_put_str(question[k], style_fix_confirm_text(k == 0, k), 256);
+        }
     }
+    int due = id == RULE_LONG_GAME_REPAIR ? style_fix_repair_now() : 0;
     uint32_t one[1] = {1}, zero[1] = {0};
-    uint32_t args[7] = {call(GAME_TITLE, 0, NULL), heading, question[id == RULE_MANAGER_STYLE_FIX], 1,
+    uint32_t args[7] = {call(GAME_TITLE, 0, NULL), heading, question[id == RULE_LONG_GAME_REPAIR ? due & 3 : 0], 1,
                         call(HEADING_COLOUR, 1, one), call(HEADING_COLOUR, 1, zero), REPAIR_CODE};
     call(CONFIRM_PUSH, 7, args);
     repair_asked = id;
-    fprintf(stderr, "recomp: options box: %s asked\n",
-            id == RULE_MANAGER_STYLE_FIX ? "manager style fix" : "long game repair");
+    repair_due_asked = due;
+    fprintf(stderr, "recomp: options box: %s asked%s%s\n",
+            id == RULE_MANAGER_STYLE_FIX ? "manager style fix" : "repair",
+            due & STYLE_REPAIR_POSITIONING ? " (positioning)" : "", due & STYLE_REPAIR_STYLE ? " (styles)" : "");
 }
 
-/* The answer of the confirm of a game button, as kick_answer. Yes turns the rule option on for this game; Long game
- * repair then repairs. */
+/* The answer of the confirm of a game button, as kick_answer. Yes to Turn on turns the manager style fix on for this
+ * game. Yes to Repair runs each repair that its confirm named and that has still not run. */
 static int repair_answer(void)
 {
     if (rd32(g_mem, CONFIRM_CODE) != REPAIR_CODE) return 0;
@@ -750,10 +760,15 @@ static int repair_answer(void)
     wr32(g_mem, CONFIRM_CODE, 0);
     wr32(g_mem, CONFIRM_BUTTON, 0);
     int id = repair_asked, yes = button == 2 && id && repair_open_id(id);
+    int due = id == RULE_LONG_GAME_REPAIR ? repair_due_asked & style_fix_repair_now() : 0;
     repair_asked = 0;
-    fprintf(stderr, "recomp: options box: %s: %s\n",
-            id == RULE_MANAGER_STYLE_FIX ? "manager style fix" : "long game repair", yes ? "yes" : "no");
-    if (yes && rules_switch_on(id) && id == RULE_LONG_GAME_REPAIR) regen_long_game_repair();
+    repair_due_asked = 0;
+    fprintf(stderr, "recomp: options box: %s: %s\n", id == RULE_MANAGER_STYLE_FIX ? "manager style fix" : "repair",
+            yes ? "yes" : "no");
+    if (!yes) return 1;
+    if (id == RULE_MANAGER_STYLE_FIX) rules_switch_on(id);
+    if ((due & STYLE_REPAIR_POSITIONING) && rules_switch_on(RULE_LONG_GAME_REPAIR)) regen_long_game_repair();
+    if (due & STYLE_REPAIR_STYLE) style_fix_repair();
     return 1;
 }
 

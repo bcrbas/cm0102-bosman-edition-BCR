@@ -75,6 +75,7 @@ static void ids(void)
         CHECK(r->first >= 1 && r->first + rule_words(r) - 2 < 256);
         seen[r->id] = 1;
         for (int k = 0; k < i; k++) CHECK(strcmp(r->key, rule_rows[k].key));
+        CHECK(r->id != RULE_MARK_STYLE_REFILL);           /* a mark, never a row */
     }
     /* The ids of the save: fixed for ever. */
     CHECK(RULE_NO_UNPROTECTED == 1 && RULE_HIDE_BIDS == 2 && RULE_NO_FOREIGN_LIMITS == 3 && RULE_NO_WORK_PERMITS == 4 &&
@@ -280,6 +281,30 @@ static void saves(uint32_t version)
     rules_reset();
 }
 
+/* The mark of the style refill of Repair (issue 289 slice 3, Q689): a byte of the part with no row. */
+static void repair_marks(void)
+{
+    rules_reset();
+    CHECK(!rules_mark(RULE_MARK_STYLE_REFILL) && !rules_set_mark(RULE_MARK_STYLE_REFILL));   /* no game */
+    rules_new_game(0);
+    CHECK(!rules_mark(RULE_MARK_STYLE_REFILL));
+    CHECK(!rules_set_mark(RULE_FITNESS) && !rule_on(RULE_FITNESS));     /* a row is no mark */
+    CHECK(rules_set_mark(RULE_MARK_STYLE_REFILL) && rules_mark(RULE_MARK_STYLE_REFILL));
+    CHECK(!rules_set_mark(RULE_MARK_STYLE_REFILL));                     /* once */
+    CHECK(!rule_on(RULE_MARK_STYLE_REFILL) && rules_part_needed());
+    CHECK(RULE_MARK_STYLE_REFILL != 127);              /* 127 stands for an unknown id in saves() */
+    CHECK(rules_write(save) == 0);
+    rules_reset();
+    RuleSet set;
+    CHECK(rules_read(save, &set) == 1 && set.value[RULE_MARK_STYLE_REFILL] == 1);
+    rules_take(&set);
+    CHECK(rules_mark(RULE_MARK_STYLE_REFILL) && !rule_on(RULE_MARK_STYLE_REFILL));
+    rules_new_game(0);                                                  /* a new game has no mark */
+    CHECK(!rules_mark(RULE_MARK_STYLE_REFILL));
+    rules_reset();
+    unlink(save);
+}
+
 int main(void)
 {
     snprintf(dir, sizeof dir, "%s/rules_test_XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
@@ -290,6 +315,8 @@ int main(void)
     ids();
     new_games();
     for (uint32_t version = 1; version <= 4; version++) saves(version);
+    container(save, 1);
+    repair_marks();
     unlink(save);
     unlink(settings);
     rmdir(dir);

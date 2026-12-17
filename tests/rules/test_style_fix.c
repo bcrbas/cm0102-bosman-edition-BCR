@@ -257,8 +257,35 @@ static void left_alone(void)
     }
 }
 
+/* What Repair runs (Q689): each repair that has not run, the style refill only with the option on and marks known. */
+static void repair_due(void)
+{
+    enum { POS = STYLE_REPAIR_POSITIONING, S = STYLE_REPAIR_STYLE };
+    CHECK(style_fix_repair_due(0, 0, 0, 1) == POS);
+    CHECK(style_fix_repair_due(0, 1, 0, 1) == (POS | S));
+    CHECK(style_fix_repair_due(1, 1, 0, 1) == S);          /* the Positioning repair ran: the refill alone */
+    CHECK(style_fix_repair_due(1, 1, 1, 1) == 0);          /* both ran: no button */
+    CHECK(style_fix_repair_due(1, 0, 0, 1) == 0);          /* option off: no refill */
+    CHECK(style_fix_repair_due(0, 1, 1, 1) == POS);
+    CHECK(style_fix_repair_due(1, 1, 0, 0) == 0);          /* no marks: the refill cannot run */
+    CHECK(style_fix_repair_due(0, 1, 0, 0) == POS);
+    for (int k = 0; k < 16; k++) {                         /* every case against Q689 */
+        int pos = k & 1, on = k >> 1 & 1, done = k >> 2 & 1, marks = k >> 3 & 1;
+        CHECK(style_fix_repair_due(pos, on, done, marks) == ((pos ? 0 : POS) | (on && !done && marks ? S : 0)));
+    }
+    /* The confirm names what runs. */
+    CHECK(strstr(style_fix_confirm_text(1, 0), "Turn on") && strstr(style_fix_confirm_text(1, POS | S), "Turn on"));
+    CHECK(strstr(style_fix_confirm_text(0, POS), "Positioning") && !strstr(style_fix_confirm_text(0, POS), "manager"));
+    CHECK(strstr(style_fix_confirm_text(0, S), "manager") && !strstr(style_fix_confirm_text(0, S), "Positioning"));
+    CHECK(strstr(style_fix_confirm_text(0, POS | S), "manager") && strstr(style_fix_confirm_text(0, POS | S), "Positioning"));
+    CHECK(strstr(style_fix_confirm_text(0, S), "Researched styles stay") &&
+          strstr(style_fix_confirm_text(0, POS | S), "Researched styles stay"));
+    for (int d = 0; d < 4; d++) CHECK(strlen(style_fix_confirm_text(d == 0, d)) < 256);
+}
+
 int main(void)
 {
+    repair_due();
     ranges();
     scored();
     exact();

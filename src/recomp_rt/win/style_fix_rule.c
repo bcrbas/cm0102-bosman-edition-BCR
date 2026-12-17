@@ -114,3 +114,23 @@ int style_fix_refill(StyleFixPerson *p, int marks_known, int human, int national
     }
     return STYLE_FIX_DONE;
 }
+
+int style_fix_repair_due(int positioning_done, int style_on, int style_done, int marks_known)
+{
+    return (positioning_done ? 0 : STYLE_REPAIR_POSITIONING) |
+           (style_on && !style_done && marks_known ? STYLE_REPAIR_STYLE : 0);
+}
+
+const char *style_fix_confirm_text(int turn_on, int due)
+{
+    static const char *const texts[4] = {
+        "Turn on for this game? From now on a new manager of a computer club gets a style that fits the club. "
+        "Repair then does the same for the current managers. Save the game to keep it.",
+        "Repair this game? Every player's Positioning goes back to the range of a new 2001 game. The best stay the best. "
+        "Save the game to keep it.",
+        "Repair this game? The manager of each computer club gets a style that fits the club. Researched styles stay. "
+        "Save the game to keep it.",
+        "Repair this game? Every player's Positioning goes back to the range of a new 2001 game. The manager of each "
+        "computer club gets a style that fits the club. Researched styles stay. Save the game to keep it."};
+    return texts[turn_on ? 0 : due & 3];
+}
