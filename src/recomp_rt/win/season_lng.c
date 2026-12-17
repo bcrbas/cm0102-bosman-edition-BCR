@@ -14,7 +14,10 @@
  *
  * The fix: at the end of the data load of a new game (season_comps.c), while the records hold the English names
  * of the data and before the language names read the files (Config::apply_and_save 0x5d8480), each
- * CM3_TEMP\<lang>.lng that does not fit the database is written again in the database's row order. A club's row is
+ * CM3_TEMP\<lang>.lng that does not fit the database is written again in the database's row order. A file does not
+ * fit when a count differs, when two clubs share a row, or when a row's English name in eng.lng is not the name of
+ * the record of that row (season_lng_rows.c; an accent is left out of the test): an editor can delete a club and
+ * create one in the same database, so every count stays the same while the later rows move. A club's row is
  * then its own index (+0x00; [0xae23fc] is made by the club trim later, database_trim_club_table 0x5267c0, which
  * gives each kept club its row before the trim, so the rows stay right: season_records.c then leaves them). In eng.lng every record's row is the record's own names. In the other files the source of a row is the row of the copied file whose eng.lng name equals the record's name: the same
  * row number first, then the first row with that name that no record took. A record with no such row gets its own
@@ -37,6 +40,7 @@
  * three readers run with them hidden (season_comps.c), and they have no translation in any file. */
 #include "win.h"
 #include "season_comps.h"
+#include "season_lng_rows.h"
 #include "../host.h"
 
 #include <stdio.h>
@@ -335,6 +339,20 @@ void season_lng_fit_temp(void)
         if (ok) ok = rows_of(s, &rows[s]);
         else memset(&rows[s], 0, sizeof rows[s]);
         if (ok && (rows[s].rows != eng.count[sections[s].header] || rows[s].extras)) fits = 0;
+    }
+    /* Equal counts: the rows themselves can still have moved (a delete and a create in one database). */
+    for (int s = 0; ok && fits && s < SECTIONS; s++) {
+        const uint8_t **names = malloc(sizeof *names * (size_t)(rows[s].rows ? rows[s].rows : 1));
+        if (!names) { ok = 0; break; }
+        for (int i = 0; i < rows[s].rows; i++) names[i] = rows[s].record[i] ? g_mem + rows[s].record[i] + 4 : NULL;
+        int first, moved = lng_moved_rows(names, rows[s].rows, eng.data + eng.at[s], sections[s].entry,
+                                          eng.count[sections[s].header], &first);
+        free(names);
+        if (moved) {
+            fits = 0;
+            fprintf(stderr, "recomp: .lng rows of the %s name other records: %d rows, the first row %d\n",
+                    sections[s].name, moved, first);
+        }
     }
     const char *always = getenv("RECOMP_LNG_FIT");     /* test only: "always" writes the files that fit too */
     if (ok && (!fits || (always && !strcmp(always, "always")))) {
