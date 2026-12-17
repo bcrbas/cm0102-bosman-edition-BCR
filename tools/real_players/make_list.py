@@ -36,6 +36,9 @@ OTHER_NATION = {"Serbia": "Yugoslavia", "Montenegro": "Yugoslavia", "Kosovo": "Y
                 "North Macedonia": "FYR of Macedonia", "Curaçao": "Netherlands Antilles", "Aruba": "Netherlands Antilles",
                 "Guadeloupe": "France", "Martinique": "France", "Réunion": "France", "French Guiana": "France",
                 "Comoros": "France", "South Sudan": "Sudan", "eSwatini": "Swaziland"}
+# The game renames a nation on the way (season_intl int-world-13 and int-world-61), so
+# a list nation that maps to the first name also needs the later names (0.8.10).
+RENAMED = {"Yugoslavia": ("Serbia and Montenegro", "Serbia")}
 COLUMNS = ("id entry first second common born nation nation2 club club_nation entry_ca pa attr_ca max_ca "
            "positions attributes mental").split()
 SECOND_SIDE = re.compile(r"^Jong |^Reserv|^Juvenil A|( (B|C|II|III|U\d\d|Reserves?|Reserva|Youth|Amateure|Castilla|\((A|R|Am\.?)\)))$| II(?= )")
@@ -406,9 +409,11 @@ def main(argv):
     with open(os.path.join(a.out, "real_player_nations.tsv"), "w", encoding="latin-1", newline="\n") as f:
         base = {r[6] for r in data["rows"]["3.9.68"]} | {c[2] for c in data["clubs"]["3.9.68"].values()}
         lack = sorted({r[c] for r in out for c in ("nation", "nation2", "club_nation") if r[c]} - base)
-        f.write(f"#bosman-real-player-nations\t1\t{len(lack)}\nnation\tother_name\n")
+        f.write(f"#bosman-real-player-nations\t1\t{sum(1 + len(RENAMED.get(OTHER_NATION[n], ())) for n in lack)}\nnation\tother_name\n")
         for n in lack:
             f.write(f"{n}\t{OTHER_NATION[n]}\n")        # a nation with no line here stops the tool
+            for later in RENAMED.get(OTHER_NATION[n], ()):
+                f.write(f"{n}\t{later}\n")
     use = {(r["club"], r["club_nation"]): r["cluster"] for r in out if r["club"]}
     missing = []
     with open(os.path.join(a.out, "real_player_clubs.tsv"), "w", encoding="latin-1", newline="\n") as f:
