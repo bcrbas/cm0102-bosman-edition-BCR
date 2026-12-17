@@ -47,6 +47,7 @@
 #include <string.h>
 
 /* The rule kinds, in the order they run. Each later slice adds its kinds here (season_change.h). */
+extern const SeasonRuleKind season_kind_league_late;  /* 0.8.10 F542: season_kind_league_late.c */
 extern const SeasonRuleKind season_kind_names;
 extern const SeasonRuleKind season_kind_sizes;
 extern const SeasonRuleKind season_kind_subs;
@@ -66,6 +67,7 @@ extern const SeasonRuleKind season_kind_calendar;     /* gap row 2 of 0.7.2: sea
 extern const SeasonRuleKind season_kind_calendar_move;    /* 0.7.4 slice 6: season_calendar_move_game.c */
 static const SeasonRuleKind season_kind_test;
 static const SeasonRuleKind *const season_rule_kinds[] = {
+    &season_kind_league_late,           /* 0.8.10 F542: a late league gets the year of its season, before all others */
     &season_kind_comps,                 /* slice 26: new competitions (season_comps.h), first */
     &season_kind_names,                 /* slice 16: competition names (slice 15's names table) */
     &season_kind_ita_serie_c,           /* slice 20b: the names of the Serie C groups, after the names */
