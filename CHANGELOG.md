@@ -9,6 +9,7 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 - Real new players: the players of Serbia, Montenegro and Kosovo now join in the season of their entry. The game renames Yugoslavia to Serbia and Montenegro and later to Serbia, and the list did not know these names, so they were left out or came up to two seasons late (F541).
 - The daily call that sends the Intertoto Cup invitation has no check that the cup is held. With changing rules on, it now sends none from 2009 on. Found by reading the code and not yet shown in a run (issue 283, F539).
 - The game checks every league table at the end of new-game setup and on the first day of each season. If a row is empty or a club has no row, it writes the division, the club numbers and your settings to league-table-check.txt in the save folder. It changes nothing in the game. This helps to find why one reported Ligue 1 table had no row for Angers.
+- For the Bosman Editor: the game reads the squad and foreign player rules from a format file (`formats.tsv`), the schema of the game lists the names that loading a game needs, and a `.lng` language file is fitted again when names differ at an equal count. These changes do not alter a game that plays the same clicks.
 
 ## 0.8.9 (pre-release)
 
