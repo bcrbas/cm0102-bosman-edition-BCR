@@ -89,7 +89,7 @@
     X(MANAGE_ANY_TEAM,      52, 3, "manage_any_team",         "off|on", 1, "Manage any team", \
       "Apply for Job, Take Control and Job Information cover every club of every loaded league, background leagues too. A club must be vacant, and no computer club offers you a job unasked.") \
     X(MANAGER_STYLE_FIX,    90, 3, "manager_style_fix",       "off|on", 1, "Managers keep a style that fits their club", \
-      "A new manager of a computer club gets the Attacking, Directness and Pressing that a new game gives a manager of that club, where the database leaves them blank. Not for your club or national teams.") \
+      "A new computer club manager takes the Attacking, Directness and Pressing of a first-day manager of a club of the same standing, unless the database gives them. Not for your club or national teams.") \
     X(CREATIVITY_MARKING,   60, 4, "creativity_marking_fix",  "off|on", 1, "Creativity and marking fixes", \
       "The match engine uses the Creativity of a player with a CA of 125 or more, where the original read a stale Reflexes value. A Positioning or Marking sum above 127 stays at 127.") \
     X(FITNESS,              61, 4, "fitness_fix",             "off|on", 1, "More real fitness", \
