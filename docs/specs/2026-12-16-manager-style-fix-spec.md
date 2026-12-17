@@ -119,10 +119,10 @@ Delivers: with the option on, every new manager of a computer-run club whose sty
 rule's style for that club. With it off, nothing changes.
 Merge danger: two-way door. Blast radius: with it on, the AI's tactics of every computer club; with it off, none
 (same-save proves it). Touches rules_list.h, options.c, options_screen.c (merge danger with other option slices).
-- [ ] Unit test of the rule (ranges, researched kept, human and national teams untouched)
-- [ ] Test-only count: hook count equals the number of changes of a computer club's manager in a season
-- [ ] Options box row, settings.txt line, description
-- [ ] Same-save check PASS with the option off
+- [x] Unit test of the rule (ranges, researched kept, human and national teams untouched)
+- [x] Test-only count: hook count equals the number of changes of a computer club's manager in a season
+- [x] Options box row, settings.txt line, description
+- [x] Same-save check PASS with the option off
 
 ### 3. Repair for running games
 Blocked by: 2
