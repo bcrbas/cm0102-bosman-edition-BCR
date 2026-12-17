@@ -79,6 +79,27 @@ Settled in the interview Q670 to Q692. Q690 to Q692 change the decisions of the 
   that has not run, and the style refill if `manager_style_fix` is on and the refill has not run. A mark in the
   rules part records each (Q689).
 
+### Round 4 (17 December, Q694 to Q701): the first-day rule
+Slice 4's long games showed no change in goals. The 2001 level of about 12 comes from researched real managers, and
+the load rule copies the mean of all staff, about 10 (run-logs/087-drift3/FINDINGS.md part 5). These decisions replace
+the refill rule above, and win where they differ.
+- The first-day list: a new game records, after its load, the reputation band of each club and the Attacking,
+  Directness and Pressing of its manager, researched or filled, from all nations (Q696). A band is 1000 of club
+  reputation (+0x80): the reputation / 1000, with 9000 and over in band 9 and under 0 in band 0. National teams and
+  the human's manager are not on the list. The list is kept in the style marks save part, whose form goes to 2, so a
+  build of slices 1 to 3 loads the save and takes its marks from the database files (Q698).
+- A save without the list builds it from the database files: each manager (staff job 5 or 12) of a club of club.dat
+  whose three values are researched, in the band of his club's reputation in club.dat (Q698).
+- The rule: each of Attacking +0x0e, Directness +0x13 and Pressing +0x1f that is not researched gets the value of one
+  person of the list, drawn with the game's own random numbers from the band of the club's reputation of the day. All
+  three come from the same person (Q696). No ability term, no other draw (Q697). An empty band takes the nearest band
+  with people, the lower one on a tie. With an empty list the rule changes nothing.
+- When it acts: the same three hooks of slice 2 and Repair (Q700). The hook also leaves a manager who manages a
+  national team, or whose record a national team's manager shares, as Repair does (Q694).
+- While the style refill is due and the Positioning repair has run, the Repair row's label reads "Long game repair
+  (Positioning done)" (Q695).
+- Same option `manager_style_fix`, id 90 (Q699).
+
 ## Testing
 - Unit seam: a ctest of the refill rule, in the form of the `regen_rules` test. Given a club's reputation, the
   person's values and his marks, it checks the ranges, that a researched value stays, and that the human's manager
@@ -141,3 +162,15 @@ line and the glossary entries.
 Merge danger: two-way door. Blast radius: documents only.
 - [ ] Goals and managers' Attacking by decade in the note
 - [ ] Turbo 6 fan-out PASS
+
+### 5. The first-day rule (round 4)
+Blocked by: 3
+Delivers: the refill copies a first-day manager of the same reputation band (Q694 to Q700). The rule of slice 2 goes.
+Merge danger: one-way door for saves (the style marks part goes to form 2). Blast radius: with the option on, the
+style of every new computer club manager; with it off, the list is only recorded and saved.
+- [ ] Unit test: one person for all three values, band choice, nearest band, researched kept, no ability term
+- [ ] Unit test: the part of form 2 keeps the list; a part of form 1 loads with no list; the database list by band
+- [ ] 2035 save of slice 3: after Repair, the English league managers' mean Attacking near 12, each band near its
+      first-day mean
+- [ ] The Repair row shows the Positioning repair done while the refill is due
+- [ ] Same-save check PASS with the option off against the slice 3 build
