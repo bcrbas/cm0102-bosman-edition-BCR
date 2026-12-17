@@ -9,17 +9,54 @@
 #include <strings.h>
 
 #define PART_NAME "bosman_style_marks.dat"
-#define PART_VERSION 1u
+#define PART_VERSION 2u
 #define HEAD 16u
 #define RECORDS_MAX (1u << 22)      /* a larger count does not come from a database: the part is damaged */
-#define PART_MAX (HEAD + RECORDS_MAX)
+#define LIST_MAX (1u << 20)
+#define LIST_HEAD 8u
+#define PART_MAX (HEAD + RECORDS_MAX + LIST_HEAD + 4u * LIST_MAX)
 
 const uint8_t style_offsets[STYLE_ATTRS] = {0x0e, 0x13, 0x1b, 0x1f};
 
 static struct {
     uint8_t *marks;                 /* one byte per non-player record; NULL when the game has no marks */
     uint32_t count, source;
+    StyleFirstDay *list;            /* the first-day list; NULL when the game has none */
+    uint32_t list_n, list_source;
 } sm;
+
+static int person_ok(const StyleFirstDay *p)
+{
+    return p->band < STYLE_BANDS && p->attacking >= 1 && p->attacking <= 20 && p->directness >= 1 &&
+           p->directness <= 20 && p->pressing >= 1 && p->pressing <= 20;
+}
+
+static void list_reset(void)
+{
+    free(sm.list);
+    sm.list = NULL;
+    sm.list_n = sm.list_source = 0;
+}
+
+int style_list_set(const StyleFirstDay *list, uint32_t n, uint32_t source)
+{
+    list_reset();
+    if (n > LIST_MAX) n = LIST_MAX;
+    sm.list = malloc((n ? n : 1) * sizeof *sm.list);
+    if (!sm.list) return 0;
+    for (uint32_t i = 0; i < n; i++)
+        if (person_ok(&list[i])) sm.list[sm.list_n++] = list[i];
+    sm.list_source = source;
+    return 1;
+}
+
+const StyleFirstDay *style_list(uint32_t *n)
+{
+    *n = sm.list_n;
+    return sm.list;
+}
+
+uint32_t style_list_source(void) { return sm.list_source; }
 
 uint8_t style_marks_of_row(const uint8_t *row)
 {
@@ -31,15 +68,22 @@ uint8_t style_marks_of_row(const uint8_t *row)
     return m;
 }
 
-void style_marks_reset(void)
+static void marks_reset(void)
 {
     free(sm.marks);
-    memset(&sm, 0, sizeof sm);
+    sm.marks = NULL;
+    sm.count = sm.source = 0;
+}
+
+void style_marks_reset(void)
+{
+    marks_reset();
+    list_reset();
 }
 
 int style_marks_start(uint32_t count, uint32_t source)
 {
-    style_marks_reset();
+    marks_reset();
     if (count > RECORDS_MAX) return 0;
     sm.marks = calloc(1, count ? count : 1);
     if (!sm.marks) return 0;
@@ -86,7 +130,7 @@ static void put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(
 int style_marks_write(const char *host)
 {
     if (!sm.marks) return 1;
-    uint32_t length = HEAD + sm.count;
+    uint32_t length = HEAD + sm.count + LIST_HEAD + 4u * sm.list_n;
     uint8_t *data = malloc(length);
     if (!data) return 1;
     put32(data, PART_VERSION);
@@ -94,6 +138,15 @@ int style_marks_write(const char *host)
     put32(data + 8, sm.count);
     put32(data + 12, sm.source);
     memcpy(data + HEAD, sm.marks, sm.count);
+    uint8_t *l = data + HEAD + sm.count;
+    put32(l, sm.list_n);
+    put32(l + 4, sm.list_source);
+    for (uint32_t i = 0; i < sm.list_n; i++) {
+        l[LIST_HEAD + 4 * i] = sm.list[i].band;
+        l[LIST_HEAD + 4 * i + 1] = (uint8_t)sm.list[i].attacking;
+        l[LIST_HEAD + 4 * i + 2] = (uint8_t)sm.list[i].directness;
+        l[LIST_HEAD + 4 * i + 3] = (uint8_t)sm.list[i].pressing;
+    }
     int bad = save_part_add(host, PART_NAME, data, length);
     free(data);
     return bad;
@@ -111,12 +164,37 @@ int style_marks_read(const char *host)
         free(data);
         return 0;
     }
-    if (version < 1 || length != size || count > RECORDS_MAX || length != HEAD + count ||
+    if (version < 1 || length != size || count > RECORDS_MAX ||
         (source != STYLE_FROM_NEW_GAME && source != STYLE_FROM_DATABASE))
         goto damaged;
+    if (version == 1 ? length != HEAD + count : length < HEAD + count + LIST_HEAD) goto damaged;
     for (uint32_t i = 0; i < count; i++)
         if (data[HEAD + i] & ~STYLE_ALL) goto damaged;
-    if (!style_marks_start(count, source)) goto damaged;
+    StyleFirstDay *list = NULL;
+    uint32_t list_n = 0, list_source = 0;
+    if (version >= 2) {
+        const uint8_t *l = data + HEAD + count;
+        list_n = get32(l);
+        list_source = get32(l + 4);
+        if (list_n > LIST_MAX || length != HEAD + count + LIST_HEAD + 4u * list_n ||
+            (list_source != STYLE_FROM_NEW_GAME && list_source != STYLE_FROM_DATABASE && (list_source || list_n)))
+            goto damaged;
+        list = malloc((list_n ? list_n : 1) * sizeof *list);
+        if (!list) goto damaged;
+        for (uint32_t i = 0; i < list_n; i++) {
+            const uint8_t *q = l + LIST_HEAD + 4 * i;
+            list[i] = (StyleFirstDay){q[0], (int8_t)q[1], (int8_t)q[2], (int8_t)q[3]};
+            if (!person_ok(&list[i])) {
+                free(list);
+                goto damaged;
+            }
+        }
+    }
+    if (!style_marks_start(count, source) || (list_source && !style_list_set(list, list_n, list_source))) {
+        free(list);
+        goto damaged;
+    }
+    free(list);
     memcpy(sm.marks, data + HEAD, count);
     free(data);
     return 1;
@@ -128,6 +206,7 @@ damaged:
 
 /* --- The people of the database files --- */
 
+#define T_CLUB 0
 #define T_STAFF 6
 #define T_NON_PLAYER 9
 #define T_FIRST 13
@@ -135,6 +214,10 @@ damaged:
 #define NAME_ROW 0x3c
 #define STAFF_FORMAT1 0x9d          /* the 3.9.68 data: the non-player id at +0x99 */
 #define STAFF_FORMAT2 0x6e          /* the other databases: the non-player id at +0x69 */
+#define STAFF_CLUB 0x39             /* the club id, -1 none; the same in both formats (tools/seasons/own_db/convert.py) */
+#define STAFF_JOB 0x3d              /* 5 manager, 12 player-manager (database_add_staff_to_club 0x53bd10) */
+#define CLUB_ROW 0x245              /* club.dat, as the game's club record */
+#define CLUB_REPUTATION 0x80
 
 typedef struct {
     uint64_t key;                   /* of the two names; 0 a free slot */
@@ -151,7 +234,10 @@ struct StyleDb {
     uint32_t n;
     int32_t *slots;                 /* hash slots: the first person of a key, -1 free */
     uint32_t n_slots;
+    StyleFirstDay *list;            /* the researched managers of clubs (style_db_list) */
+    uint32_t list_n;
 };
+
 
 /* The file of the folder by its name, without regard to case, as the game finds its files. */
 static uint8_t *read_file(const char *dir, const char *name, long *size)
@@ -225,7 +311,46 @@ void style_db_free(StyleDb *db)
     free(db->second);
     free(db->people);
     free(db->slots);
+    free(db->list);
     free(db);
+}
+
+const StyleFirstDay *style_db_list(const StyleDb *db, uint32_t *n)
+{
+    *n = db ? db->list_n : 0;
+    return db ? db->list : NULL;
+}
+
+/* The reputation of each club of club.dat by its id (+0), or NULL; *n the count of ids. */
+static int16_t *club_reputations(const char *dir, const char *base, const Entry *e, uint32_t *n)
+{
+    long size = 0;
+    *n = 0;
+    if (!e->file[0] || e->count <= 0 || e->off < 0) return NULL;
+    uint8_t *data = read_either(dir, base, e->file, &size);
+    if (!data || (int64_t)e->off + (int64_t)e->count * CLUB_ROW > (int64_t)size) {
+        free(data);
+        return NULL;
+    }
+    int16_t *rep = malloc((size_t)e->count * sizeof *rep);
+    uint8_t *have = calloc(1, (size_t)e->count);
+    for (int32_t i = 0; rep && have && i < e->count; i++) {
+        const uint8_t *r = data + e->off + (size_t)i * CLUB_ROW;
+        int32_t id = (int32_t)get32(r);
+        if (id < 0 || id >= e->count) continue;
+        rep[id] = (int16_t)(r[CLUB_REPUTATION] | r[CLUB_REPUTATION + 1] << 8);
+        have[id] = 1;
+    }
+    for (int32_t i = 0; rep && have && i < e->count; i++)
+        if (!have[i]) rep[i] = INT16_MIN;            /* no club of the id */
+    if (!have) {
+        free(rep);
+        rep = NULL;
+    }
+    free(have);
+    free(data);
+    if (rep) *n = (uint32_t)e->count;
+    return rep;
 }
 
 StyleDb *style_db_read(const char *dir, const char *base, char *why, size_t room)
@@ -234,10 +359,12 @@ StyleDb *style_db_read(const char *dir, const char *base, char *why, size_t room
     uint8_t *index = read_either(dir, base, "index.dat", &n_index);
     if (!index) { snprintf(why, room, "no index.dat"); return NULL; }
     Entry e[T_SECOND + 1];
+    int16_t *reps = NULL;
+    uint32_t n_reps = 0;
     memset(e, 0, sizeof e);
     for (long at = 8; at + 0x43 <= n_index; at += 0x43) {
         int32_t t = (int32_t)get32(index + at + 0x33);
-        if (t != T_STAFF && t != T_NON_PLAYER && t != T_FIRST && t != T_SECOND) continue;
+        if (t != T_CLUB && t != T_STAFF && t != T_NON_PLAYER && t != T_FIRST && t != T_SECOND) continue;
         Entry *x = &e[t];
         memcpy(x->file, index + at, 51);
         x->file[51] = 0;
@@ -268,21 +395,29 @@ StyleDb *style_db_read(const char *dir, const char *base, char *why, size_t room
         goto fail;
     uint32_t people = 0, n_np_rows = (uint32_t)e[T_NON_PLAYER].count;
     db->people = malloc(((size_t)e[T_STAFF].count + 1) * sizeof *db->people);
+    db->list = malloc(((size_t)e[T_STAFF].count + 1) * sizeof *db->list);
+    reps = club_reputations(dir, base, &e[T_CLUB], &n_reps);
     for (db->n_slots = 1024; db->n_slots < 2u * (uint32_t)e[T_STAFF].count; db->n_slots *= 2) {}
     db->slots = malloc(db->n_slots * sizeof *db->slots);
-    if (!db->people || !db->slots) { snprintf(why, room, "no memory"); goto fail; }
+    if (!db->people || !db->slots || !db->list) { snprintf(why, room, "no memory"); goto fail; }
     memset(db->slots, 0xff, db->n_slots * sizeof *db->slots);
     for (int32_t i = 0; i < e[T_STAFF].count; i++) {
         const uint8_t *r = staff + e[T_STAFF].off + (size_t)i * (size_t)size;
         int32_t link = (int32_t)get32(r + (size == STAFF_FORMAT1 ? 0x99 : 0x69));
         int32_t first = (int32_t)get32(r + 4), second = (int32_t)get32(r + 8);
         if (link < 0 || (uint32_t)link >= n_np_rows) continue;
+        const uint8_t *np_row = np_data + e[T_NON_PLAYER].off + (size_t)link * STYLE_ROW;
+        int32_t club = (int32_t)get32(r + STAFF_CLUB);
+        if ((r[STAFF_JOB] == 5 || r[STAFF_JOB] == 12) && club >= 0 && (uint32_t)club < n_reps &&
+            reps[club] != INT16_MIN && (style_marks_of_row(np_row) & 0x0b) == 0x0b)
+            db->list[db->list_n++] = (StyleFirstDay){(uint8_t)style_band(reps[club]), (int8_t)np_row[0x0e],
+                                                     (int8_t)np_row[0x13], (int8_t)np_row[0x1f]};
         if (first < 0 || second < 0 || (uint32_t)first >= db->n_first || (uint32_t)second >= db->n_second) continue;
         Person *p = &db->people[people];
         p->first = first;
         p->second = second;
         p->day = (int16_t)(r[0x10] | r[0x11] << 8);
-        p->marks = style_marks_of_row(np_data + e[T_NON_PLAYER].off + (size_t)link * STYLE_ROW);
+        p->marks = style_marks_of_row(np_row);
         p->key = name_key(db->first + (size_t)first * NAME_ROW, db->second + (size_t)second * NAME_ROW);
         uint32_t s = (uint32_t)p->key & (db->n_slots - 1);
         while (db->slots[s] >= 0 && db->people[db->slots[s]].key != p->key) s = (s + 1) & (db->n_slots - 1);
@@ -292,10 +427,12 @@ StyleDb *style_db_read(const char *dir, const char *base, char *why, size_t room
     db->n = people;
     free(staff);
     free(np);
+    free(reps);
     return db;
 fail:
     free(staff);
     free(np);
+    free(reps);
     style_db_free(db);
     return NULL;
 }

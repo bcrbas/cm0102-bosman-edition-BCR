@@ -1,5 +1,6 @@
-/* The manager style fix in the game (RULE_MANAGER_STYLE_FIX, issue 289 slice 2; the rule is in style_fix_rule.c and
- * style_fix.h). With the rule option off nothing here reads or writes game memory.
+/* The manager style fix in the game (RULE_MANAGER_STYLE_FIX, issue 289 slices 2, 3 and 5; the rule is in
+ * style_fix_rule.c and style_fix.h). With the rule option off nothing here writes game memory: a new game only reads
+ * its first-day list (style_fix_first_day).
  *
  * The writers of a club's manager (club +0xcf) while a game runs, from the Ghidra C of every function that stores to
  * +0xcf:
@@ -15,7 +16,12 @@
  *    link of a staff row that names the club (a new game). The others clear it (0x53c190, 0x690890, 0x528540) or are
  *    no club (0x4701f0 and 0x472a00 store a 2-byte value in another record).
  * An appointment that gives a club a person other than its manager before, while a game runs (season_game_on), calls
- * style_fix_rule's refill for a club that is no national team (0x53b900: the last 2 rows per nation of the club table).
+ * style_fix_rule's refill for a club that is no national team (0x53b900: the last 2 rows per nation of the club table),
+ * unless the person also manages a national team or shares his record with a national team's manager (Q694).
+ *
+ * The first-day list (slice 5, Q696, Q698): after create_game 0x828110 made a new game, the manager (+0xcf) of each
+ * club that is no national team, with his club's reputation band and his three values after the load. The human's
+ * rows and a value out of 1..20 are left out. It goes into the style marks part (style_marks.c).
  *
  * Repair (slice 3, Q689): style_fix_repair gives every computer club's current manager the same refill, once, from
  * the Repair button of the Rules tab (options_screen.c), and sets RULE_MARK_STYLE_REFILL in the rules part.
@@ -45,12 +51,9 @@
 #define STAFF_COUNT 0xae2364u
 #define STAFF_SIZE 0x6eu
 #define HUMAN_ROWS 16u              /* the last rows of the staff table */
-#define STAFF_NATION 0x1au
 #define STAFF_NON_PLAYER 0x69u
 #define NP_TABLE 0xae23c0u
 #define NP_COUNT 0xae2368u
-#define KEY_NATION 0x9cf360u
-static const uint32_t six_nations[6] = {0x9cf2dcu, 0x9cf2e4u, 0x9cf45cu, 0x9cf3e4u, 0x9cf510u, 0x9cf408u};
 
 static int log_on(void)
 {
@@ -110,14 +113,49 @@ static int shared(uint32_t staff, uint32_t record)
     return 0;
 }
 
-/* The record of a staff row; the person's own record is his copy that the rule changes (ctx). */
-typedef struct { uint32_t record; const uint8_t *copy; } Own;
-static const uint8_t *row_record(void *ctx, int i)
+/* Whether staff manages a national team, or a national team's manager has his non-player record (Q686, Q694). */
+static int national_manager(uint32_t staff, uint32_t record)
 {
-    const Own *own = ctx;
-    uint32_t table = rd32(g_mem, STAFF_TABLE);
-    uint32_t r = table ? rd32(g_mem, table + (uint32_t)i * STAFF_SIZE + STAFF_NON_PLAYER) : 0;
-    return !r ? NULL : r == own->record ? own->copy : g_mem + r;
+    uint32_t table = rd32(g_mem, CLUB_TABLE), n = rd32(g_mem, CLUB_TOTAL), nations = rd32(g_mem, NATIONS);
+    if (!table || !staff) return 0;
+    for (uint32_t c = n > 2 * nations ? n - 2 * nations : 0; c < n; c++) {
+        uint32_t club = table + c * CLUB_SIZE, m = rd32(g_mem, club + CLUB_MANAGER);
+        if (!m || !national(club)) continue;
+        if (m == staff || (record && rd32(g_mem, m + STAFF_NON_PLAYER) == record)) return 1;
+    }
+    return 0;
+}
+
+void style_fix_first_day(void)
+{
+    uint32_t table = rd32(g_mem, CLUB_TABLE), n = rd32(g_mem, CLUB_TOTAL);
+    StyleFirstDay *list = malloc((n ? n : 1) * sizeof *list);
+    uint32_t k = 0;
+    long sum[STYLE_BANDS] = {0};
+    int count[STYLE_BANDS] = {0};
+    for (uint32_t c = 0; list && table && c < n; c++) {
+        uint32_t club = table + c * CLUB_SIZE, staff = rd32(g_mem, club + CLUB_MANAGER);
+        if (!staff || national(club) || human_row(staff)) continue;
+        uint32_t record = rd32(g_mem, staff + STAFF_NON_PLAYER);
+        if (np_index(record) < 0) continue;
+        StyleFirstDay p = {(uint8_t)style_band((int16_t)rd16(g_mem, club + CLUB_REPUTATION)),
+                           (int8_t)g_mem[record + 0x0e], (int8_t)g_mem[record + 0x13], (int8_t)g_mem[record + 0x1f]};
+        if (p.attacking < 1 || p.attacking > 20 || p.directness < 1 || p.directness > 20 || p.pressing < 1 ||
+            p.pressing > 20)
+            continue;
+        list[k++] = p;
+        sum[p.band] += p.attacking;
+        count[p.band]++;
+    }
+    if (!list || !style_list_set(list, k, STYLE_FROM_NEW_GAME))
+        fprintf(stderr, "recomp: style fix: no memory for the first-day list\n");
+    free(list);
+    if (log_on() || getenv("RECOMP_STYLE_MARKS_LOG")) {
+        fprintf(stderr, "recomp: style fix: first-day list, %u managers; band people/mean Attacking:", k);
+        for (int b = 0; b < STYLE_BANDS; b++)
+            fprintf(stderr, " %d:%d/%.2f", b, count[b], count[b] ? (double)sum[b] / count[b] : 0.0);
+        fprintf(stderr, "\n");
+    }
 }
 
 /* ---- The test count ---- */
@@ -162,26 +200,16 @@ static int refill(uint32_t club, uint32_t staff, int log, const char *where)
     uint32_t record = rd32(g_mem, staff + STAFF_NON_PLAYER);
     int64_t i = np_index(record);
     uint8_t copy[STYLE_ROW];
-    Own own = {record, copy};
     if (i >= 0) memcpy(copy, g_mem + record, STYLE_ROW);
     StyleFixPerson p = {0};
     p.record = i >= 0 ? copy : NULL;
-    p.ctx = &own;
     p.marks = i >= 0 ? style_marks_get((uint32_t)i) : 0;
-    uint32_t nation = rd32(g_mem, staff + STAFF_NATION), id = nation ? rd32(g_mem, nation) : 0;
-    p.nation = STYLE_NATION_NONE;
-    if (nation) {
-        p.nation = STYLE_NATION_OTHER;
-        for (int k = 0; k < 6; k++)
-            if (id == rd32(g_mem, six_nations[k])) p.nation = STYLE_NATION_SIX;
-    }
-    p.key_nation = nation && id == rd32(g_mem, KEY_NATION);
     p.reputation = (int16_t)rd16(g_mem, club + CLUB_REPUTATION);
-    p.rows = (int)rd32(g_mem, STAFF_COUNT);
-    p.row_record = row_record;
+    p.list = style_list(&p.list_n);
     uint8_t before[3] = {0};
     if (p.record) before[0] = p.record[0x0e], before[1] = p.record[0x13], before[2] = p.record[0x1f];
-    int why = style_fix_refill(&p, style_marks_needed(), 0, 0, i >= 0 && shared(staff, record), fix_random);
+    int why = style_fix_refill(&p, style_marks_needed(), 0, national_manager(staff, i >= 0 ? record : 0),
+                               i >= 0 && shared(staff, record), fix_random);
     if (rt_unwinding) return STYLE_FIX_NO_RECORD;   /* the record stays as it was */
     if (why == STYLE_FIX_DONE) {
         g_mem[record + 0x0e] = copy[0x0e];
@@ -223,9 +251,10 @@ int style_fix_repair_now(void)
 }
 
 /* Every club in the table order, as the daily check reads them: each computer club's manager (club +0xcf) gets the
- * rule of an appointment, by the club's reputation of today. The human's club (a human manager) and national teams
- * stay; the rule leaves researched values and shared records. A person who also manages a national team stays (Q686),
- * and a person who manages two clubs gets one refill, by the first. */
+ * rule of an appointment, by the club's reputation of today (Q700). The human's club (a human manager) and national
+ * teams stay; the rule leaves researched values and shared records. A person who also manages a national team, or
+ * shares his record with its manager, stays (Q686, Q694), and a person who manages two clubs gets one refill, by the
+ * first. */
 static int listed(const uint32_t *list, int n, uint32_t staff)
 {
     for (int k = 0; k < n; k++)
@@ -240,33 +269,30 @@ int style_fix_repair(void)
     if (!table) return -1;
     uint32_t *seen_staff = malloc((n ? n : 1) * sizeof *seen_staff);
     if (!seen_staff) return -1;
-    int log = log_on(), done = 0, managers = 0, kept = 0, why_count[STYLE_FIX_RESEARCHED + 1] = {0}, listed_n = 0;
-    for (uint32_t c = 0; c < n; c++) {                /* the national managers first: they stay */
-        uint32_t club = table + c * CLUB_SIZE, staff = rd32(g_mem, club + CLUB_MANAGER);
-        if (staff && national(club) && !listed(seen_staff, listed_n, staff)) seen_staff[listed_n++] = staff;
-    }
+    int log = log_on(), done = 0, managers = 0, kept = 0, why_count[STYLE_FIX_NO_LIST + 1] = {0}, listed_n = 0;
     for (uint32_t c = 0; c < n; c++) {
         uint32_t club = table + c * CLUB_SIZE, staff = rd32(g_mem, club + CLUB_MANAGER);
         if (!staff || national(club) || human_row(staff)) continue;
         managers++;
-        if (listed(seen_staff, listed_n, staff)) {
+        if (listed(seen_staff, listed_n, staff)) {      /* a second club */
             kept++;
             continue;
         }
         seen_staff[listed_n++] = staff;
-        int why = refill(club, staff, log, "repair");
+        int why = refill(club, staff, log, "repair");   /* a national manager stays (STYLE_FIX_NATIONAL) */
         if (rt_unwinding) {
             free(seen_staff);
             return -1;
         }
-        if (why >= 0 && why <= STYLE_FIX_RESEARCHED) why_count[why]++;
+        if (why >= 0 && why <= STYLE_FIX_NO_LIST) why_count[why]++;
         done += why == STYLE_FIX_DONE;
     }
     free(seen_staff);
     rules_set_mark(RULE_MARK_STYLE_REFILL);
     fprintf(stderr, "recomp: style fix: repair: %d computer club managers, %d refilled, %d researched, %d shared, "
-            "%d no record, %d kept (a national team or a second club)\n", managers, done,
-            why_count[STYLE_FIX_RESEARCHED], why_count[STYLE_FIX_SHARED], why_count[STYLE_FIX_NO_RECORD], kept);
+            "%d no record, %d national, %d no list, %d kept (a second club)\n", managers, done,
+            why_count[STYLE_FIX_RESEARCHED], why_count[STYLE_FIX_SHARED], why_count[STYLE_FIX_NO_RECORD],
+            why_count[STYLE_FIX_NATIONAL], why_count[STYLE_FIX_NO_LIST], kept);
     return done;
 }
 

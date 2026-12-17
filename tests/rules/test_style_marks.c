@@ -75,7 +75,25 @@ static void make_db(const char *dir)
         r[0x12] = 1960 & 0xff;
         r[0x13] = 1960 >> 8;
         put32(r + 0x99, (uint32_t)people[i][3]);
+        put32(r + 0x39, (uint32_t)-1);                  /* no club */
     }
+    /* Clubs (slice 5): John Collins of day 218 (all researched) manages club 2, Martin Delgado (Pressing blank) club
+     * 1, Ann Bell of record 3 is player-manager of club 0, and Zed Nobody (no record) manages club 0 too. */
+    static const int club_of[PEOPLE][2] = {{-1, 0}, {1, 5}, {2, 5}, {0, 12}, {-1, 8}, {0, 5}};
+    for (int i = 0; i < PEOPLE; i++) {
+        uint8_t *r = staff + staff_at + i * 0x9d;
+        put32(r + 0x39, (uint32_t)club_of[i][0]);
+        r[0x3d] = (uint8_t)club_of[i][1];
+    }
+    uint8_t clubs[3 * 0x245];
+    memset(clubs, 0, sizeof clubs);
+    static const int reputation[3] = {500, 6500, 9500};
+    for (int c = 0; c < 3; c++) {
+        put32(clubs + c * 0x245, (uint32_t)c);
+        clubs[c * 0x245 + 0x80] = (uint8_t)reputation[c];
+        clubs[c * 0x245 + 0x81] = (uint8_t)(reputation[c] >> 8);
+    }
+    write_file(dir, "club.dat", clubs, sizeof clubs);
     uint8_t *np = staff + np_at;
     for (int i = 0; i < NON_PLAYERS; i++) put32(np + i * STYLE_ROW, (uint32_t)i);
     row_style(np + 0 * STYLE_ROW, 0, 0, 18, 0);         /* John Collins, day 30: Motivating */
@@ -95,8 +113,8 @@ static void make_db(const char *dir)
     strcpy((char *)e, "STAFF.DAT");
     put32(e + 0x33, 9); put32(e + 0x37, NON_PLAYERS); put32(e + 0x3b, np_at); put32(e + 0x3f, 2);
     e += 0x43;
-    strcpy((char *)e, "club.dat");                      /* a table that is not read: the file need not exist */
-    put32(e + 0x33, 0); put32(e + 0x37, 99); put32(e + 0x3b, 0); put32(e + 0x3f, 1);
+    strcpy((char *)e, "club.dat");                      /* the first-day list of a save without one (slice 5) */
+    put32(e + 0x33, 0); put32(e + 0x37, 3); put32(e + 0x3b, 0); put32(e + 0x3f, 2);
     write_file(dir, "index.dat", index, sizeof index);
 }
 
@@ -137,6 +155,8 @@ static void test_rows(void)
     style_marks_reset();
     CHECK(!style_marks_needed() && style_marks_count() == 0 && style_marks_get(0) == 0);
 }
+
+static void test_list_part(const char *save);
 
 static void test_part(const char *dir)
 {
@@ -184,18 +204,68 @@ static void test_part(const char *dir)
     put32(part, 0);                                                 /* version 0 */
     CHECK(save_part_add(save, "bosman_style_marks.dat", part, sizeof part) == 0);
     CHECK(style_marks_read(save) == -1);
-    put32(part, 2);                                                 /* a later version: not read, not damaged */
+    put32(part, 3);                                                 /* a later version: not read, not damaged */
     CHECK(save_part_add(save, "bosman_style_marks.dat", part, sizeof part) == 0);
     CHECK(style_marks_read(save) == 0 && style_marks_count() == 0);
     put32(part, 1);
     part[16 + 7] = 0x9;
     CHECK(save_part_add(save, "bosman_style_marks.dat", part, sizeof part) == 0);
     CHECK(style_marks_read(save) == 1 && style_marks_source() == STYLE_FROM_DATABASE && style_marks_get(7) == 0x9);
+    uint32_t ln = 9;
+    CHECK(style_list_source() == 0 && style_list(&ln) == NULL && ln == 0);   /* form 1: no first-day list */
+    test_list_part(save);
     /* An empty game (no record) still writes and reads its part. */
     CHECK(style_marks_start(0, STYLE_FROM_DATABASE) && style_marks_needed() && style_marks_write(save) == 0);
     CHECK(style_marks_read(save) == 1 && style_marks_count() == 0 && style_marks_needed());
     style_marks_reset();
     remove(save);
+}
+
+/* Form 2 (slice 5): the first-day list after the marks. */
+static void test_list_part(const char *save)
+{
+    StyleFirstDay list[5] = {{0, 1, 2, 3}, {9, 20, 20, 20}, {4, 12, 0, 9}, {10, 5, 5, 5}, {6, 14, 7, 11}};
+    CHECK(style_marks_start(3, STYLE_FROM_NEW_GAME));
+    style_marks_set(1, 0x5);
+    CHECK(style_list_set(list, 5, STYLE_FROM_NEW_GAME));
+    uint32_t n = 0;
+    const StyleFirstDay *l = style_list(&n);
+    CHECK(n == 3 && l[0].band == 0 && l[1].band == 9 && l[2].band == 6);   /* a 0 value and band 10 are left out */
+    CHECK(style_marks_write(save) == 0);
+    style_marks_reset();
+    CHECK(style_list_source() == 0 && style_marks_count() == 0);
+    CHECK(style_marks_read(save) == 1 && style_marks_count() == 3 && style_marks_get(1) == 0x5);
+    l = style_list(&n);
+    CHECK(n == 3 && style_list_source() == STYLE_FROM_NEW_GAME);
+    CHECK(l && l[0].attacking == 1 && l[0].directness == 2 && l[0].pressing == 3 && l[1].attacking == 20 &&
+          l[2].attacking == 14 && l[2].directness == 7 && l[2].pressing == 11);
+    /* style_marks_start keeps the list (the marks of a load come from the database apart from it). */
+    CHECK(style_marks_start(7, STYLE_FROM_DATABASE) && style_list(&n) && n == 3);
+    /* An empty list is written and read as a list. */
+    CHECK(style_list_set(NULL, 0, STYLE_FROM_DATABASE) && style_marks_write(save) == 0);
+    CHECK(style_marks_read(save) == 1 && style_list_source() == STYLE_FROM_DATABASE && style_list(&n) && n == 0);
+    /* Damaged lists: a value out of 1..20, a band over 9, a count that does not fit the length, no such source. */
+    uint8_t part[16 + 2 + 8 + 8];
+    for (int k = 0; k < 4; k++) {
+        memset(part, 0, sizeof part);
+        put32(part, 2); put32(part + 4, sizeof part); put32(part + 8, 2); put32(part + 12, 1);
+        uint8_t *q = part + 18;
+        put32(q, k == 2 ? 3 : 2); put32(q + 4, k == 3 ? 7 : 1);
+        uint8_t ok[8] = {3, 10, 11, 12, 9, 13, 14, 15};
+        memcpy(q + 8, ok, 8);
+        if (k == 0) q[8 + 6] = 21;
+        if (k == 1) q[8 + 4] = 10;
+        CHECK(save_part_add(save, "bosman_style_marks.dat", part, sizeof part) == 0);
+        CHECK(style_marks_read(save) == -1 && !style_marks_needed() && style_list_source() == 0);
+    }
+    put32(part + 18, 2);
+    put32(part + 22, 1);
+    part[18 + 8 + 4] = 9;
+    part[18 + 8 + 6] = 14;
+    CHECK(save_part_add(save, "bosman_style_marks.dat", part, sizeof part) == 0);
+    CHECK(style_marks_read(save) == 1 && style_list(&n) && n == 2 && style_list(&n)[1].band == 9);
+    style_marks_reset();
+    CHECK(style_list_source() == 0 && style_list(&n) == NULL && n == 0);
 }
 
 static void test_db(const char *dir)
@@ -215,6 +285,9 @@ static void test_db(const char *dir)
     CHECK(marks_of(db, "Zed", "Nobody", 5, &found) == 0 && found == 0);
     CHECK(marks_of(db, "John", "Collin", 30, &found) == 0 && found == 0);
     CHECK(marks_of(db, "Jo", "Collins", 30, &found) == 0 && found == 0);
+    uint32_t ln = 0;
+    const StyleFirstDay *l = style_db_list(db, &ln);
+    CHECK(ln == 1 && l && l[0].band == 9 && l[0].attacking == 18 && l[0].directness == 9 && l[0].pressing == 16);
     style_db_free(db);
     /* A folder that lacks a file takes it from the base folder, as the game takes a data set's files. */
     char sub[1200];
@@ -254,8 +327,12 @@ static void test_db(const char *dir)
     write_file(dir, "index.dat", index, sizeof index);
     db = style_db_read(dir, NULL, why, sizeof why);
     CHECK(db && style_db_people(db) == NON_PLAYERS);
+    uint32_t none = 9;
+    style_db_list(db, &none);
+    CHECK(none == 0);                                       /* no club table in the index: no list, marks still */
     style_db_free(db);
     remove(in(dir, "index.dat"));
+    remove(in(dir, "club.dat"));
     CHECK(style_db_read(dir, NULL, why, sizeof why) == NULL);
     remove(in(dir, "First_Names.dat"));
     remove(in(dir, "second_names.dat"));
@@ -272,6 +349,13 @@ static void test_real(const char *data)
         return;
     }
     CHECK(style_db_people(db) == 30865);
+    /* The researched managers of clubs by band, counted apart by run-logs/088-style-rule2/dblist.py. */
+    static const uint32_t want[STYLE_BANDS] = {43, 60, 85, 85, 67, 69, 50, 34, 18, 16};
+    uint32_t ln = 0, per[STYLE_BANDS] = {0};
+    const StyleFirstDay *l = style_db_list(db, &ln);
+    for (uint32_t i = 0; i < ln; i++) per[l[i].band]++;
+    CHECK(ln == 527 && !memcmp(per, want, sizeof per));
+    printf("3.9.68: first-day list of the database, %u researched managers\n", ln);
     style_db_free(db);
     FILE *f = fopen(in(data, "staff.dat"), "rb");
     if (!f) { CHECK(f != NULL); return; }

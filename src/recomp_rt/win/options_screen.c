@@ -856,7 +856,10 @@ static void rules_list(int first, uint32_t green, uint32_t light)
             rule_text(r, rule_game_word(r), s, sizeof s);
             line_label(a, 1, line, 1, 0, 0xc, 2, grey, s);
         }
-        line_label(a, 0, line, 1, 0, 1, 2, ink, r->label);
+        /* Q695 of issue 289: while the style refill is due, Repair shows; the label says the Positioning repair ran. */
+        const char *label = game && r->id == RULE_LONG_GAME_REPAIR && rule_on(r->id) && repair_open_id(r->id)
+                                ? "Long game repair (Positioning done)" : r->label;
+        line_label(a, 0, line, 1, 0, 1, 2, ink, label);
         if (r->id == RULE_LONG_GAME_REPAIR) {
             line_label(a, c1, line, 1, 0, 0xc, 2, ink, "Game only");   /* never on in a new game (rules.c) */
         } else if (words == 2) {

@@ -699,6 +699,7 @@ RT_WRAP(00828110, create_game)
     season_change_creating(0);
     if (!rt_unwinding && cpu.eax) {
         game_on = game_seen = 1;
+        style_fix_first_day();                  /* issue 289 slice 5: reads memory only */
         season_change_new_game();
     } else if (!rt_unwinding) {
         rules_reset();                          /* no game was made */

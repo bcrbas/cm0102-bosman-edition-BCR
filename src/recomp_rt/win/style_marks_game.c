@@ -121,8 +121,9 @@ void style_marks_spare_taken(uint32_t id)
         fprintf(stderr, "recomp: style marks: spare record %u taken for a new person, marks 0x%x cleared\n", id, old);
 }
 
-/* The marks of a loaded game without a fitting part: from the database files of the data set. */
-static void from_database(const char *why)
+/* The marks of a loaded game without a fitting part (marks 1), and the first-day list of a save without one (slice 5,
+ * Q698): from the database files of the data set. */
+static void from_database(const char *why, int marks)
 {
     char data[1100], reason[200] = "";
     const char *set = win_data_set_dir();
@@ -130,9 +131,22 @@ static void from_database(const char *why)
     StyleDb *db = set && set[0] ? style_db_read(set, data, reason, sizeof reason) : style_db_read(data, NULL, reason,
                                                                                                     sizeof reason);
     if (!db) {
-        style_marks_reset();
+        if (marks) style_marks_reset();
         fprintf(stderr, "recomp: style marks: %s, and the database files cannot be read (%s); the game has no "
-                "marks\n", why, reason);
+                "%s\n", why, reason, marks ? "marks" : "first-day list");
+        return;
+    }
+    if (!style_list_source()) {
+        uint32_t ln = 0;
+        const StyleFirstDay *l = style_db_list(db, &ln);
+        if (!style_list_set(l, ln, STYLE_FROM_DATABASE))
+            fprintf(stderr, "recomp: style marks: no memory for the first-day list\n");
+        else
+            fprintf(stderr, "recomp: style marks: the save has no first-day list; %u researched managers of the "
+                    "database files\n", ln);
+    }
+    if (!marks) {
+        style_db_free(db);
         return;
     }
     uint32_t n = np_count(), staff_n = (uint32_t)rd32(g_mem, STAFF_COUNT), base = rd32(g_mem, STAFF_TABLE);
@@ -164,11 +178,12 @@ void style_marks_loaded(int part)
     uint32_t n = np_count();
     if (part == 1 && style_marks_count() == n) {
         log_counts("load");
+        if (!style_list_source()) from_database("the save has no first-day list", 0);
         return;
     }
     char why[120];
     if (part == 1) snprintf(why, sizeof why, "the marks of the save are for %u records, the game has %u",
                             style_marks_count(), n);
     else snprintf(why, sizeof why, "%s", part < 0 ? "the marks of the save are damaged" : "the save has no marks");
-    from_database(why);
+    from_database(why, 1);
 }

@@ -1,4 +1,5 @@
-/* The rule of the manager style fix (issue 289 slice 2, src/recomp_rt/win/style_fix_rule.c). */
+/* The rule of the manager style fix (issue 289 slice 5, src/recomp_rt/win/style_fix_rule.c): a copy from the
+ * first-day list by reputation band. */
 #include "style_fix.h"
 
 #include <stdio.h>
@@ -15,249 +16,134 @@ static int fails;
 
 static unsigned seed = 1;
 static int rnd(int n) { seed = seed * 1103515245u + 12345u; return n > 0 ? (int)((seed >> 16) % (unsigned)n) : 0; }
-static int lowest(int n) { (void)n; return 0; }
-static int highest(int n) { return n - 1; }
 
-/* A staff pool: rows of records, some rows with none. */
-static uint8_t pool[64][ROW];
-static int pool_rows;
-static const uint8_t *row_record(void *ctx, int i)
+/* A random source that logs each draw and gives back a set answer. */
+static int answer, draws, last_n;
+static int fixed(int n)
 {
-    (void)ctx;
-    return i >= 0 && i < pool_rows && pool[i][4] ? pool[i] : NULL;
+    draws++;
+    last_n = n;
+    return answer < n ? answer : n - 1;
 }
 
 static void record(uint8_t *r, int ability, int value)
 {
     memset(r, 0, ROW);
     r[4] = (uint8_t)ability;
-    for (int i = 0; i < STYLE_FIX_VALUES; i++) r[style_fix_offsets[i]] = (uint8_t)value;
+    r[A] = r[D] = r[M] = r[P] = (uint8_t)value;
 }
 
-static StyleFixPerson person(uint8_t *r, uint8_t marks, int reputation)
+static StyleFixPerson person(uint8_t *r, uint8_t marks, int reputation, const StyleFirstDay *list, uint32_t n)
 {
-    StyleFixPerson p = {r, marks, STYLE_NATION_OTHER, 0, reputation, pool_rows, row_record, NULL};
+    StyleFixPerson p = {r, marks, reputation, list, n};
     return p;
 }
 
-/* Half the pool attacks (Attacking 18), half does not (Attacking 6); all else 10, ability 100. */
-static void two_kinds(void)
+static void bands(void)
 {
-    pool_rows = 40;
-    for (int i = 0; i < pool_rows; i++) {
-        record(pool[i], 100, 10);
-        pool[i][A] = (uint8_t)(i % 2 ? 18 : 6);
-    }
+    CHECK(style_band(-5) == 0 && style_band(0) == 0 && style_band(999) == 0 && style_band(1000) == 1);
+    CHECK(style_band(6250) == 6 && style_band(8999) == 8 && style_band(9000) == 9 && style_band(10000) == 9);
+    CHECK(style_band(32767) == 9);
+    StyleFirstDay list[] = {{2, 5, 5, 5}, {5, 9, 9, 9}, {7, 15, 15, 15}, {7, 16, 16, 16}};
+    CHECK(style_fix_draw_band(list, 4, 2) == 2 && style_fix_draw_band(list, 4, 7) == 7);
+    CHECK(style_fix_draw_band(list, 4, 3) == 2);             /* nearest: 2 is 1 away, 5 is 2 away */
+    CHECK(style_fix_draw_band(list, 4, 4) == 5);
+    CHECK(style_fix_draw_band(list, 4, 6) == 5);             /* a tie (5 and 7): the lower one */
+    CHECK(style_fix_draw_band(list, 4, 9) == 7 && style_fix_draw_band(list, 4, 0) == 2);
+    CHECK(style_fix_draw_band(list, 0, 4) == -1);
 }
 
-static void ranges(void)
+/* One person gives all three values, as he has them, from the band of the club. */
+static void same_person(void)
 {
-    two_kinds();
-    int big_low = 20, big_high = 0, small_low = 20, small_high = 0;
-    long big_sum = 0, small_sum = 0;
+    StyleFirstDay list[] = {{3, 4, 5, 6}, {6, 11, 12, 13}, {6, 17, 2, 19}, {3, 7, 8, 9}, {6, 20, 1, 14}};
+    uint8_t r[ROW];
+    for (int k = 0; k < 3; k++) {
+        record(r, 100, 0);
+        StyleFixPerson p = person(r, 0, 6500, list, 5);
+        answer = k;
+        draws = 0;
+        CHECK(style_fix_refill(&p, 1, 0, 0, 0, fixed) == STYLE_FIX_DONE);
+        CHECK(draws == 1 && last_n == 3);                     /* one draw among the 3 people of band 6 */
+        const StyleFirstDay *want = &list[k == 0 ? 1 : k == 1 ? 2 : 4];
+        CHECK(r[A] == want->attacking && r[D] == want->directness && r[P] == want->pressing);
+        CHECK(r[M] == 0 && r[4] == 100);                      /* Motivating and ability stay */
+    }
+    /* Many draws: every value set is one person's set. */
     for (int k = 0; k < 2000; k++) {
-        uint8_t r[ROW];
-        record(r, 100, 10);
-        StyleFixPerson p = person(r, 0x02 | 0x08, 8000);    /* Directness, Pressing researched */
+        record(r, 50, 10);
+        StyleFixPerson p = person(r, 0, 3100, list, 5);
         CHECK(style_fix_refill(&p, 1, 0, 0, 0, rnd) == STYLE_FIX_DONE);
-        int a = (int8_t)r[A];
-        big_sum += a;
-        if (a < big_low) big_low = a;
-        if (a > big_high) big_high = a;
-        CHECK(r[D] == 10 && r[P] == 10);                     /* researched values stay */
-        record(r, 100, 10);
-        p = person(r, 0x02 | 0x08, 3000);
-        CHECK(style_fix_refill(&p, 1, 0, 0, 0, rnd) == STYLE_FIX_DONE);
-        a = (int8_t)r[A];
-        small_sum += a;
-        if (a < small_low) small_low = a;
-        if (a > small_high) small_high = a;
+        CHECK((r[A] == 4 && r[D] == 5 && r[P] == 6) || (r[A] == 7 && r[D] == 8 && r[P] == 9));
     }
-    /* Over 6250 the drawn values of step 3 (13..20) make an attacking manager the most alike: 18 - 3 .. 18 + 2. */
-    CHECK(big_low >= 15 && big_high <= 20);
-    /* Up to 6250 the first row drawn wins: both kinds. */
-    CHECK(small_low <= 8 && small_high >= 15);
-    CHECK(big_sum / 2000 > small_sum / 2000 + 3);
-    printf("mean Attacking: reputation 8000 %.2f (%d..%d), 3000 %.2f (%d..%d)\n", big_sum / 2000.0, big_low, big_high,
-           small_sum / 2000.0, small_low, small_high);
 }
 
-/* Highest for the first draw, lowest after it. */
-static int first_draw = 1;
-static int first_high(int n)
+/* No ability term: the value is the person's value at any ability; the band decides. */
+static void no_ability(void)
 {
-    if (first_draw) {
-        first_draw = 0;
-        return n - 1;
-    }
-    return 0;
-}
-
-/* The 8 values after the first 13 of the list do not count in the score (style_fix.h, step 4). */
-static void scored(void)
-{
-    two_kinds();
-    for (int i = 0; i < pool_rows; i++) pool[i][0x11] = (uint8_t)(i % 2 ? 20 : 5);
-    for (int k = 0; k < 500; k++) {
+    StyleFirstDay list[] = {{1, 9, 9, 9}, {8, 16, 14, 12}};
+    for (int ability = 1; ability <= 200; ability += 199) {
         uint8_t r[ROW];
-        record(r, 100, 10);
-        r[0x11] = 5;
-        StyleFixPerson p = person(r, 0x02 | 0x08, 8000);
-        CHECK(style_fix_refill(&p, 1, 0, 0, 0, rnd) == STYLE_FIX_DONE && r[A] >= 15 && r[0x11] == 5);
+        record(r, ability, 3);
+        StyleFixPerson p = person(r, 0, 8200, list, 2);
+        answer = 0;
+        CHECK(style_fix_refill(&p, 1, 0, 0, 0, fixed) == STYLE_FIX_DONE);
+        CHECK(r[A] == 16 && r[D] == 14 && r[P] == 12);
+        record(r, ability, 3);
+        p = person(r, 0, 1500, list, 2);
+        CHECK(style_fix_refill(&p, 1, 0, 0, 0, fixed) == STYLE_FIX_DONE);
+        CHECK(r[A] == 9 && r[D] == 9 && r[P] == 9);
+        record(r, ability, 3);
+        p = person(r, 0, 5000, list, 2);                     /* band 5: 1 is 4 away, 8 is 3 away */
+        CHECK(style_fix_refill(&p, 1, 0, 0, 0, fixed) == STYLE_FIX_DONE && r[A] == 16);
     }
 }
 
-static void exact(void)
+/* A researched value stays; the others come from the same person. */
+static void researched(void)
 {
-    /* Lowest draws: step 1 Directness 5 - 0 + 0 = 5 (in range, kept); step 3 (reputation 7000) Attacking 12,
-     * Pressing 8; step 4 draws row 0 every time; step 5 its value + (100 - 120) / 10 + 0 - 3 = value - 5. */
-    pool_rows = 4;
-    for (int i = 0; i < pool_rows; i++) record(pool[i], 120, 14);
-    uint8_t r[ROW];
-    record(r, 100, 9);
-    r[M] = (uint8_t)-80;
-    StyleFixPerson p = person(r, 0, 7000);
-    CHECK(style_fix_refill(&p, 1, 0, 0, 0, lowest) == STYLE_FIX_DONE);
-    CHECK(r[A] == 9 && r[D] == 5 && r[P] == 9);
-    CHECK((int8_t)r[M] == -80 && r[0x0f] == 9 && r[0x21] == 9);   /* nothing else changes (Q692) */
-    /* Highest draws: Directness 5 - 4 + 6 = 7; row 3 wins; 14 - 2 + 5 - 3 = 14. */
-    record(r, 100, 9);
-    p = person(r, 0, 7000);
-    CHECK(style_fix_refill(&p, 1, 0, 0, 0, highest) == STYLE_FIX_DONE);
-    CHECK(r[A] == 14 && r[D] == 7 && r[P] == 14);
-    /* One of the six nations, lowest draws: Directness 13 - 0 + 0 = 13. */
-    record(r, 100, 9);
-    p = person(r, 0x01 | 0x08, 3000);
-    p.nation = STYLE_NATION_SIX;
-    CHECK(style_fix_refill(&p, 1, 0, 0, 0, lowest) == STYLE_FIX_DONE && r[D] == 13 && r[A] == 9 && r[P] == 9);
-    /* Six nations, highest of the first draw: 13 - 13 + 0 = 0, so blank; a big club of the key nation gives 1 + 0 at
-     * step 3, then step 5 (row 0, value 14, abilities equal): 14 + 0 + 0 - 3 = 11. */
-    for (int i = 0; i < pool_rows; i++) record(pool[i], 100, 14);
-    record(r, 100, 9);
-    p = person(r, 0x01 | 0x08, 9000);
-    p.nation = STYLE_NATION_SIX;
-    p.key_nation = 1;
-    CHECK(style_fix_refill(&p, 1, 0, 0, 0, first_high) == STYLE_FIX_DONE && r[D] == 11);
-    /* No row with a record: ability / 10 + r(7) - 3 = 10 + 0 - 3 = 7. */
-    pool_rows = 4;
-    for (int i = 0; i < pool_rows; i++) pool[i][4] = 0;
-    record(r, 100, 9);
-    p = person(r, 0x02 | 0x08, 3000);
-    CHECK(style_fix_refill(&p, 1, 0, 0, 0, lowest) == STYLE_FIX_DONE && r[A] == 7);
-    /* A result under 1 is 1 + r(8); over 20 is 20. */
-    for (int i = 0; i < pool_rows; i++) record(pool[i], 200, 1);
-    record(r, 10, 9);
-    p = person(r, 0x02 | 0x08, 3000);
-    CHECK(style_fix_refill(&p, 1, 0, 0, 0, lowest) == STYLE_FIX_DONE && r[A] == 1);   /* 1 - 19 - 3 -> 1 + 0 */
-    for (int i = 0; i < pool_rows; i++) record(pool[i], 10, 20);
-    record(r, 200, 9);
-    p = person(r, 0x02 | 0x08, 3000);
-    CHECK(style_fix_refill(&p, 1, 0, 0, 0, highest) == STYLE_FIX_DONE && r[A] == 20);  /* 20 + 19 + 2 -> 20 */
+    StyleFirstDay list[] = {{4, 15, 16, 17}};
+    for (int marks = 0; marks < 16; marks++) {
+        uint8_t r[ROW];
+        record(r, 100, 7);
+        StyleFixPerson p = person(r, (uint8_t)marks, 4500, list, 1);
+        draws = 0;
+        answer = 0;
+        int why = style_fix_refill(&p, 1, 0, 0, 0, fixed);
+        if ((marks & STYLE_FIX_BITS) == STYLE_FIX_BITS) {
+            CHECK(why == STYLE_FIX_RESEARCHED && draws == 0);
+        } else {
+            CHECK(why == STYLE_FIX_DONE && draws == 1);
+        }
+        CHECK(r[A] == (marks & 1 ? 7 : why ? 7 : 15));
+        CHECK(r[D] == (marks & 2 ? 7 : why ? 7 : 16));
+        CHECK(r[P] == (marks & 8 ? 7 : why ? 7 : 17));
+        CHECK(r[M] == 7);
+    }
 }
 
-/* A scripted generator: a draw of the pool's row count is a row pick (the first row 0, then row 1); every other draw
- * takes the next value of the queue (0 when it is empty) and logs its n. */
-static int queue[8], queued, taken, logged[8], log_n, picks;
-static int scripted(int n)
-{
-    if (n == pool_rows) return picks++ ? 1 : 0;
-    if (log_n < 8) logged[log_n++] = n;
-    return taken < queued ? queue[taken++] : 0;
-}
-
-static void script(int a, int b)
-{
-    queue[0] = a, queue[1] = b, queued = 2, taken = 0, log_n = 0, picks = 0;
-}
-
-static int drew(int a, int b) { return log_n == (b ? 2 : 1) && logged[0] == a && (!b || logged[1] == b); }
-
-/* One open value (Attacking) of a person of ability 100, with rows 0 and 1 of the pool as given. */
-static int attack(int ability, int reputation, int key)
-{
-    uint8_t r[ROW];
-    record(r, ability, 10);
-    StyleFixPerson p = person(r, 0x02 | 0x08, reputation);
-    p.nation = STYLE_NATION_NONE;
-    p.key_nation = key;
-    CHECK(style_fix_refill(&p, 1, 0, 0, 0, scripted) == STYLE_FIX_DONE);
-    return (int8_t)r[A];
-}
-
-static void pinned(void)
-{
-    pool_rows = 40;
-    for (int i = 0; i < pool_rows; i++) pool[i][4] = 0;     /* rows with no record */
-    /* A tie keeps the first row drawn. */
-    record(pool[0], 100, 10), record(pool[1], 100, 10);
-    pool[0][A] = 5, pool[1][A] = 15;
-    script(3, 0);
-    CHECK(attack(100, 3000, 0) == 5 && drew(6, 0));
-    /* The score: 7 abilities apart is (int)17.5 = 17, one value 1 apart is 16, so row 1 wins. */
-    pool[0][4] = 107;
-    pool[1][0x0f] = 11;
-    script(3, 0);
-    CHECK(attack(100, 3000, 0) == 15);
-    /* (100 - 107) / 10 is 0, toward zero. */
-    pool[1][4] = 0;
-    script(3, 0);
-    CHECK(attack(100, 3000, 0) == 5);
-    /* A person of ability 0 counts as 1 + r(100): 10 + (50 - 100) / 10 + 3 - 3 = 5. */
-    record(pool[0], 100, 10);
-    script(49, 3);
-    CHECK(attack(0, 3000, 0) == 5 && drew(100, 6));
-    /* The winner's value out of 1..20: ability / 10 + r(6) - 3 = 10 + 5 - 3. */
-    pool[0][A] = 0;
-    script(5, 0);
-    CHECK(attack(100, 3000, 0) == 12 && drew(6, 0));
-    /* Step 3 by reputation and nation: the draw of Attacking, then step 5's r(6). */
-    pool[0][A] = 10;
-    script(0, 3);
-    attack(100, 6250, 0);
-    CHECK(drew(6, 0));
-    script(0, 3);
-    attack(100, 6251, 0);
-    CHECK(drew(9, 6));
-    script(0, 3);
-    attack(100, 7750, 1);
-    CHECK(drew(9, 6));
-    script(0, 3);
-    attack(100, 7751, 0);
-    CHECK(drew(8, 6));
-    script(0, 3);
-    attack(100, 7751, 1);
-    CHECK(drew(4, 6));
-}
-
+/* Who is left alone, with no draw and no change. */
 static void left_alone(void)
 {
-    two_kinds();
+    StyleFirstDay list[] = {{4, 15, 16, 17}};
     uint8_t r[ROW], before[ROW];
-    record(r, 100, 9);
+    record(r, 100, 7);
     memcpy(before, r, ROW);
-    StyleFixPerson p = person(r, 0, 9000);
-    CHECK(style_fix_refill(&p, 0, 0, 0, 0, rnd) == STYLE_FIX_NO_MARKS && !memcmp(r, before, ROW));
-    CHECK(style_fix_refill(&p, 1, 1, 0, 0, rnd) == STYLE_FIX_HUMAN && !memcmp(r, before, ROW));
-    CHECK(style_fix_refill(&p, 1, 0, 1, 0, rnd) == STYLE_FIX_NATIONAL && !memcmp(r, before, ROW));
-    CHECK(style_fix_refill(&p, 1, 0, 0, 1, rnd) == STYLE_FIX_SHARED && !memcmp(r, before, ROW));
-    p.marks = 0x0f;
-    CHECK(style_fix_refill(&p, 1, 0, 0, 0, rnd) == STYLE_FIX_RESEARCHED && !memcmp(r, before, ROW));
-    p.marks = 0x0b;                                          /* Motivating's mark does not matter */
-    CHECK(style_fix_refill(&p, 1, 0, 0, 0, rnd) == STYLE_FIX_RESEARCHED && !memcmp(r, before, ROW));
-    p.record = NULL;
-    p.marks = 0;
-    CHECK(style_fix_refill(&p, 1, 0, 0, 0, rnd) == STYLE_FIX_NO_RECORD);
-    /* Researched Attacking stays, even out of 1..20 in the game. */
-    for (int k = 0; k < 200; k++) {
-        record(r, 100, 9);
-        r[A] = (uint8_t)-5;
-        p = person(r, 0x01, 9000);
-        CHECK(style_fix_refill(&p, 1, 0, 0, 0, rnd) == STYLE_FIX_DONE && (int8_t)r[A] == -5);
-        CHECK(r[D] >= 1 && r[D] <= 20 && r[P] >= 1 && r[P] <= 20);
-    }
+    StyleFixPerson p = person(r, 0, 4500, list, 1);
+    draws = 0;
+    CHECK(style_fix_refill(&p, 0, 0, 0, 0, fixed) == STYLE_FIX_NO_MARKS);
+    CHECK(style_fix_refill(&p, 1, 1, 0, 0, fixed) == STYLE_FIX_HUMAN);
+    CHECK(style_fix_refill(&p, 1, 0, 1, 0, fixed) == STYLE_FIX_NATIONAL);
+    CHECK(style_fix_refill(&p, 1, 0, 0, 1, fixed) == STYLE_FIX_SHARED);
+    p = person(r, 0, 4500, list, 0);
+    CHECK(style_fix_refill(&p, 1, 0, 0, 0, fixed) == STYLE_FIX_NO_LIST);
+    p = person(r, 0, 4500, NULL, 0);
+    CHECK(style_fix_refill(&p, 1, 0, 0, 0, fixed) == STYLE_FIX_NO_LIST);
+    p = person(NULL, 0, 4500, list, 1);
+    CHECK(style_fix_refill(&p, 1, 0, 0, 0, fixed) == STYLE_FIX_NO_RECORD);
+    CHECK(draws == 0 && !memcmp(r, before, ROW));
 }
 
-/* What Repair runs (Q689): each repair that has not run, the style refill only with the option on and marks known. */
 static void repair_due(void)
 {
     enum { POS = STYLE_REPAIR_POSITIONING, S = STYLE_REPAIR_STYLE };
@@ -285,13 +171,13 @@ static void repair_due(void)
 
 int main(void)
 {
-    repair_due();
-    ranges();
-    scored();
-    exact();
-    pinned();
+    bands();
+    same_person();
+    no_ability();
+    researched();
     left_alone();
-    if (fails) printf("%d failed\n", fails);
-    else printf("style_fix: all passed\n");
+    repair_due();
+    if (fails) printf("%d checks failed\n", fails);
+    else printf("style fix: all checks passed\n");
     return fails != 0;
 }

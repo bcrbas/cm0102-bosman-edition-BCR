@@ -2,15 +2,21 @@
  * non-player record and style attribute, whether the database gives the value. No game code here; style_marks_game.c
  * sets, clears, saves and loads them. Nothing in the game reads them yet.
  *
- * The part bosman_style_marks.dat of a save, version 1, little endian:
- *   +0   u32 format version (1)
- *   +4   u32 length of the part in bytes (16 + count)
+ * The part bosman_style_marks.dat of a save, version 2 (slice 5), little endian:
+ *   +0   u32 format version (2; 1 in the builds of slices 1 to 3, which have no first-day list)
+ *   +4   u32 length of the part in bytes (16 + count, and in version 2 + 8 + 4 x list count)
  *   +8   u32 count of non-player records (the count of the game's table, 0xae2368)
  *   +12  u32 source of the marks: 1 a new game, 2 the database files (a save without the part)
  *   +16  one byte per non-player record, in table order: bit 0 Attacking, bit 1 Directness, bit 2 Motivating,
  *        bit 3 Pressing; the other bits are 0
+ *   version 2, after the marks (issue 289 slice 5, Q698):
+ *   +0   u32 count of the first-day list
+ *   +4   u32 source of the list: 1 a new game, 2 the database files; 0 the game has no list (count 0)
+ *   +8   4 bytes per person of the list: band 0..9, Attacking, Directness, Pressing (each 1..20)
  * The part is written when the game has marks. A part of a later version, a damaged part or one whose count is not
- * the game's count is left out, and the marks come from the database files. */
+ * the game's count is left out, and the marks come from the database files. A build of slices 1 to 3 reads a part of
+ * version 2 as a later version, so it loads the save and takes the marks from the database files. A part of version 1
+ * has no list: the list comes from the database files. */
 #ifndef RECOMP_STYLE_MARKS_H
 #define RECOMP_STYLE_MARKS_H
 
@@ -21,6 +27,13 @@
 #define STYLE_ALL 0x0fu
 #define STYLE_ROW 0x44u             /* a non-player record, in the game and in the database file */
 #define STYLE_NAME 51               /* the text of a name record (first_names.dat, second_names.dat) */
+
+/* The first-day list (issue 289 slice 5, Q696, Q698): one person, the manager of a club when a new game starts, with
+ * his club's reputation band (style_fix_band) and his three style values after the load. */
+#define STYLE_BANDS 10
+typedef struct { uint8_t band; int8_t attacking, directness, pressing; } StyleFirstDay;
+/* The band of a club's reputation (+0x80): 1000 each, 9000 and over band 9, under 0 band 0. */
+static inline int style_band(int reputation) { return reputation < 0 ? 0 : reputation >= 9000 ? 9 : reputation / 1000; }
 
 /* The offsets in a non-player record, by bit: Attacking +0x0e, Directness +0x13, Motivating +0x1b, Pressing +0x1f. */
 extern const uint8_t style_offsets[STYLE_ATTRS];
@@ -45,6 +58,12 @@ uint8_t style_marks_clear(uint32_t record);
 uint32_t style_marks_total(int bit);
 
 int style_marks_needed(void);
+
+/* The first-day list. style_marks_reset clears it too; style_marks_start does not. A person whose band is over 9 or
+ * whose values are not all 1..20 is not taken. Returns 0 when there is no memory (the game then has no list). */
+int style_list_set(const StyleFirstDay *list, uint32_t n, uint32_t source);
+const StyleFirstDay *style_list(uint32_t *n);
+uint32_t style_list_source(void);          /* 0: the game has no list */
 int style_marks_write(const char *host);       /* 0 on success */
 /* Takes the part of the save. 1 read, 0 no part or a later version (no mark taken), -1 damaged (no mark taken). */
 int style_marks_read(const char *host);
@@ -60,6 +79,10 @@ uint32_t style_db_people(const StyleDb *db);
  * Several: the one born on the day of the year, else the marks of any of them (a researched value is kept). *found
  * is the number of people of the names. */
 uint8_t style_db_marks(const StyleDb *db, const uint8_t *first, const uint8_t *second, int16_t day, int *found);
+/* The first-day list of the database files (Q698): each manager (staff job +0x3d 5 or 12) of a club of club.dat
+ * (staff club +0x39) whose Attacking, Directness and Pressing are researched, in the band of the club's reputation
+ * (+0x80) in club.dat. Empty when club.dat cannot be read. */
+const StyleFirstDay *style_db_list(const StyleDb *db, uint32_t *n);
 void style_db_free(StyleDb *db);
 
 /* The game side (style_marks_game.c). The wrap of 0x535a80 sets the marks of a new game. */
