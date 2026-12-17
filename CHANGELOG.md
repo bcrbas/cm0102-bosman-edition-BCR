@@ -2,6 +2,10 @@
 
 CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes bugs. A minor release (0.2.0) adds features. A major release (1.0.0 and later) can break saved games or settings. Releases below 1.0.0 are test releases.
 
+## 0.8.10 (pre-release)
+
+- Real new players: the players of Serbia, Montenegro and Kosovo now join in the season of their entry. The game renames Yugoslavia to Serbia and Montenegro and later to Serbia, and the list did not know these names, so they were left out or came up to two seasons late (F541).
+
 ## 0.8.9 (pre-release)
 
 This release fixes bugs, among them a squad numbers screen that locked the game, computer clubs that stopped signing players and error boxes in some new games.

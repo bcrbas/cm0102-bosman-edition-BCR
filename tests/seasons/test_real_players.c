@@ -60,6 +60,13 @@ static const RealPlayer *find(const char *first, const char *second)
     return NULL;
 }
 
+static int maps_to(const char *nation, const char *other)
+{
+    for (int i = 0; i < nn; i++)
+        if (!strcmp(nations[i].nation, nation) && !strcmp(nations[i].other, other)) return 1;
+    return 0;
+}
+
 static void the_list(const char *dir)
 {
     RealFault f = {0, ""};
@@ -69,6 +76,12 @@ static void the_list(const char *dir)
     printf("%d players, %d clubs, %d nations (%d %s)\n", n, nc, nn, f.line, f.why);
     CHECK(n > 3000 && nc > 1000 && nn > 5);
     if (n < 0 || nc < 0 || nn < 0) exit(1);
+    /* 0.8.10 (F541): the game renames Yugoslavia on the way, so each of these has a row for every name that it takes */
+    const char *later[3] = {"Yugoslavia", "Serbia and Montenegro", "Serbia"};
+    for (int k = 0; k < 3; k++) {
+        CHECK(maps_to("Montenegro", later[k]) && maps_to("Kosovo", later[k]));
+        CHECK(k == 2 || maps_to("Serbia", later[k]));
+    }
     RealPlayer *s = malloc((size_t)n * sizeof *s);
     memcpy(s, list, (size_t)n * sizeof *s);
     qsort(s, (size_t)n, sizeof *s, by_key);

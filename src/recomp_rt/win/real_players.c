@@ -303,6 +303,8 @@ static int second_team(uint32_t club)
 }
 
 /* His first club, or a club of his nation when that has no place or is not there. 0 for none. */
+static uint32_t listed_club;        /* the club that the list names, as club_for found it: 0 for none (the log only) */
+
 static uint32_t club_for(const RealPlayer *r, int nation, int *real)
 {
     uint32_t table = rd32(g_mem, CLUB_TABLE), found = 0;
@@ -314,6 +316,7 @@ static uint32_t club_for(const RealPlayer *r, int nation, int *real)
         int m = real_club_match(r, clubs, club_rows, nations, nation_rows, season_english_field(c, 4), season_english_field(where, 4));
         if (m > best) best = m, found = c;
     }
+    listed_club = found;
     *real = found && squad(found) < SQUAD;
     if (*real) return found;
     uint32_t other = 0;
@@ -405,8 +408,10 @@ void real_players_enter(uint32_t self, uint32_t s, const RealNew *n)
         if (rt_unwinding) return;
     }
     if (logging())
-        fprintf(stderr, "recomp: real players: joined: %d/%d %d staff %u %s: %s\n", day, year, n->list, rd32(g_mem, s),
-                !club ? "no club" : real ? "his club" : "a club of his nation", club ? win_str(club + 4) : "");
+        fprintf(stderr, "recomp: real players: joined: %d/%d %d staff %u %s: %s%s%s\n", day, year, n->list, rd32(g_mem, s),
+                !club ? "no club" : real ? "his club" : "a club of his nation", club ? win_str(club + 4) : "",
+                real ? "" : listed_club ? " | listed club full: " : " | listed club not in game: ",
+                real ? "" : listed_club ? win_str(listed_club + 4) : r->club);
 }
 
 /* The test aid: up to 250 free agents a day go through 0x7abac0 as if they had retired, until every listed player is

@@ -1,4 +1,4 @@
-#bosman-real-player-nations	1	13
+#bosman-real-player-nations	1	18
 nation	other_name
 Aruba	Netherlands Antilles
 China	China PR
@@ -7,9 +7,14 @@ Curaçao	Netherlands Antilles
 French Guiana	France
 Guadeloupe	France
 Kosovo	Yugoslavia
+Kosovo	Serbia and Montenegro
+Kosovo	Serbia
 Martinique	France
 Montenegro	Yugoslavia
+Montenegro	Serbia and Montenegro
+Montenegro	Serbia
 North Macedonia	FYR of Macedonia
 Réunion	France
 Serbia	Yugoslavia
+Serbia	Serbia and Montenegro
 South Sudan	Sudan
