@@ -4,7 +4,7 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 
 ## Next release
 
-- `manager_style_fix` (off), on the Rules tab, row Managers keep a style that fits their club. When a computer-run club appoints a manager, he gets the Attacking, Directness and Pressing that the game gives a manager of that club at the start of a new game, unless the database gives his own. Without it, every new manager keeps the style he had, so by about 2017 the English league managers are less attacking than in 2001 and their clubs give fewer attacking instructions. With it, the biggest clubs keep an attacking manager. In eight long games to 2050 the goals a match were the same with and without it, and goals still fall after 2037 (issue 289).
+- `manager_style_fix` (off), on the Rules tab, row Managers keep a style that fits their club. When a computer-run club appoints a manager, he takes the Attacking, Directness and Pressing of a manager who ran a club of the same standing on the first day of the game, unless the database gives his own. With the option on, the Repair button gives every computer-run club's current manager such a style once. Without it, the English league managers become less attacking as the real managers of 2001 retire, and their clubs give fewer attacking instructions. In four long games to 2050 the option kept their Attacking near the 2001 level and gave about 0.07 more goals a match from 2010 on, about 40% of the early fall. Goals still fall after 2037 with it (issue 289).
 
 ## 0.8.7 (pre-release)
 

@@ -161,7 +161,7 @@ Delivers: the 4 against 4 long games, the research note `docs/research/2026-12-1
 line and the glossary entries.
 Merge danger: two-way door. Blast radius: documents only.
 - [x] Goals and managers' Attacking by decade in the note
-- [ ] Turbo 6 fan-out PASS
+- [x] Turbo 6 fan-out PASS (slice 5 head 2702210b2: 26 legs from 2001 to 2026 ok, no box, no failed check)
 
 ### 5. The first-day rule (round 4)
 Blocked by: 3
@@ -177,3 +177,6 @@ style of every new computer club manager; with it off, the list is only recorded
 - [x] The Repair row shows the Positioning repair done while the refill is due
 - [x] Same-save check PASS with the option off against the slice 3 build: new, start.sav, prematch.sav. Only the
       ref-build pairs differ, only in bosman_style_marks.dat (form 2 against 1, the marks bytes equal)
+- [x] 4 long games against slice 4's base (Q701): managers' Attacking 11.7 to 12.2 in every decade (base 10.1 to
+      11.6); goals +0.074 a match over 2010 to 2049 (se 0.016), about 40% of the fall to the 2010s back. Goals still
+      fall after 2037 (-0.118, se 0.028). Evidence run-logs/088-style-longgames2/SUMMARY.md

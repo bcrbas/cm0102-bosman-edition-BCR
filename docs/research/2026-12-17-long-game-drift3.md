@@ -1,18 +1,18 @@
 # Goals still dip in long games: the managers' style (issue 289)
 
-Read in `clean-3968/cm0102.exe` 3.9.68 and measured from 12 to 17 December 2026. This note follows `2026-12-11-long-game-goals.md` and `2026-12-12-long-game-skills.md`. Spec: `docs/specs/2026-12-16-manager-style-fix-spec.md`. Evidence and tools: `run-logs/087-drift3/` (dose tests and the instructions log) and `run-logs/088-style-longgames/` (the long games), both outside the repo. The test build with the instructions log is on branch `claude/087-ai-attack-log` (not for main).
+Read in `clean-3968/cm0102.exe` 3.9.68 and measured from 12 to 18 December 2026. This note follows `2026-12-11-long-game-goals.md` and `2026-12-12-long-game-skills.md`. Spec: `docs/specs/2026-12-16-manager-style-fix-spec.md`. Evidence and tools, all outside the repo: `run-logs/087-drift3/` (dose tests and the instructions log), `run-logs/088-style-longgames/` (the first eight long games) and `run-logs/088-style-longgames2/` (four long games of the first-day rule). The test build with the instructions log is on branch `claude/087-ai-attack-log` (not for main).
 
 ## In plain words
 
 Every manager has a style: Attacking, Directness, Pressing and Motivating, each 1 to 20. A computer-run club picks its tactics and player instructions from its manager's style. A more attacking manager tells more players to make Forward Runs, Run With Ball and try Long Shots, and puts more players in attacking midfield.
 
-Most people in the database have no researched style. The game fills in a style for them once, when it loads the database at the start of a new game. It looks at the club the person works at on that day. A manager of a big club gets an attacking style, and a manager of a small club gets something nearer the average. The game never does this again. When a manager moves to a bigger club, he keeps the style he got on the first day. When a retired manager's place in the game goes to a new person, the new person keeps the old style too.
+In 2001 most managers of English league clubs are real people with a researched style, and their mean Attacking is about 12. Most other staff in the database have no researched style, so the game fills one in when it starts a new game. Those filled styles have a mean Attacking of about 10. As the real managers retire or get the sack, clubs hire from the other staff, so by about 2017 the English league managers have an Attacking near 10, and their clubs give fewer attacking instructions. In a test on a 2001 save, an Attacking 2 points lower for every manager cost 0.16 to 0.22 goals a match. This is part of the dip that remains with `regen_fixes` and `regen_fresh_skills` on.
 
-So in 2001 the managers of English league clubs have an Attacking of about 12, and the managers of the biggest clubs about 14. As they retire or get the sack, the clubs hire people from the general staff, whose Attacking is about 10. By about 2017 the English managers' Attacking is near 10 and stays there. Their clubs give fewer attacking instructions. In a test on a 2001 save, an Attacking 2 points lower for every manager cost 0.16 to 0.22 goals a match. This is part of the dip that remains with `regen_fixes` and `regen_fresh_skills` on.
+The first version of the rule option `manager_style_fix` gave each new manager the style that the game fills in on the first day, for the club he joins. That style is close to the staff average, so only the biggest clubs kept an attacking manager. In eight long games to 2050 the managers' mean Attacking was only about 0.5 higher, and goals did not change.
 
-The new rule option `manager_style_fix` makes the game fill in the style again each time a computer-run club appoints a manager, by the same rule that it uses on the first day, for the club he joins. A researched style is never changed.
+The option now works another way. When a computer-run club appoints a manager, he takes the Attacking, Directness and Pressing of one manager who ran a club of the same standing on the first day of the game. A researched style is never changed. In four long games to 2050 this kept the English league managers' Attacking between 11.7 and 12.2 in every decade, against about 10.1 to 10.6 without the option.
 
-We played eight long games to 2050, four with the option and four without. With the option on, the managers of the biggest English clubs keep an Attacking of about 14, against about 12 without it. Most English league clubs are smaller, and the rule gives their managers no attacking style, so the mean over all four leagues is only about 0.5 higher. Goals a match are the same in both sets of games in every decade, within about 0.04. Goals still fall after 2037 with and without the option, and the managers' style does not explain that fall.
+Goals came back in part. From 2010 to 2049 the four games with the option had 0.074 more goals a match than the four without it, and all four pairs were higher. Without the option goals fell by 0.15 a match from the 2000s to the 2010s. With it they fell by 0.09. Goals still fall after 2037, by about 0.12 a match with the option, so that fall has another cause.
 
 ## 1. The dip that was left
 
@@ -68,96 +68,125 @@ Hold Up Ball and the other instructions do not change. The differences are far o
 
 ### Why the English managers lose Attacking
 
-In the database 27,441 of 30,865 staff have no researched Attacking. 83 of the 89 managers of English league clubs in `start.sav` had none and got their value at the load.
+In the database files 27,441 of 30,865 non-player records, from all nations, have no researched Attacking. `database_player_initialisation` 0x535a80 fills a missing style when a new game starts (code 0x537fe0..0x538549). For a manager of a club with a reputation over 6250 it first picks attacking values. It then finds the most alike of 250 random staff, alike in ability and in style, and copies his values with a small change and a term for the gap in ability between the two people (Ghidra 535a80.c lines 1850 to 1950). The big-club values only steer which person it copies. So a filled style is close to the average of all staff.
 
-`database_player_initialisation` 0x535a80 fills a missing style at the load (code 0x537fe0..0x538549). For a manager of a club with a reputation over 6250 it first picks attacking values. It then finds the most alike of 250 random staff and copies his values with a small change. The big-club values only steer which person it copies, but the result still rises with the club: in `start.sav` the managers' filled Attacking is 8.3 at clubs of reputation 4000 or less, 12.7 above 4000 and 14.4 above 6250.
+The English league managers of 2001 are mostly real people with a researched style. In the July 2002 save of one game without the option, 367 non-player records have a researched Attacking, with a mean of 12.18 and a mean ability of 114. The 2,047 records without one have a mean of 9.80 and a mean ability of 82. Only 33 of the 92 English league managers have no researched Attacking. So the 2001 level of about 12 is the level of the real managers.
 
-Nothing fills it again later:
+The researched people leave the game with time: 272 records still have a researched Attacking in 2012, and 12 in 2032. Nothing gives their successors a style like theirs:
 
 - A club that hires picks from all staff, whose Attacking is about 10 for every job in 2001, 2017 and 2035. Its score of a candidate (0x69d1b0) favours a style near its own.
-- When a retired person's record goes to a new person (`player_regen_regenerate_as_non_player` 0x7ab340), the Attacking of the record stays.
+- When a retired person's record goes to a new person (`player_regen_regenerate_as_non_player` 0x7ab340), the style of the record stays.
 
 In one earlier long game (`regen_fresh_skills` on, seed 1) the English managers' mean Attacking went 12.3 (2001), 14.3 (2005), 12.8 (2009), 10.2 (2017) and 9.4 (2025), then stayed between 9.4 and 10.5 to 2049. That timing fits the first fall of goals, to 2013. It does not fit the fall after 2037.
 
 ## 4. The fix
 
-The rule option `manager_style_fix` (Options box, Rules tab, row "Managers keep a style that fits their club"), off by default. With it on, when a computer-run club appoints a manager, the game fills his Attacking, Directness and Pressing again by the load rule of 0x535a80, for the club he joins and its reputation on that day, with the game's own random numbers. Only the values that the database does not give are filled. Motivating is left out, because the load rescales it by ability (0x53a8b0), so its value in a running game is on another scale. The human's own club and national teams are left out.
+The rule option `manager_style_fix` (Options box, Rules tab, row "Managers keep a style that fits their club"), off by default.
 
-A new save part keeps a mark for each person and style value that the database gives. A new game sets the marks from the database. When a retired person's record goes to a new person (0x7ab340), the marks of that record go. A save from an older build gets the marks from the game's database files, by name and birthday.
+### The first rule, and why it failed
+
+The first version filled the style of each new manager again by the rule of 0x535a80, for the club he joins and its reputation on that day. That rule copies the style of the most alike of 250 staff, so it gives about the staff average of 10. Only a club with a reputation over 6250 steers the copy towards an attacking person. The term for the gap in ability made it worse at small clubs: their managers' ability fell from 83 in 2002 to 31 in 2032, so a copy lost about 4 points of Attacking. In the long games (sections 5 and 6) it kept the biggest clubs' managers at about 14, lowered the small clubs' managers a little, and moved the mean of all 92 by only about 0.5. Goals did not change.
+
+### The first-day rule
+
+The option now uses the first-day list. When a new game starts, after the database is loaded, the game records each club's reputation band and the Attacking, Directness and Pressing of its manager, researched or filled, for every nation. A band is 1,000 of club reputation (+0x80), with 9,000 and over in one band. National teams and the human's manager are not on the list. The list is kept in the style marks part of the save.
+
+When a computer-run club appoints a manager, each of his Attacking, Directness and Pressing that the database does not give takes the value of one person on the list. The game draws that person at random, with its own random numbers, from the band of the club's reputation on that day. All three values come from the same person, with no change for ability. A band with nobody in it takes the nearest band that has managers.
+
+A save from an older build has no list. It then builds one from the database files: each manager of a club whose three values are researched, in the band of his club's reputation in the files.
+
+A new save part keeps a mark for each person and style value that the database gives, so the rule never overwrites a researched value. A new game sets the marks from the database. When a retired person's record goes to a new person (0x7ab340), the marks of that record go. A save from an older build gets the marks from the database files, by name and birthday. Motivating is left out, because the game rescales it by ability when it loads the database (0x53a8b0), so its value in a running game is on another scale. The human's own club and national teams are left out, and so is a manager who also manages a national team.
 
 Every way a club gets a manager in a running game passes one of three hooks: `database_add_staff_to_club` 0x53bd10, `MANAGER_MANAGER::appoint_manager_to_club` 0x69ebc0 and `MANAGER_MANAGER::daily_update` 0x68f9c0. In one season of a test, a daily check saw 38 changes of manager and the hooks saw the same 38.
 
-A running game can switch the option on in the Rules tab (Turn on). From then on, new appointments get a fitting style.
+A running game can switch the option on in the Rules tab (Turn on). From then on, new appointments get a style by this rule. The Repair button then also gives every computer-run club's current manager such a style, once. On a 2035 save with no list (so the list came from the database files), Repair gave a new style to 87 managers and left 10 who also manage a national team. The English league managers' mean Attacking went from 9.68 to 12.22 (12.16 in 2001), Directness from 9.30 to 11.26 and Pressing from 8.69 to 11.59. Researched styles did not change.
 
-With the option off the game is the same game: the same-save checks pass against the build before the option.
+With the option off the game is the same game: the same-save checks pass against the build before the option. The only difference is the first-day list, which a new game records and saves with the option off too.
 
 ## 5. The long games
 
-Eight games of England from 2001 to 2050 (the last full season 2049/50), `RECOMP_TURBO=6`, `RECOMP_FULL_PLAY=1`, `regen_fixes` and `regen_fresh_skills` on, played on the build of `fca480886` (branch `claude/088-style-fix-c46e63`). Seeds 1 to 4 each play twice: once with `manager_style_fix` on and once with it off, so each pair starts from the same game. All eight games passed every season check. One save each July is kept in `run-logs/088-style-longgames/runs/` (49 a game).
+Twelve games of England from 2001 to 2050 (the last full season 2049/50), `RECOMP_TURBO=6`, `RECOMP_FULL_PLAY=1`, `regen_fixes` and `regen_fresh_skills` on. Seeds 1 to 4 each play three times, so each set of three starts from the same game:
 
-Goals a match in the four English leagues, by the year the season starts. The last column is the mean of the four paired differences (with the option minus without), with the spread of the four (sd) and the standard error (se):
+- Off: `manager_style_fix` off, build `fca480886`.
+- First rule: the first version of the option, build `fca480886`.
+- First-day rule: the option as it is now, build `2702210b2`.
 
-| Seasons | s1 off | s2 off | s3 off | s4 off | s1 on | s2 on | s3 on | s4 on | Off | On | On minus off |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 2001 to 2009 | 2.905 | 2.891 | 2.927 | 2.879 | 2.832 | 2.881 | 2.973 | 2.882 | 2.900 | 2.892 | -0.008 (sd 0.049, se 0.025) |
-| 2010 to 2019 | 2.696 | 2.772 | 2.730 | 2.793 | 2.834 | 2.698 | 2.754 | 2.704 | 2.748 | 2.747 | -0.000 (sd 0.105, se 0.052) |
-| 2020 to 2029 | 2.832 | 2.834 | 2.820 | 2.861 | 2.833 | 2.887 | 2.862 | 2.773 | 2.837 | 2.839 | +0.002 (sd 0.064, se 0.032) |
-| 2030 to 2039 | 2.760 | 2.804 | 2.813 | 2.744 | 2.787 | 2.751 | 2.770 | 2.666 | 2.780 | 2.743 | -0.037 (sd 0.045, se 0.022) |
-| 2040 to 2049 | 2.626 | 2.673 | 2.704 | 2.687 | 2.714 | 2.759 | 2.616 | 2.587 | 2.672 | 2.669 | -0.003 (sd 0.105, se 0.052) |
+All twelve games passed every season check. One save each July is kept in `run-logs/088-style-longgames/runs/` and `run-logs/088-style-longgames2/runs/` (49 a game).
 
-No decade shows a difference. The option raises the managers' mean Attacking by about 0.4 to 0.6 (section 6). The dose test gives about 0.08 goals a match for 1 point of Attacking near this level, so the expected gain is about 0.03 to 0.05 a match. That is the size of the standard error of four pairs, so these games cannot show it.
+Goals a match in the four English leagues, by the year the season starts, mean of the four games. The differences are the mean of the four pairs of the same seed, with the standard error (se) of that mean:
 
-Without the option, goals fall from 2.90 to 2.75 between the 2000s and the 2010s, as in the earlier games. Then they rise again to about 2.95 in 2023 to 2026 while the managers' Attacking keeps falling. So in these games the managers' style is not the only thing that moves goals from one decade to the next.
+| Seasons | Off | First rule | First-day rule | First rule minus off | First-day rule minus off |
+|---|---|---|---|---|---|
+| 2001 to 2009 | 2.900 | 2.892 | 2.933 | -0.008 (se 0.025) | +0.033 (se 0.017) |
+| 2010 to 2019 | 2.748 | 2.747 | 2.841 | -0.000 (se 0.052) | +0.094 (se 0.036) |
+| 2020 to 2029 | 2.837 | 2.839 | 2.865 | +0.002 (se 0.032) | +0.028 (se 0.020) |
+| 2030 to 2039 | 2.780 | 2.743 | 2.825 | -0.037 (se 0.022) | +0.045 (se 0.009) |
+| 2040 to 2049 | 2.672 | 2.669 | 2.800 | -0.003 (se 0.052) | +0.128 (se 0.048) |
+
+Over 2010 to 2049 the first-day rule gave +0.116, +0.060, +0.076 and +0.043 goals a match in the four pairs, a mean of +0.074 (se 0.016). The first rule gave -0.010 (se 0.031).
+
+The fall from the 2000s, per game, mean of the four:
+
+| Games | 2010s minus 2000s | 2040s minus 2000s |
+|---|---|---|
+| Off | -0.152 (se 0.030) | -0.228 (se 0.018) |
+| First rule | -0.145 (se 0.050) | -0.223 (se 0.061) |
+| First-day rule | -0.092 (se 0.031) | -0.133 (se 0.038) |
+
+So the first-day rule gives back about 0.06 of the fall of 0.15 to the 2010s, about 40%. The dose tests give about 0.08 goals a match for each point of Attacking near this level. The rule raises Attacking by 1.3 to 1.7 from 2010 (section 6), which predicts 0.10 to 0.14. The measured gain is close to that in the 2010s and the 2040s and smaller in the 2020s and the 2030s.
+
+Without the option, goals rise again from about 2.68 in 2020 to about 2.95 in 2023 to 2026 while the managers' Attacking keeps falling. With the first-day rule they rise less at that time, from about 2.79 to about 2.9. So the managers' style is not the only thing that moves goals from one decade to the next.
 
 ## 6. The managers' style in the long games
 
 The mean style of the managers of the 92 English league clubs, read from each July save, mean of the four games:
 
-| Seasons | Attacking off | Attacking on | On minus off | Directness off | Directness on | Pressing off | Pressing on |
-|---|---|---|---|---|---|---|---|
-| 2001 to 2009 | 11.59 | 11.72 | +0.13 (se 0.19) | 10.62 | 10.53 | 11.30 | 11.34 |
-| 2010 to 2019 | 10.63 | 11.02 | +0.39 (se 0.19) | 10.18 | 10.36 | 10.18 | 10.58 |
-| 2020 to 2029 | 10.28 | 10.75 | +0.47 (se 0.20) | 10.03 | 10.09 | 9.61 | 10.04 |
-| 2030 to 2039 | 10.08 | 10.53 | +0.45 (se 0.30) | 9.66 | 9.78 | 9.08 | 9.32 |
-| 2040 to 2049 | 10.45 | 11.06 | +0.61 (se 0.28) | 8.83 | 9.71 | 9.17 | 9.74 |
+| Seasons | Attacking: off, first rule, first-day rule | Directness: off, first rule, first-day rule | Pressing: off, first rule, first-day rule |
+|---|---|---|---|
+| 2001 to 2009 | 11.59, 11.72, 12.24 | 10.62, 10.53, 10.61 | 11.30, 11.34, 11.46 |
+| 2010 to 2019 | 10.63, 11.02, 11.97 | 10.18, 10.36, 10.58 | 10.18, 10.58, 11.30 |
+| 2020 to 2029 | 10.28, 10.75, 11.85 | 10.03, 10.09, 10.56 | 9.61, 10.04, 11.21 |
+| 2030 to 2039 | 10.08, 10.53, 11.78 | 9.66, 9.78, 10.08 | 9.08, 9.32, 11.15 |
+| 2040 to 2049 | 10.45, 11.06, 11.74 | 8.83, 9.71, 10.35 | 9.17, 9.74, 11.24 |
 
-Without the option, Attacking falls from 12.0 in 2003 to about 10.6 by 2010 and to 9.9 in the late 2020s, as in the earlier games. With it, Attacking falls too, to about 10.5 to 11.
+The first-day rule minus off, Attacking, paired by seed: +0.65 (se 0.08), +1.34 (se 0.16), +1.57 (se 0.10), +1.70 (se 0.49) and +1.29 (se 0.57). The first-day rule keeps Attacking near 12 for the whole game. It also keeps Pressing near the level of 2001, while without the option Pressing falls by about 2 points.
 
-The option works as the load rule works: only a club with a reputation over 6250 gives its new manager an attacking style. Mean Attacking by the club's reputation, mean of the four games (number of clubs in brackets):
+Mean Attacking by the club's reputation, mean of the July saves of each decade and of the four games (mean number of clubs in each save in brackets, first-day rule):
 
-| July | Over 6250, off | Over 6250, on | 4001 to 6250, off | 4001 to 6250, on | 4000 or less, off | 4000 or less, on |
-|---|---|---|---|---|---|---|
-| 2002 | 14.37 (15) | 14.77 (14) | 11.93 (46) | 11.94 (43) | 10.51 (31) | 10.80 (34) |
-| 2011 | 12.37 (18) | 12.71 (18) | 10.92 (33) | 11.65 (32) | 9.72 (40) | 9.79 (40) |
-| 2021 | 11.89 (21) | 14.47 (20) | 10.97 (28) | 11.19 (29) | 9.98 (41) | 8.70 (41) |
-| 2031 | 11.51 (24) | 14.19 (27) | 10.96 (26) | 10.36 (20) | 8.73 (43) | 8.05 (44) |
-| 2041 | 12.30 (26) | 13.73 (28) | 10.63 (23) | 9.86 (20) | 9.17 (42) | 8.71 (44) |
-| 2050 | 12.34 (30) | 14.23 (32) | 10.36 (22) | 11.55 (24) | 8.87 (40) | 8.95 (36) |
+| Seasons | Over 6250: off, first rule, first-day rule | 4001 to 6250: off, first rule, first-day rule | 4000 or less: off, first rule, first-day rule |
+|---|---|---|---|
+| 2001 to 2009 | 13.52, 13.41, 13.83 (17) | 11.88, 12.17, 12.58 (39) | 10.37, 10.51, 11.09 (36) |
+| 2010 to 2019 | 12.13, 13.81, 13.50 (20) | 10.88, 11.40, 12.31 (31) | 9.74, 9.32, 10.91 (40) |
+| 2020 to 2029 | 11.50, 14.08, 13.48 (22) | 10.68, 10.96, 12.72 (26) | 9.37, 8.77, 10.49 (44) |
+| 2030 to 2039 | 11.96, 13.61, 13.96 (25) | 10.58, 10.49, 12.51 (25) | 8.74, 8.54, 10.02 (42) |
+| 2040 to 2049 | 12.38, 14.22, 13.80 (28) | 10.31, 10.68, 12.36 (24) | 9.20, 8.89, 9.89 (40) |
 
-The biggest clubs keep a manager of Attacking about 14, as in 2001. The middle clubs start near 12 and fall to about 10.5 with or without the option, because the load rule gives no attacking style below a reputation of 6250. At the small clubs the option gives managers a slightly lower Attacking than without it, from 2021. Why: I don't know. The rule copies the style of the most alike of 250 staff, alike in ability too, and the managers of small clubs in the 2030s have a much lower ability than in 2001. That may pull the copied values down. It is not checked.
+The first rule only helped the biggest clubs, and at the small clubs it gave a lower Attacking than no option (section 4). The first-day rule keeps every group near its level of the 2000s. The small clubs still slip by about 1 point by the 2040s. The English leagues hold more big clubs as time goes on (17 to 28), so the clubs of a reputation of 4000 or less in 2040 are not the same clubs as in 2001.
 
 ## 7. The fall after 2037
 
-Yes, goals still fall after 2037 in both sets of games. Goals a match in 2037 to 2041 minus 2032 to 2036, per game:
+Yes, goals still fall after 2037 in every set of games. Goals a match in 2037 to 2041 minus 2032 to 2036, per game:
 
 | Games | s1 | s2 | s3 | s4 | Mean |
 |---|---|---|---|---|---|
-| Option off | -0.187 | -0.224 | -0.214 | +0.010 | -0.154 (se 0.055) |
-| Option on | -0.343 | -0.144 | -0.234 | -0.191 | -0.228 (se 0.043) |
+| Off | -0.187 | -0.224 | -0.214 | +0.010 | -0.154 (se 0.055) |
+| First rule | -0.343 | -0.144 | -0.234 | -0.191 | -0.228 (se 0.043) |
+| First-day rule | -0.151 | -0.068 | -0.179 | -0.075 | -0.118 (se 0.028) |
 
-Seven of the eight games fall, by 0.14 to 0.34 a match. The managers' style does not fall at that time: without the option their mean Attacking rises from 9.9 in 2033 to 10.3 in 2038. So the managers' style is not the cause of this fall. Its cause is not known. The yearly saves of these games are the evidence for the next look at it.
+Eleven of the twelve games fall, by 0.07 to 0.34 a match. The managers' style does not fall at that time: with the first-day rule their mean Attacking stays between 11.5 and 12.1 from 2032 to 2041, and without the option it rises from 9.9 in 2033 to 10.3 in 2038. So the managers' style is not the cause of this fall. Its cause is not known. The yearly saves of these games are the evidence for the next look at it.
 
 ## 8. What is not proved
 
-- The goal effect of the option. The dose tests prove that a manager's Attacking changes goals. The long games cannot show the effect of a change of 0.5, because four pairs of games have a standard error of 0.02 to 0.05 a match.
-- The option as built does not keep the English managers' Attacking near 12, which was the aim of the spec. It keeps it at the biggest clubs only. A rule that gives a fitting style to the middle clubs too would be a change to the load rule, so it would be a new decision.
-- Why the managers of small clubs get a lower Attacking with the option on (section 6).
+- The size of the gain. Four pairs of games give +0.074 goals a match over 2010 to 2049, with a standard error of 0.016. The gain by decade moves from +0.03 to +0.13, and the decade values have standard errors up to 0.05.
+- Why the gain in the 2020s and the 2030s is smaller than the dose tests predict for a rise of 1.3 to 1.7 in Attacking.
 - The fall of goals after 2037 (section 7).
 - The rise of goals in the early 2020s without the option (section 5).
+- The first-day rule in games of other nations. The long games load England only.
 
 ## How we tested
 
 - Dose tests: `tests/fixtures/fixtures.py play` loads `start.sav`, changes the managers, plays 100 days with a fixed seed and saves. The same input always gives the same save.
 - The instructions log: a test build (branch `claude/087-ai-attack-log`) that counts the instructions and places of 0x6ddab0.
-- Long games: `tests/seasons/soak_run.py`, England, 2001 to 2050, `RECOMP_TURBO=6` and `RECOMP_FULL_PLAY=1`, one save each July. Goals come from the fixtures parts of the last save (`fixtures_<year>.tmp`, home and away goals at +0x43 and +0x44). The managers' style comes from each July save (club +0xcf, staff +0x69, non-player +0x0e, +0x13, +0x1f).
-- Unit tests of the rule (`ctest -R style_fix`) and the same-save checks with the option off.
+- Long games: `tests/seasons/soak_run.py`, England, 2001 to 2050, `RECOMP_TURBO=6` and `RECOMP_FULL_PLAY=1`, one save each July. Goals come from the fixtures parts of the last save (`fixtures_<year>.tmp`, home and away goals at +0x43 and +0x44). The managers' style comes from each July save (club +0xcf, staff +0x69, non-player +0x0e, +0x13, +0x1f), by club reputation from club +0x80.
+- Unit tests of the rule and of the save part (`ctest -R style_fix`, `ctest -R style_marks`), the Repair test on a 2035 save, and the same-save checks with the option off.
+- The turbo 6 sweep with chains of `docs/TESTING.md` on the build of `2702210b2`: 26 seasons from 2001 to 2026, all passed, with no message box and no failed check.
