@@ -4711,6 +4711,16 @@
    "status": "open",
    "summary": "Saving over a game showed a box that the old saved game could not be removed. The cause is not known yet and may be the same as for the game.cfg box.",
    "version": "0.8.9"
+  },
+  {
+   "fixed_in": "0.8.10",
+   "found": "2026-12-17",
+   "id": "F546",
+   "issues": [],
+   "kind": "game",
+   "status": "fixed",
+   "summary": "An EU player who already plays at a UK club can sign for another UK club after 1 January 2021 without a work permit. Before, most were refused.",
+   "version": "0.8.9"
   }
  ],
  "fixed_per_release": [
@@ -4803,7 +4813,7 @@
    "release": "0.8.9"
   },
   {
-   "fixed": 2,
+   "fixed": 3,
    "release": "0.8.10"
   },
   {
@@ -5256,8 +5266,8 @@
   }
  ],
  "totals": {
-  "fixed": 380,
-  "found": 396,
+  "fixed": 381,
+  "found": 397,
   "open": 16,
   "test_tool": 54,
   "turbo_only": 0
