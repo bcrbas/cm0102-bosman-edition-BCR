@@ -4681,6 +4681,36 @@
    "status": "fixed",
    "summary": "The French fixtures of a damaged game were squeezed into three weeks of June and July because the leagues had missed a season change. A league that is a year late now starts its next season on the right dates.",
    "version": "0.8.9"
+  },
+  {
+   "fixed_in": "",
+   "found": "2026-12-17",
+   "id": "F543",
+   "issues": [],
+   "kind": "game",
+   "status": "open",
+   "summary": "A 0.8.6 save showed two error boxes on loading and then loaded. The cause is not known yet. It looks like a game.cfg file in the user folder that the game could not write.",
+   "version": "0.8.9"
+  },
+  {
+   "fixed_in": "",
+   "found": "2026-12-17",
+   "id": "F544",
+   "issues": [],
+   "kind": "game",
+   "status": "open",
+   "summary": "Saving over a game showed a box that hall_of_fame.bin is not writable. The cause is not known yet and may be the same as for the game.cfg box.",
+   "version": "0.8.9"
+  },
+  {
+   "fixed_in": "",
+   "found": "2026-12-17",
+   "id": "F545",
+   "issues": [],
+   "kind": "game",
+   "status": "open",
+   "summary": "Saving over a game showed a box that the old saved game could not be removed. The cause is not known yet and may be the same as for the game.cfg box.",
+   "version": "0.8.9"
   }
  ],
  "fixed_per_release": [
@@ -5227,8 +5257,8 @@
  ],
  "totals": {
   "fixed": 380,
-  "found": 393,
-  "open": 13,
+  "found": 396,
+  "open": 16,
   "test_tool": 54,
   "turbo_only": 0
  },
