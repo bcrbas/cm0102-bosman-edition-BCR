@@ -4639,6 +4639,30 @@
    "version": "0.8.6"
   },
   {
+   "fixed_in": "",
+   "found": "2026-12-17",
+   "id": "F539",
+   "issues": [
+    283
+   ],
+   "kind": "game",
+   "status": "open",
+   "summary": "From 2009 the game may still invite your club to the Intertoto Cup each April, although the cup is not held. A fix is made but not yet shown in a game.",
+   "version": "0.8.3"
+  },
+  {
+   "fixed_in": "",
+   "found": "2026-12-17",
+   "id": "F540",
+   "issues": [
+    287
+   ],
+   "kind": "game",
+   "status": "open",
+   "summary": "A saved game showed an error box on loading. The cause is not known yet and needs the save.",
+   "version": "0.8.6"
+  },
+  {
    "fixed_in": "0.8.10",
    "found": "2026-12-17",
    "id": "F541",
@@ -5193,8 +5217,8 @@
  ],
  "totals": {
   "fixed": 379,
-  "found": 390,
-  "open": 11,
+  "found": 392,
+  "open": 13,
   "test_tool": 54,
   "turbo_only": 0
  },

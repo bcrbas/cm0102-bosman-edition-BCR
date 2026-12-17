@@ -4,7 +4,11 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 
 ## 0.8.10 (pre-release)
 
+<<<<<<< HEAD
 - Real new players: the players of Serbia, Montenegro and Kosovo now join in the season of their entry. The game renames Yugoslavia to Serbia and Montenegro and later to Serbia, and the list did not know these names, so they were left out or came up to two seasons late (F541).
+=======
+- The daily call that sends the Intertoto Cup invitation has no check that the cup is held. With changing rules on, it now sends none from 2009 on. Found by reading the code and not yet shown in a run (issue 283, F539).
+>>>>>>> claude/0810-triage
 
 ## 0.8.9 (pre-release)
 

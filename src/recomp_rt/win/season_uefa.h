@@ -204,6 +204,9 @@ uint32_t season_uefa_uc_qual_table(uint32_t uc, uint32_t rec, int *rounds);
 int season_uefa_uc_direct_first(uint32_t uc);
 void season_uefa_uc_fill_drops(uint32_t uc);
 int season_uefa_report_clubs(uint32_t obj);
+
+/* 1 when the row of the game year has no Intertoto Cup (season_uefa_qual.c). */
+int season_uefa_intertoto_not_held(void);
 /* Slice 33 (issue 68): the Champions Path ties of round r of the Champions League cl when round r has two paths,
  * else 0. */
 int season_uefa_cl_path_ties(uint32_t cl, int r);
