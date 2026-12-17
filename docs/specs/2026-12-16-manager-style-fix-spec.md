@@ -129,8 +129,10 @@ Blocked by: 2
 Delivers: the Repair button gives every computer-run club's current manager a fitting style once, as settled in Q689.
 Merge danger: two-way door. Blast radius: a running game's managers, once, only on the player's Yes.
 - [ ] A 2035 save: after Repair, the English league managers' mean Attacking is near the 2001 level and researched
-      styles are unchanged
-- [ ] The button follows Q689 in a save that already ran the Positioning repair
+      styles are unchanged. Not met: 9.68 to 10.05 (2001: 12.16); researched styles unchanged. The rule copies the
+      values of a random staff record, whose mean is 10.2 in 2001 and in 2035; the 2001 level comes from researched
+      managers. Open for a decision.
+- [x] The button follows Q689 in a save that already ran the Positioning repair
 
 ### 4. Long games, note and changelog
 Blocked by: 2 (3 for the repair check)
