@@ -989,8 +989,28 @@ RT_WRAP(008c7560, player_needs_work_permit)
 void o_008c7950(void);
 RT_WRAP(008c7950, is_work_permit_granted)
 {
-    uint32_t ret = rd32(g_mem, cpu.esp);
+    uint32_t ret = rd32(g_mem, cpu.esp), player = rd32(g_mem, cpu.esp + 4), buy_nation = rd32(g_mem, cpu.esp + 8);
     o_008c7950();
+    /* RECOMP_PERMIT_STATS=1 (test only): one line for each decision of a signing, for the counts of
+     * tests/seasons/permit_brexit_run.py. The player's own club (+0x39) tells if he already plays in the UK. */
+    if (!rt_unwinding && ret == rt_site_permit_decide && getenv("RECOMP_PERMIT_STATS") && readable(player)) {
+        uint32_t own = rd32(g_mem, player + 0x39u);
+        const char *own_nation = readable(own) ? uk_permit_nation(own) : NULL, *buy = "other";
+        const char *n0 = nationality_of(player, 0);
+        if (readable(buy_nation)) {
+            int32_t id = (int32_t)rd32(g_mem, buy_nation);
+            for (int i = 0; i < 4; i++)
+                if (id == nation_id_of(uk_names[i])) buy = uk_names[i];
+        }
+        uint32_t answer = cpu.eax & 0xffu, args[2] = {player, 0};
+        Cpu saved = cpu;
+        uint32_t eu = rt_callback(IS_EU, 2, args) & 0xffu;
+        if (rt_unwinding) return;
+        cpu = saved;
+        fprintf(stderr, "recomp: permit stats: year %d buyer %s %s nationality %s own club %s answer %u\n",
+                (int)(int16_t)rd16(g_mem, GAME_DATE + 2), buy, eu ? "EU" : "non-EU", n0 ? n0 : "-",
+                own_nation ? own_nation : "not UK", answer);
+    }
     if (!rt_unwinding && log_on() && ret == rt_site_permit_decide) {
         static unsigned shown[2];
         int after = (int16_t)rd16(g_mem, GAME_DATE + 2) >= brexit_year();

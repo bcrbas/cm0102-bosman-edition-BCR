@@ -136,9 +136,9 @@ td.st.turbo-only { color: var(--muted); }
     <h1 class="bar" id="title">Fault <em>tracker</em></h1>
     <p class="lead">Every fault we know of in the Bosman Edition, from the first release on, and the release that fixed it.</p>
     <div class="stats">
-      <div><b>396</b><span>faults found</span></div>
+      <div><b>397</b><span>faults found</span></div>
       <div><b>380</b><span>fixed</span></div>
-      <div><b>16</b><span>open</span></div>
+      <div><b>17</b><span>open</span></div>
     </div>
     <p class="updated">Last change to the list: 17 December 2026.</p>
   </div>
@@ -184,6 +184,7 @@ td.st.turbo-only { color: var(--muted); }
 <li><p>A fixture showed &quot;fix_man..cpp 3272&quot; because a match had no home or away team. The cause is not found.</p><p class="meta">F068, date not recorded, in 0.7.3</p></li>
 <li><p>A Copa Merconorte group game showed &quot;Database..cpp 13471&quot; because the home club was missing, probably an MLS club the game could not find.</p><p class="meta">F067, date not recorded, in 0.7.2</p></li>
 <li><p>An error box &quot;Database..cpp 17353&quot; came during transfer news because a player had a contract but no club. The cause is not proved.</p><p class="meta">F018, date not recorded, in 0.7.2</p></li>
+<li><p>The Brexit rule refuses most EU players, also those who already play in the UK. Looked at in 0.8.10. Not changed yet: it needs a decision on how to follow the real settled status exemption.</p><p class="meta">F546, found 17 December 2026, in 0.8.9</p></li>
 <li><p>Saving over a game showed a box that the old saved game could not be removed. The cause is not known yet and may be the same as for the game.cfg box.</p><p class="meta">F545, found 17 December 2026, in 0.8.9</p></li>
 <li><p>Saving over a game showed a box that hall_of_fame.bin is not writable. The cause is not known yet and may be the same as for the game.cfg box.</p><p class="meta">F544, found 17 December 2026, in 0.8.9</p></li>
 <li><p>A 0.8.6 save showed two error boxes on loading and then loaded. The cause is not known yet. It looks like a game.cfg file in the user folder that the game could not write.</p><p class="meta">F543, found 17 December 2026, in 0.8.9</p></li>
@@ -238,6 +239,7 @@ td.st.turbo-only { color: var(--muted); }
     <table>
       <thead><tr><th scope="col">Id</th><th scope="col">Found</th><th scope="col">What happened</th><th scope="col">Found in</th><th scope="col">Status</th><th scope="col">Fixed in</th><th scope="col">Issue</th></tr></thead>
       <tbody data-rows>
+<tr data-status="open" data-text="f546 the brexit rule refuses most eu players, also those who already play in the uk. looked at in 0.8.10. not changed yet: it needs a decision on how to follow the real settled status exemption. 0.8.9 "><td class="id">F546</td><td class="when" data-label="Found">2026-12-17</td><td class="what">The Brexit rule refuses most EU players, also those who already play in the UK. Looked at in 0.8.10. Not changed yet: it needs a decision on how to follow the real settled status exemption.</td><td class="ver" data-label="Found in">0.8.9</td><td class="st open" data-label="Status">Open</td><td class="ver" data-label="Fixed in">&nbsp;</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
 <tr data-status="open" data-text="f545 saving over a game showed a box that the old saved game could not be removed. the cause is not known yet and may be the same as for the game.cfg box. 0.8.9 "><td class="id">F545</td><td class="when" data-label="Found">2026-12-17</td><td class="what">Saving over a game showed a box that the old saved game could not be removed. The cause is not known yet and may be the same as for the game.cfg box.</td><td class="ver" data-label="Found in">0.8.9</td><td class="st open" data-label="Status">Open</td><td class="ver" data-label="Fixed in">&nbsp;</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
 <tr data-status="open" data-text="f544 saving over a game showed a box that hall_of_fame.bin is not writable. the cause is not known yet and may be the same as for the game.cfg box. 0.8.9 "><td class="id">F544</td><td class="when" data-label="Found">2026-12-17</td><td class="what">Saving over a game showed a box that hall_of_fame.bin is not writable. The cause is not known yet and may be the same as for the game.cfg box.</td><td class="ver" data-label="Found in">0.8.9</td><td class="st open" data-label="Status">Open</td><td class="ver" data-label="Fixed in">&nbsp;</td><td class="iss" data-label="Issue">&nbsp;</td></tr>
 <tr data-status="open" data-text="f543 a 0.8.6 save showed two error boxes on loading and then loaded. the cause is not known yet. it looks like a game.cfg file in the user folder that the game could not write. 0.8.9 "><td class="id">F543</td><td class="when" data-label="Found">2026-12-17</td><td class="what">A 0.8.6 save showed two error boxes on loading and then loaded. The cause is not known yet. It looks like a game.cfg file in the user folder that the game could not write.</td><td class="ver" data-label="Found in">0.8.9</td><td class="st open" data-label="Status">Open</td><td class="ver" data-label="Fixed in">&nbsp;</td><td class="iss" data-label="Issue">&nbsp;</td></tr>

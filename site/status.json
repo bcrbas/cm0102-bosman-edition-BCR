@@ -4711,6 +4711,16 @@
    "status": "open",
    "summary": "Saving over a game showed a box that the old saved game could not be removed. The cause is not known yet and may be the same as for the game.cfg box.",
    "version": "0.8.9"
+  },
+  {
+   "fixed_in": "",
+   "found": "2026-12-17",
+   "id": "F546",
+   "issues": [],
+   "kind": "game",
+   "status": "open",
+   "summary": "The Brexit rule refuses most EU players, also those who already play in the UK. Looked at in 0.8.10. Not changed yet: it needs a decision on how to follow the real settled status exemption.",
+   "version": "0.8.9"
   }
  ],
  "fixed_per_release": [
@@ -5257,8 +5267,8 @@
  ],
  "totals": {
   "fixed": 380,
-  "found": 396,
-  "open": 16,
+  "found": 397,
+  "open": 17,
   "test_tool": 54,
   "turbo_only": 0
  },
