@@ -79,7 +79,7 @@
     X(REAL_PLAYERS,         41, 2, "real_new_players",        "off|on", 1, "Real new players", \
       "When an old player retires, a real player takes the place of the new player that the game makes, and joins his real first club, or a club of his nation if that one has 50 players.") \
     X(LONG_GAME_REPAIR,     42, 2, "long_game_repair",        "off|on", 1, "Long game repair (Positioning)", \
-      "In a game that you play on your own computer, the Repair button puts the Positioning of every player back to the range of a new game. Save a copy first. A new game never starts with it on.") \
+      "In a game on your own computer, Repair puts every player's Positioning back to the range of a new game. With the manager style fix on, it also gives computer clubs' managers a fitting style.") \
     X(REGEN_FRESH_SKILLS,   43, 2, "regen_fresh_skills",      "off|on", 1, "Fresh skills for regens", \
       "A new player gets Anticipation and Decisions from the range of a new game for his age, and a goalkeeper also Reflexes and Handling. Without it these drift each generation.") \
     X(JOBS_ABROAD,          50, 3, "easier_jobs_abroad",      "off|on", 1, "Easier jobs abroad", \
