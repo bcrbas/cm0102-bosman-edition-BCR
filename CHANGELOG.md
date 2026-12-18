@@ -14,6 +14,10 @@ This release fixes bugs in new games and adds a check that helps to find a missi
 - The game checks every league table at the end of new-game setup and on the first day of each season. If a row is empty or a club has no row, it writes the division, the club numbers and your settings to league-table-check.txt in the save folder. It changes nothing in the game. This helps to find why one reported Ligue 1 table had no row for Angers.
 - For the Bosman Editor: the game reads the squad and foreign player rules from a format file (`formats.tsv`), the schema of the game lists the names that loading a game needs, and a `.lng` language file is fitted again when names differ at an equal count. These changes do not alter a game that plays the same clicks.
 
+## Next release
+
+- `manager_style_fix` (off), on the Rules tab, row Managers keep a style that fits their club. When a computer-run club appoints a manager, he takes the Attacking, Directness and Pressing of a manager who ran a club of the same standing on the first day of the game, unless the database gives his own. With the option on, the Repair button gives every computer-run club's current manager such a style once. Without it, the English league managers become less attacking as the real managers of 2001 retire, and their clubs give fewer attacking instructions. In four long games to 2050 the option kept their Attacking near the 2001 level and gave about 0.07 more goals a match from 2010 on, about 40% of the early fall. Goals still fall after 2037 with it (issue 289).
+
 ## 0.8.9 (pre-release)
 
 This release fixes bugs, among them a squad numbers screen that locked the game, computer clubs that stopped signing players and error boxes in some new games.

@@ -51,6 +51,7 @@ void o_0069d1b0(void)           /* a home manager scores 900, a foreign one 100;
 }
 void o_00544820(void) { cpu.eax = (g_mem[rd32(g_mem, rt_arg(0) + 0x53) + 0x11c] & 2) != 0; }
 void o_00826f20(void) { }
+void style_fix_seen(uint32_t club, uint32_t old, const char *where) { (void)club; (void)old; (void)where; }
 void o_0069ebc0(void)           /* the demotion of the old club's nation */
 {
     uint32_t old = rd32(g_mem, rt_arg(1) + 0x39);

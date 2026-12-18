@@ -65,7 +65,7 @@ static void head(uint8_t *d, uint32_t version, uint32_t length)
 static void ids(void)
 {
     int seen[RULE_IDS] = {0};
-    CHECK(rule_row_count == 44);
+    CHECK(rule_row_count == 45);
     for (int i = 0; i < rule_row_count; i++) {
         const RuleRow *r = &rule_rows[i];
         CHECK(r->id > 0 && r->id < RULE_IDS && !seen[r->id]);
@@ -75,6 +75,7 @@ static void ids(void)
         CHECK(r->first >= 1 && r->first + rule_words(r) - 2 < 256);
         seen[r->id] = 1;
         for (int k = 0; k < i; k++) CHECK(strcmp(r->key, rule_rows[k].key));
+        CHECK(r->id != RULE_MARK_STYLE_REFILL);           /* a mark, never a row */
     }
     /* The ids of the save: fixed for ever. */
     CHECK(RULE_NO_UNPROTECTED == 1 && RULE_HIDE_BIDS == 2 && RULE_NO_FOREIGN_LIMITS == 3 && RULE_NO_WORK_PERMITS == 4 &&
@@ -89,13 +90,15 @@ static void ids(void)
           RULE_NO_POSITION_COMPLAINTS == 40 && RULE_REAL_PLAYERS == 41 && RULE_LONG_GAME_REPAIR == 42 &&
           RULE_REGEN_FRESH_SKILLS == 43);
     CHECK(RULE_JOBS_ABROAD == 50 && RULE_POTENTIAL_GROWS == 51 && RULE_MANAGE_ANY_TEAM == 52 &&
+          RULE_MANAGER_STYLE_FIX == 90 &&
           RULE_CREATIVITY_MARKING == 60 && RULE_FITNESS == 61 && RULE_KEEPERS == 62 && RULE_INFLATION == 70 &&
           RULE_FIRST_SEASON_TICKETS == 71);
     CHECK(RULE_HOLIDAY_RETURN_DATE == 80 && RULE_HOLIDAY_SELL_LISTED == 81 && RULE_HOLIDAY_KEEP_SQUAD == 82 &&
           RULE_HOLIDAY_NATIONAL == 83);
-    CHECK(!seen[84] && rule_rows[43].heading == 6 && !strcmp(rule_headings[6], "Holiday"));
+    CHECK(!seen[84] && rule_rows[44].heading == 6 && !strcmp(rule_headings[6], "Holiday"));
     CHECK(!seen[24]);                           /* reserved */
-    CHECK(!strcmp(rule_rows[39].key, "first_season_tickets") && rule_rows[39].heading == rule_rows[38].heading);
+    CHECK(!strcmp(rule_rows[40].key, "first_season_tickets") && rule_rows[40].heading == rule_rows[39].heading);
+    CHECK(!strcmp(rule_rows[35].key, "manager_style_fix") && rule_rows[35].heading == 3);
     CHECK(!strcmp(rule_rows[12].key, "scout_role_offers") && rule_rows[12].heading == 0);
 }
 
@@ -120,10 +123,13 @@ static void new_games(void)
     /* The option of the next game does not change the game that runs. */
     CHECK(options_set(OPT_RULE_MORE_LOANS, "2") == 1 && options_set(OPT_RULE_FITNESS, "on") == 1);
     CHECK(rule_value(RULE_MORE_LOANS) == 9 && !rule_on(RULE_FITNESS) && rule_data_value(RULE_MORE_LOANS) == 9);
-    /* Long game repair is the one rule option that goes on in a running game, and only on. */
+    /* Long game repair goes on in a running game, and only on (as does the manager style fix, below). */
     CHECK(!rules_switch_on(RULE_FITNESS) && !rule_on(RULE_FITNESS));
     CHECK(!rule_on(RULE_LONG_GAME_REPAIR) && rules_switch_on(RULE_LONG_GAME_REPAIR) && rule_on(RULE_LONG_GAME_REPAIR));
     CHECK(!rules_switch_on(RULE_LONG_GAME_REPAIR));     /* already on */
+    /* The manager style fix also goes on in a running game (issue 289, Q687). */
+    CHECK(!rule_on(RULE_MANAGER_STYLE_FIX) && rules_switch_on(RULE_MANAGER_STYLE_FIX) && rule_on(RULE_MANAGER_STYLE_FIX));
+    CHECK(!rules_switch_on(RULE_MANAGER_STYLE_FIX));
     rules_reset();
     CHECK(!rule_on(RULE_LONG_GAME_REPAIR) && !rules_switch_on(RULE_LONG_GAME_REPAIR));   /* no game */
     /* Its settings.txt line does nothing: a new game always starts with it off. */
@@ -275,6 +281,30 @@ static void saves(uint32_t version)
     rules_reset();
 }
 
+/* The mark of the style refill of Repair (issue 289 slice 3, Q689): a byte of the part with no row. */
+static void repair_marks(void)
+{
+    rules_reset();
+    CHECK(!rules_mark(RULE_MARK_STYLE_REFILL) && !rules_set_mark(RULE_MARK_STYLE_REFILL));   /* no game */
+    rules_new_game(0);
+    CHECK(!rules_mark(RULE_MARK_STYLE_REFILL));
+    CHECK(!rules_set_mark(RULE_FITNESS) && !rule_on(RULE_FITNESS));     /* a row is no mark */
+    CHECK(rules_set_mark(RULE_MARK_STYLE_REFILL) && rules_mark(RULE_MARK_STYLE_REFILL));
+    CHECK(!rules_set_mark(RULE_MARK_STYLE_REFILL));                     /* once */
+    CHECK(!rule_on(RULE_MARK_STYLE_REFILL) && rules_part_needed());
+    CHECK(RULE_MARK_STYLE_REFILL != 127);              /* 127 stands for an unknown id in saves() */
+    CHECK(rules_write(save) == 0);
+    rules_reset();
+    RuleSet set;
+    CHECK(rules_read(save, &set) == 1 && set.value[RULE_MARK_STYLE_REFILL] == 1);
+    rules_take(&set);
+    CHECK(rules_mark(RULE_MARK_STYLE_REFILL) && !rule_on(RULE_MARK_STYLE_REFILL));
+    rules_new_game(0);                                                  /* a new game has no mark */
+    CHECK(!rules_mark(RULE_MARK_STYLE_REFILL));
+    rules_reset();
+    unlink(save);
+}
+
 int main(void)
 {
     snprintf(dir, sizeof dir, "%s/rules_test_XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
@@ -285,6 +315,8 @@ int main(void)
     ids();
     new_games();
     for (uint32_t version = 1; version <= 4; version++) saves(version);
+    container(save, 1);
+    repair_marks();
     unlink(save);
     unlink(settings);
     rmdir(dir);

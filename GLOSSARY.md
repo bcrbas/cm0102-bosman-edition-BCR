@@ -311,7 +311,7 @@ The new young player who takes over the record of a player who retires. He keeps
 _Avoid_: newgen, wonderkid, replacement player
 
 **Long game repair**:
-The rule option, and the Repair button on the Rules tab, that puts the Positioning of every player of a running game back to the range of a new game. It is the one rule option that a running game can switch on, once.
+The rule option, and the Repair button on the Rules tab, that puts the Positioning of every player of a running game back to the range of a new game. With the manager style fix on, the same button also gives every computer-run club's manager a style that fits his club, unless his style is researched.
 _Avoid_: reset, fix button
 
 **Fresh skills**:
@@ -455,6 +455,24 @@ _Avoid_: season block, save field, header
 **Merged part**:
 A part of a saved game that holds all temporary files of one type, such as every `fixtures_<year>.tmp`. Its name is the type with `.parts` at the end, such as `fixtures_#.tmp.parts`. A type with one file stays a part of its own.
 _Avoid_: pack, bundle, archive part
+
+### Staff
+
+**Manager style**:
+A manager's view of how his team should play: Attacking, Directness, Pressing and Motivating, each 1 to 20. A computer-run club's tactics and player instructions follow it.
+_Avoid_: tactics (for the manager's attributes), mentality
+
+**Researched style**:
+A style value that the database gives for a person. Most staff have none, and the game fills their style when it loads the database, from the standing of the club they work at.
+_Avoid_: real style, database style
+
+**Manager style fix**:
+The rule option `manager_style_fix`. When a computer-run club appoints a manager, each of his Attacking, Directness and Pressing that is not researched gets the value of one manager of the first-day list, drawn at random from clubs of the same reputation band, or of the nearest band with managers. It aims to keep clubs' managers as attacking as they are in 2001.
+_Avoid_: style reset, attacking fix
+
+**First-day list**:
+The reputation band and the Attacking, Directness and Pressing of each club's manager when a new game starts. A band is 1000 of club reputation, with 9000 and over in one band. A save without the list takes the researched managers of the database files.
+_Avoid_: 2001 managers, style pool
 
 ### Options and features
 
