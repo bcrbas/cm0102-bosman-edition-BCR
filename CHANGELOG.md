@@ -4,6 +4,8 @@ CM 01/02 Bosman Edition uses semantic versioning. A patch release (0.1.1) fixes 
 
 ## 0.8.10 (pre-release)
 
+This release fixes bugs in new games and adds a check that helps to find a missing league table row.
+
 - After the Brexit rule of 1 January 2021 (changing rules on), an EU player who already plays at a club in England, Scotland, Wales or Northern Ireland needs no work permit to sign for another UK club. Before, he went to the old permit decision and most were refused (60 of 62 decisions for Scottish clubs in a test from October 2026). An EU player from abroad still needs the permit (fault F546).
 - A league that missed its season change is a year late, and its next fixtures were made in the past and squeezed into three weeks of June and July (the reported French leagues of a game with the empty table row, F542). The league now starts its next season on the right dates. A save that has already made the squeezed season keeps it, and the league goes on normally from the next season change.
 - One report of two error boxes "game_config..cpp 900" when a 0.8.6 save loads. The box means the game could not write game.cfg. No run reproduced it, so the cause is open. The game now writes the failed file and the system error to its log, so the next report names the cause (F543). The same holds for a failed delete or rename of a file, after the same reporter saw the boxes "hall_of_fame.bin is writable" and "Setup..cpp 11431" when saving over a game (F544, F545).
