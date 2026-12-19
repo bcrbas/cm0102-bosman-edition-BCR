@@ -503,11 +503,6 @@ int style_db_fits(const StyleDbScore *s)
            (uint64_t)s->agree * 100 >= (uint64_t)STYLE_DB_MIN_PERCENT * s->compared;
 }
 
-int style_db_sure(const StyleDbScore *s)
-{
-    return style_db_fits(s) && (uint64_t)s->agree * 100 >= (uint64_t)STYLE_DB_SURE_PERCENT * s->compared;
-}
-
 int style_db_better(const StyleDbScore *a, const StyleDbScore *b)
 {
     if (!style_db_fits(a)) return 0;

@@ -311,14 +311,14 @@ static void test_choose(void)
 {
     /* start.sav with settings.txt on October 2026: the game's Data, November 2007, December 2025. */
     StyleDbScore start[4] = {{434, 59}, {957, 932}, {938, 779}, {492, 84}};
-    CHECK(!style_db_fits(&start[0]) && style_db_fits(&start[1]) && style_db_sure(&start[1]));
-    CHECK(style_db_fits(&start[2]) && !style_db_sure(&start[2]) && !style_db_fits(&start[3]));
+    CHECK(!style_db_fits(&start[0]) && style_db_fits(&start[1]));
+    CHECK(style_db_fits(&start[2]) && !style_db_fits(&start[3]));
     CHECK(style_db_choose(start, 4) == 1);
     /* issue207-2030.sav (a December 2025 game) with settings.txt on 3.9.68: Data, November 2007, December 2025,
      * October 2026. */
     StyleDbScore dec25[4] = {{329, 60}, {411, 73}, {8814, 8578}, {8276, 6481}};
     CHECK(style_db_choose(dec25, 4) == 2);
-    /* The database of settings.txt keeps a tie; the right one need not be sure (a 3.9.68 game in 2030: 39 of 60). */
+    /* The database of settings.txt keeps a tie; the right one need not score high (a 3.9.68 game in 2030: 39 of 60). */
     StyleDbScore tie[3] = {{100, 90}, {200, 180}, {60, 39}};
     CHECK(style_db_choose(tie, 3) == 0 && style_db_choose(tie + 2, 1) == 0);
     /* A game from 2001 in 2035: 32 values of Data, the people of the files are gone. None fits. */
@@ -329,7 +329,6 @@ static void test_choose(void)
     CHECK(!style_db_fits(&edge[0]) && !style_db_fits(&edge[1]) && style_db_fits(&edge[2]) && !style_db_fits(&edge[3]));
     CHECK(style_db_choose(edge, 4) == 2 && style_db_choose(edge, 0) == -1);
     StyleDbScore sure[2] = {{100, 95}, {100, 94}};
-    CHECK(style_db_sure(&sure[0]) && !style_db_sure(&sure[1]));
     CHECK(style_db_better(&sure[0], &sure[1]) && !style_db_better(&sure[1], &sure[0]) &&
           !style_db_better(&sure[0], &sure[0]));
     CHECK(style_db_better(&edge[2], &edge[0]) && !style_db_better(&edge[0], &edge[2]));

@@ -96,20 +96,19 @@ void style_db_free(StyleDb *db);
  * save holds unchanged. Measured on the saves of test-fixtures against 56 databases (run-logs/0811-style-db):
  * - the database of the save scores 65% to 98% while 30 or more values compare (start.sav 97.4% of 957 values; a
  *   3.9.68 game from 2001 in 2025 89.1% of 175, in 2030 65.0% of 60; 25 seasons after an October 2021 start 75.0%);
- * - a database of another era scores 4% to 54%; a database made from the same data, for example 3.9.60 or
+ * - a database of another era mostly scores lower, but some reach half; a database made from the same data, for example 3.9.60 or
  *   October 2003 for a 3.9.68 save, scores up to 96.9%, always below the database of the save;
  * - some 30 seasons after the start few people of the files are left (a game from 2001 in 2035: 32 values, 28.1%; in 2052: 5.8%),
  *   and no database scores above 11%.
- * So a database fits when 30 or more values compare and half of them agree, and the one with the highest share wins. */
+ * So a database fits when 30 or more values compare and half of them agree, and the one with the highest share wins.
+ * Every candidate is read: a database made from the same data can score nearly as high as the database of the save. */
 #define STYLE_DB_MIN_COMPARED 30u
 #define STYLE_DB_MIN_PERCENT 50u
-#define STYLE_DB_SURE_PERCENT 95u      /* the database of settings.txt at this share: the others are not read */
 typedef struct { uint32_t compared, agree; } StyleDbScore;
 /* Adds the person (names of STYLE_NAME bytes, day of birth, his non-player record of the save) to the score. */
 void style_db_score(const StyleDb *db, const uint8_t *first, const uint8_t *second, int16_t day,
                     const uint8_t *record, StyleDbScore *score);
 int style_db_fits(const StyleDbScore *s);
-int style_db_sure(const StyleDbScore *s);
 /* 1 when a fits and has a higher share than b, or b does not fit. */
 int style_db_better(const StyleDbScore *a, const StyleDbScore *b);
 /* The fitting score with the highest share, the first of equal shares; -1 when none fits. */

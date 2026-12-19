@@ -156,7 +156,7 @@ static int candidates(char dirs[][1100], const char *data)
     HostDir *d = host_opendir(win_game_dir);
     const char *e;
     while (d && (e = host_readdir(d)))
-        for (int v = 0; v < 2; v++)
+        for (int v = 0; v < 2 && n < CANDIDATES; v++)
             if (!strcasecmp(e, versions[v])) snprintf(dirs[n++], 1100, "%s/%s", win_game_dir, e);
     if (d) host_closedir(d);
     static char names[DBFOLDER_MAX][DBFOLDER_NAME];
@@ -183,7 +183,8 @@ static char data_real[1100];         /* the game's Data, as candidates() writes 
 static const char *last_part(const char *path)
 {
     if (!strcmp(path, data_real)) return "the game's Data";
-    const char *s = strrchr(path, '/');
+    const char *s = strrchr(path, '/'), *b = strrchr(path, '\\');
+    if (b && (!s || b > s)) s = b;
     return s && s[1] ? s + 1 : path;
 }
 
@@ -216,7 +217,6 @@ static StyleDb *database_of_game(const char *data, char *chosen, size_t room, ch
         } else if (db != first) {
             style_db_free(db);
         }
-        if (i == 0 && style_db_sure(&sc)) break;        /* the database of the save: the others need not be read */
     }
     if (best) {
         if (first && first != best) style_db_free(first);
