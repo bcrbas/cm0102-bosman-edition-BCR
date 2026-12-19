@@ -19,3 +19,38 @@ build-*/
 
 # Claude workflow files (skills, hooks, settings) live outside the repo.
 .claude/
+
+# Windows native build outputs
+*.exe
+*.dll
+*.obj
+*.lib
+*.pdb
+*.ilk
+*.exp
+*.res
+
+# Original game assets, saves and clean-file staging (never commit)
+*.iso
+*.sav
+clean-*/
+
+# Profiling, PGO and local test/benchmark logs
+*.profraw
+*.profdata
+*.gcda
+*.gcno
+perf.data*
+run-logs/
+
+# Local secrets and Wrangler env vars
+.env
+.env.*
+.dev.vars
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local git worktrees
+.worktrees/
