@@ -60,7 +60,7 @@ def runtime_symbols(sources):
     """The functions and imports that the runtime replaces, from its RT_REPLACE and RT_IMPORT lines."""
     replaced, imports, wrapped = {}, set(), {}
     for path in sources:
-        text = open(path).read()
+        text = open(path, encoding="utf-8").read()
         for m in re.finditer(r"^RT_REPLACE\(([0-9a-f]{8}),\s*(\w+)\)", text, re.M):
             replaced[int(m.group(1), 16)] = m.group(2)
         for m in re.finditer(r"^RT_WRAP\(([0-9a-f]{8}),\s*(\w+)\)", text, re.M):
@@ -134,6 +134,7 @@ def main(argv):
     ap.add_argument("--no-follow", action="store_true")
     ap.add_argument("--compile")
     ap.add_argument("--runtime", action="append", default=[])
+    ap.add_argument("--runtime-list", help="a file listing extra runtime C files, one per line")
     ap.add_argument("--shards", type=int, default=0)
     ap.add_argument("--stamp", help="a file to touch when the run ends (for a build system)")
     ap.add_argument("--opt", default="-O1")
@@ -150,7 +151,11 @@ def main(argv):
     entries = [int(x, 16) for x in args.entries.split(",") if x]
     if args.all:
         entries += known
-    sources = runtime_sources(args.runtime)
+    runtime_extra = list(args.runtime)
+    if args.runtime_list:
+        with open(args.runtime_list, encoding="utf-8") as f:
+            runtime_extra.extend(line.strip() for line in f if line.strip())
+    sources = runtime_sources(runtime_extra)
     replaced, imported, wrapped = runtime_symbols(sources)
     # Function boundaries: the known list and the given entries. Entries found below (data pointers,
     # callbacks, resume points) are translated too, but do not cut the function they lie in.

@@ -210,7 +210,7 @@ file(GLOB FORMAT_SHAPES_INPUTS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/docs/resea
     "${CMAKE_SOURCE_DIR}/docs/research/2026-11-13-league-meetings.tsv")
 add_custom_command(
     OUTPUT "${CMAKE_BINARY_DIR}/seasons/season_format_shapes.c"
-    COMMAND python3 -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_format_table.py"
+    COMMAND python3 -I -X utf8 "${CMAKE_SOURCE_DIR}/tools/seasons/make_format_table.py"
         --shapes-c "${CMAKE_BINARY_DIR}/seasons/season_format_shapes.c"
     DEPENDS ${FORMAT_SHAPES_INPUTS}
     COMMENT "Making the league rows of the format check"
@@ -1261,13 +1261,13 @@ if(EXISTS "${CM0102_EXE}")
     if(RECOMP_COVERAGE_BUILD)
         list(APPEND RECOMP_RUNTIME_ARGS --coverage)
     endif()
-    foreach(f ${RECOMP_WIN})
-        list(APPEND RECOMP_RUNTIME_ARGS --runtime "${f}")
-    endforeach()
+    string(JOIN "\n" RECOMP_RUNTIME_LIST ${RECOMP_WIN})
+    file(GENERATE OUTPUT "${RECOMP_OUT}/runtime_files.txt" CONTENT "${RECOMP_RUNTIME_LIST}\n")
+    list(APPEND RECOMP_RUNTIME_ARGS --runtime-list "${RECOMP_OUT}/runtime_files.txt")
     add_custom_command(
         OUTPUT "${RECOMP_OUT}/recomp.stamp"
         BYPRODUCTS ${RECOMP_GEN}
-        COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tools/recomp/recomp.py"
+        COMMAND "${RECOMP_PYTHON}" -I -X utf8 "${CMAKE_SOURCE_DIR}/tools/recomp/recomp.py"
             --exe "${CM0102_EXE}" --out "${RECOMP_OUT}"
             --functions "${CMAKE_SOURCE_DIR}/tools/recomp/functions.txt" --all --entries 0x947a13
             --shards ${RECOMP_SHARDS} ${RECOMP_RUNTIME_ARGS} --stamp "${RECOMP_OUT}/recomp.stamp"
@@ -1281,7 +1281,7 @@ if(EXISTS "${CM0102_EXE}")
     set(NATIVE_TR_OUT "${RECOMP_OUT}/native/nmatch_pass.c")
     add_custom_command(
         OUTPUT "${NATIVE_TR_OUT}"
-        COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tools/native/native_tr.py" --gen "${RECOMP_OUT}/gen"
+        COMMAND "${RECOMP_PYTHON}" -I -X utf8 "${CMAKE_SOURCE_DIR}/tools/native/native_tr.py" --gen "${RECOMP_OUT}/gen"
             --set "${CMAKE_SOURCE_DIR}/src/recomp_rt/win/native_set.h"
             --list "${CMAKE_SOURCE_DIR}/tools/native/nmatch_pass.txt" --out "${NATIVE_TR_OUT}"
         DEPENDS "${RECOMP_OUT}/recomp.stamp" "${CMAKE_SOURCE_DIR}/tools/native/native_tr.py"
@@ -1382,7 +1382,7 @@ if(EXISTS "${CM0102_EXE}")
     # 0.6.0 slice 11c: the build stops when the history table is not the one plan.tsv gives, or a row is not valid.
     add_custom_command(
         OUTPUT "${CMAKE_BINARY_DIR}/seasons/history.ok"
-        COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_history_table.py" --check
+        COMMAND "${RECOMP_PYTHON}" -I -X utf8 "${CMAKE_SOURCE_DIR}/tools/seasons/make_history_table.py" --check
             --stamp "${CMAKE_BINARY_DIR}/seasons/history.ok"
         DEPENDS "${CMAKE_SOURCE_DIR}/tools/seasons/make_history_table.py"
             "${CMAKE_SOURCE_DIR}/docs/research/history-0.6.0/plan.tsv"
@@ -1398,7 +1398,7 @@ if(EXISTS "${CM0102_EXE}")
     file(GLOB RULES_PARTS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/docs/research/rules-0.6.0/*.tsv")
     add_custom_command(
         OUTPUT "${CMAKE_BINARY_DIR}/seasons/comp_classes.c"
-        COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_comp_classes.py"
+        COMMAND "${RECOMP_PYTHON}" -I -X utf8 "${CMAKE_SOURCE_DIR}/tools/seasons/make_comp_classes.py"
             --exe "${CM0102_EXE}" --out "${CMAKE_BINARY_DIR}/seasons/comp_classes.c"
         DEPENDS "${CMAKE_SOURCE_DIR}/tools/seasons/make_comp_classes.py" "${CMAKE_SOURCE_DIR}/tools/recomp/pe.py"
             "${CMAKE_SOURCE_DIR}/docs/research/function-map/names.tsv"
@@ -1406,7 +1406,7 @@ if(EXISTS "${CM0102_EXE}")
         VERBATIM)
     add_custom_command(
         OUTPUT "${CMAKE_BINARY_DIR}/seasons/rules.tsv"
-        COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_rules.py"
+        COMMAND "${RECOMP_PYTHON}" -I -X utf8 "${CMAKE_SOURCE_DIR}/tools/seasons/make_rules.py"
             --out "${CMAKE_BINARY_DIR}/seasons/rules.tsv"
         DEPENDS "${CMAKE_SOURCE_DIR}/tools/seasons/make_rules.py" ${RULES_PARTS}
         COMMENT "Making the rules table"
@@ -1415,7 +1415,7 @@ if(EXISTS "${CM0102_EXE}")
     file(GLOB CLUBS_PARTS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/docs/research/rules-0.6.0/*-clubs.tsv")
     add_custom_command(
         OUTPUT "${CMAKE_BINARY_DIR}/seasons/names.tsv"
-        COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_names.py"
+        COMMAND "${RECOMP_PYTHON}" -I -X utf8 "${CMAKE_SOURCE_DIR}/tools/seasons/make_names.py"
             --out "${CMAKE_BINARY_DIR}/seasons/names.tsv"
         DEPENDS "${CMAKE_SOURCE_DIR}/tools/seasons/make_names.py" "${CMAKE_SOURCE_DIR}/tools/seasons/make_rules.py"
             ${RULES_PARTS}
@@ -1423,7 +1423,7 @@ if(EXISTS "${CM0102_EXE}")
         VERBATIM)
     add_custom_command(
         OUTPUT "${CMAKE_BINARY_DIR}/seasons/clubs.tsv"
-        COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_clubs.py"
+        COMMAND "${RECOMP_PYTHON}" -I -X utf8 "${CMAKE_SOURCE_DIR}/tools/seasons/make_clubs.py"
             --out "${CMAKE_BINARY_DIR}/seasons/clubs.tsv"
         DEPENDS "${CMAKE_SOURCE_DIR}/tools/seasons/make_clubs.py" "${CMAKE_SOURCE_DIR}/tools/seasons/make_rules.py"
             ${RULES_PARTS} ${CLUBS_PARTS}
@@ -1433,7 +1433,7 @@ if(EXISTS "${CM0102_EXE}")
     file(GLOB CLUB_RECORDS_PARTS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/docs/research/club-records-0.6.0/*.tsv")
     add_custom_command(
         OUTPUT "${CMAKE_BINARY_DIR}/seasons/club_records.tsv"
-        COMMAND "${RECOMP_PYTHON}" -I "${CMAKE_SOURCE_DIR}/tools/seasons/make_club_records.py"
+        COMMAND "${RECOMP_PYTHON}" -I -X utf8 "${CMAKE_SOURCE_DIR}/tools/seasons/make_club_records.py"
             --out "${CMAKE_BINARY_DIR}/seasons/club_records.tsv"
         DEPENDS "${CMAKE_SOURCE_DIR}/tools/seasons/make_club_records.py" "${CMAKE_SOURCE_DIR}/tools/seasons/make_clubs.py"
             ${RULES_PARTS} ${CLUBS_PARTS} ${CLUB_RECORDS_PARTS}

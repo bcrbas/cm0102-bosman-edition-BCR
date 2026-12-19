@@ -30,6 +30,11 @@
  * which shows only on the start screen. */
 #ifdef _WIN32
 
+#if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0A00
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
+
 #include "update_now.h"
 #include "update_install.h"
 
