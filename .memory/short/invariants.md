@@ -1,0 +1,15 @@
+# Invariants
+
+Protected rules, legal boundaries, and technical contracts that changes must preserve unless explicitly superseded by an authorized ADR.
+
+| ID | Scope | Verifiable Rule | Source | Verification Method | Status |
+|---|---|---|---|---|---|
+| INV-001 | Repository-wide | Never commit any part of the original game: code, data, pictures, logo, or saved games. | `SRC-002`, `SRC-003` ([CONTRIBUTING.md](../../CONTRIBUTING.md)) | `git status` / `git diff` review; clean-files manifest check | `approved` |
+| INV-002 | Base game & speedups | In the base game (2001/02, 3.9.68, changing rules off, all rule options off), no change may alter match results or game decisions (except human/assistant team selection). Applies to every speed step and every option when off. | `SRC-002`, `SRC-003`, `SRC-004` ([docs/TESTING.md](../../docs/TESTING.md)) | `tests/smoke/smoke_run.py --same-save` (byte-for-byte save match); `RECOMP_NATIVE=check` where applicable | `approved` (confirm local exception policy in `OQ-001`) |
+| INV-003 | Recompiler hooks | Hook the original binary only through checked mechanisms in `tools/recomp/` (`callbacks.py`, `callsites.py`) so the build fails if a hooked address no longer matches the original. | `SRC-002`, `SRC-003` | Build verification (`cm0102_recomp`) | `approved` |
+| INV-004 | Function map claims | Names in `docs/research/function-map/` are hints only. Before any spec, research claim, or code change relies on an original function, read that function's code and cite its address. | `SRC-001` ([CLAUDE.md](../../CLAUDE.md)) | Code/doc inspection citing `0x<addr>` | `approved` |
+| INV-005 | Terminology | Use domain terms from `GLOSSARY.md` in code comments and documentation. | `SRC-001`, `SRC-003` | Code/doc review against [GLOSSARY.md](../../GLOSSARY.md) | `approved` |
+| INV-006 | Options contract | Every new feature/option must have a line in `settings.txt` with a default, matching UI/site description, and a test in `tests/options/`. | `SRC-003`, `SRC-005` | `ctest` / `tests/options/` | `approved` |
+| INV-007 | Fault fixes | Fix faults at their root cause and add a regression test/replay + row in `docs/faults/faults.tsv`; a guard that only hides an error box is not a fix. Keep `site/status.json` and `site/status.html` synced if register changes. | `SRC-004`, `SRC-006` | `ctest -R site_dashboard`, replay run | `approved` |
+| INV-008 | Online server privacy & LAN isolation | Cloudflare Worker (`server/`) must keep `observability.enabled = false`, never log IP addresses, never run `wrangler tail`, and no online-server failure may break LAN or VPN play. | `SRC-007` ([server/README.md](../../server/README.md)) | `cd server && npm test` (privacy & sleep tests) | `approved` |
+| INV-009 | Pre-existing local work | Preserve uncommitted local edits (`CMakeLists.txt`, `tools/recomp/recomp.py`) and never run destructive Git operations without explicit authorization. | `SRC-008`, [GOVERNANCE.md](../GOVERNANCE.md) | `git status` / `git diff` inspection | `approved` |

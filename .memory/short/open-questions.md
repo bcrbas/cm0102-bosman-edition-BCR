@@ -1,0 +1,11 @@
+# Open Questions
+
+Tracks unverified gaps and potential conflicts. Resolved items migrate to their canonical owner with a resolution event.
+
+| ID | Type | Question / Gap | Sources Examined | Impact | Priority | Resolver | Status |
+|---|---|---|---|---|---|---|---|
+| OQ-001 | gap | For local Windows optimizations on i9-13900HK, must all optimizations preserve strict `--same-save` byte-for-byte parity (`INV-002`), or are opt-in/non-parity speedups (e.g., turbo-like or approximate modes) also in scope? | `SRC-003`, `SRC-004`, `SRC-011` | Determines whether Phase 3/4 can include non-bit-identical speedups alongside pure parity-preserving optimizations | High | User | `open` |
+| OQ-002 | gap | What compiler/toolchain, CMake flags, and clean-game folder path are currently configured in `build-win/` and `build-deps/`? | `SRC-008`, `SRC-009`, [EVT-20261219-win-infra-build](../long/events/2026/12/EVT-20261219-win-infra-build.md) | Needed before running baseline Windows builds, `ctest`, PGO, and benchmarks | High | Completed (`current-state.md`) | `resolved` |
+| OQ-003 | gap | Which native rewrites (`RECOMP_NATIVE`), prefetch passes (`memory_prefetch.py`, `shortlist_prefetch.py`), and PGO scripts (`tools/pgo/`) are already active vs. experimental in `0.8.11`? | `SRC-004`, `SRC-009` | Avoids duplicating existing upstream speedups and reveals the best entry points for optimization | High | Phase 1 audit | `open` |
+| OQ-004 | gap | Which game workload should serve as the primary local benchmark (e.g., all-nations 2001/02 season, single-nation fast play, 2026/27 database, holiday speed vs. interactive UI responsiveness)? | `SRC-011` | Ensures optimizations target what the user actually feels during play | Medium | User | `open` |
+| OQ-005 | gap | Should `.memory/`, `.agents/`, and `AGENTS.md` stay local-only via `.git/info/exclude`, or be versioned on the fork's `dev/windows-performance` branch (always excluded from `main` and upstream PRs)? | `SRC-013`, [ADR-0003](../long/decisions/ADR-0003-fork-workflow-worktrees-and-licensing.md), [EVT-20261219-fork-publish-memory](../long/events/2026/12/EVT-20261219-fork-publish-memory.md) | Affects multi-machine continuity vs. keeping the fork strictly lean | Low | User (`2026-12-19`: version on `dev/windows-performance` only, keep out of `main` and upstream PRs) | `resolved` |
